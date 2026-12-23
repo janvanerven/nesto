@@ -422,3 +422,16 @@ than its autonomy.
 - **Removed:** multi-household switcher, admin page for third-party operators.
 - **CLAUDE.md** still needs updating: it is the one doc that matters for a
   single-owner project, since it steers every future coding session.
+
+### Progress
+
+- **Release 1 (Stabilise): done**, tagged `v1.9.0`.
+- **Release 2 (Household and hardening): done**, tagged `v1.10.0`. Member management,
+  invites with links and QR, the hardening items in fix-order step 7, reminders
+  undo/reopen/Mine/overdue, interactive Home, Board author/edit/line breaks, and
+  integration status in Settings.
+- Left out of release 2 on purpose: a due *time* for reminders and completion history
+  (both need schema and reminder-timing design, better done with the calendar work in
+  release 4), note expiry on the Board, and persisting the AI rate limit across
+  restarts. CalDAV connections still connect by host name after the address check, so
+  DNS rebinding is narrowed, not closed.

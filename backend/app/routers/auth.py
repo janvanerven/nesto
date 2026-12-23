@@ -48,6 +48,25 @@ async def update_me(
     return await update_user(db, sub, body)
 
 
+class IntegrationsResponse(BaseModel):
+    email: bool
+    push: bool
+    documents: bool
+
+
+@router.get("/me/integrations", response_model=IntegrationsResponse)
+async def integrations(
+    request: Request,
+    _token: dict[str, Any] = Depends(decode_token),
+):
+    """Which optional services this server has set up, so the app only offers what can work."""
+    return IntegrationsResponse(
+        email=bool(settings.smtp_host),
+        push=bool(settings.vapid_private_key and settings.vapid_public_key),
+        documents=getattr(request.app.state, "sekura", None) is not None,
+    )
+
+
 class TestDigestRequest(BaseModel):
     period: str = "daily"
 

@@ -22,7 +22,7 @@ backend/app/
   models/          # SQLAlchemy ORM (user, household, task, event, shopping_list, loyalty_card, calendar_sync, sekura, contact, ai_settings, notice, comment, push_subscription, reminder_sent)
   schemas/         # Pydantic request/response models with validation
   routers/         # API routes: /api/auth, /api/households, /api/households/{id}/tasks, /api/households/{id}/events, /api/households/{id}/members, /api/households/{id}/lists, /api/households/{id}/cards, /api/households/{id}/documents (Sekura proxy), /api/households/{id}/birthdays, /api/households/{id}/contacts, /api/households/{id}/assistant, /api/households/{id}/notices, /api/households/{id}/comments, /api/auth/me/push-subscription, /api/calendar/*
-  services/        # Business logic (user_service, household_service, task_service, event_service, shopping_list_service, loyalty_card_service, digest_service, calendar_connection_service, calendar_sync_service, feed_service, external_event_service, crypto_service, sekura_service, sekura_connection_service, birthday_service, contact_service, list_suggestion_service, safe_fetch, notice_service, comment_service, push_service, reminder_service, recurrence (the one recurrence engine), timeutil (household-local time), mailer (the one SMTP sender), sent_log (persistent dedup for reminders and digests); ai/ = assistant, openrouter, recipe_extract, settings_service, rate_limit, models)
+  services/        # Business logic (user_service, household_service, task_service, event_service, shopping_list_service, loyalty_card_service, digest_service, calendar_connection_service, calendar_sync_service, feed_service, external_event_service, crypto_service, sekura_service, sekura_connection_service, birthday_service, contact_service, list_suggestion_service, safe_fetch, net_guard (allowlists for push endpoints and CalDAV hosts), notice_service, comment_service, push_service, reminder_service, recurrence (the one recurrence engine), timeutil (household-local time), mailer (the one SMTP sender), sent_log (persistent dedup for reminders and digests); ai/ = assistant, openrouter, recipe_extract, settings_service, rate_limit, models)
 backend/alembic/   # Async migrations
 backend/tests/     # pytest-asyncio tests
 
@@ -30,7 +30,7 @@ frontend/src/
   routes/          # TanStack Router file-based routes (__root, index, login, callback, tasks, onboarding, settings, calendar, lists, lists.$listId, cards, cards.$cardId, documents, documents.index, documents.folder.$folderId, documents.file.$fileId, birthdays, birthdays.index, contacts, contacts.index, contacts.$addressId, notices, more). `__root.tsx` holds the HouseholdGate: the only place that decides loading / failed / no household
   api/             # apiFetch client with token refresh + session expiry, React Query hooks per domain (calendar-sync.ts for CalDAV connections + external events, sekura.ts for Sekura document vault, birthdays.ts for birthday CRUD, contacts.ts for addresses + people, assistant.ts for AI assistant + settings, notices.ts, comments.ts, push.ts)
   auth/            # OIDC config and provider
-  components/      # ui/ (Button, Card, Input, Avatar, Fab, PriorityDot, BottomSheet, Toaster, CommentButton), notices/, comments/ (comments-sheet with @mentions), layout/ (bottom-nav), tasks/ (task-card, create-task-sheet, edit-task-sheet), calendar/ (week-strip, event-card, external-event-card, birthday-card, create-event-sheet, edit-event-sheet, add-calendar-sheet), lists/ (list-card, create-list-sheet, edit-list-sheet, kind-picker, suggestions-sheet, add-recipe-sheet, recipe-group), cards/ (loyalty-card-card, create-card-sheet, edit-card-sheet, barcode-display), documents/ (folder-contents, breadcrumbs, folder-card, file-card, upload-file-sheet, create-folder-sheet, rename-sheet), birthdays/ (birthday-form, birthday-card, create-birthday-sheet, edit-birthday-sheet), contacts/ (address-card, address-form-sheet, address-picker, person-sheet, person-row, person-draft, delete-address, sheet-parts), assistant/ (assistant-box, proposal-card, contact-proposal), settings/ (assistant-settings)
+  components/      # ui/ (Button, Card, Input, Avatar, Fab, PriorityDot, BottomSheet, Toaster, CommentButton), notices/, comments/ (comments-sheet with @mentions), layout/ (bottom-nav), tasks/ (task-card, create-task-sheet, edit-task-sheet), calendar/ (week-strip, event-card, external-event-card, birthday-card, create-event-sheet, edit-event-sheet, add-calendar-sheet), lists/ (list-card, create-list-sheet, edit-list-sheet, kind-picker, suggestions-sheet, add-recipe-sheet, recipe-group), cards/ (loyalty-card-card, create-card-sheet, edit-card-sheet, barcode-display), documents/ (folder-contents, breadcrumbs, folder-card, file-card, upload-file-sheet, create-folder-sheet, rename-sheet), birthdays/ (birthday-form, birthday-card, create-birthday-sheet, edit-birthday-sheet), contacts/ (address-card, address-form-sheet, address-picker, person-sheet, person-row, person-draft, delete-address, sheet-parts), assistant/ (assistant-box, proposal-card, contact-proposal), settings/ (assistant-settings, household-members)
   stores/          # Zustand stores (theme-store, toast-store)
   utils/           # recurrence.ts (recurrence engine, mirrors backend/app/services/recurrence.py), submit.ts (afterSubmit: reset a form only once the save succeeded), dates.ts, contacts.ts (search, envelope text, map link, label suggestion, birthday formatting, person lookup)
   styles/          # Tailwind CSS v4 theme with light/dark mode
@@ -62,7 +62,8 @@ OIDC config is injected at runtime via `window.__NESTO_CONFIG__` (set by `/confi
 - **Auth:** All protected endpoints use `Depends(get_current_user_id)` which auto-upserts the user
 - **IDs:** Text/UUID strings, generated with `uuid.uuid4()`
 - **Task updates:** Explicit field allowlist (`_UPDATABLE_FIELDS`), no mass-assignment
-- **Invite codes:** Single-use, deleted after consumption, 7-day expiry
+- **Invite codes:** Single-use, deleted after consumption, 7-day expiry, 10 characters shown as `ABCDE-FGHJK` (join normalises case, dashes and pasted links), at most 10 open per household. Invite link is `/onboarding?invite=CODE`; the code is parked in sessionStorage across sign-in.
+- **Roles:** `household_members.role` is `owner` (exactly one) or `member`. Owner-only: remove a member, transfer ownership. Anyone can leave (an owner leaving hands over to the longest-standing member; the last member cannot leave). Removing/leaving goes through `household_service._detach_member`, which also drops that person's CalDAV connections, invites and feed token and unassigns their reminders. Use `household_service.is_owner`, never `households.created_by`, for permission checks.
 - **Token refresh:** API client deduplicates concurrent refresh calls; redirects to OIDC login on session expiry
 - **Queries:** React Query hooks gate on `hasToken()` to avoid pre-auth 401s
 - **UI terminology:** "Reminders" in UI (backed by `tasks` table in DB)
@@ -73,6 +74,9 @@ OIDC config is injected at runtime via `window.__NESTO_CONFIG__` (set by `/confi
 - **Recurrence:** One engine, two implementations kept in step by `backend/tests/recurrence_vectors.json` (read by pytest and vitest). Occurrence n is computed from the series anchor, never from the previous occurrence. "Monthly" = same day of month, clamped to month end (31 Jan → 28 Feb → 31 Mar). 29 Feb yearly/birthdays fall on 28 Feb in non-leap years. The `.ics` feed's RRULE is generated by `rrule_for` to match exactly. Tasks keep `recurrence_anchor`. Never add another recurrence implementation.
 - **Time:** Event start/end and task due dates are naive wall-clock values in the household's time zone (`households.timezone`, IANA; "UTC" means never set and the app adopts the device zone once; a deliberate UTC is stored as "Etc/UTC"). Anything "now/today"-based on the server goes through `timeutil.local_now/local_today`. Audit timestamps (created_at, ...) are naive UTC in the DB and serialised with a `Z` via `schemas.common.UtcDatetime`; timed external events too.
 - **Households:** One household per user: creating or joining a second returns 409.
+- **Outbound requests on user input:** Push endpoints must match `net_guard.is_push_endpoint_allowed`; CalDAV URLs go through `net_guard.check_caldav_url` (public addresses only, plus `CALDAV_ALLOWED_HOSTS`); recipe pages through `safe_fetch`. Never fetch a user-supplied URL any other way.
+- **Reminders UX:** Complete through `useCompleteTask` (toast with Undo). Undo/reopen is `POST …/tasks/{id}/reopen`; recurring reminders keep `previous_due_date` for it.
+- **Optional services:** `GET /api/auth/me/integrations` says whether email, push and documents are set up; the UI must not offer what the server cannot do.
 - **Reminders and digests:** Task reminders from 07:00 local on the due date; event reminders ~1 hour before each occurrence (recurring included, all-day excluded); digests at `DIGEST_*_HOUR` local time. All dedup through `reminders_sent` (stamp before send), so nothing lives in memory. Empty daily digests are not sent.
 - **PATCH semantics:** Omitted field = unchanged; explicit `null` clears a nullable field and is ignored for NOT NULL columns (`_NOT_NULLABLE` sets in services). Frontend edit sheets must send `null`, not `undefined`, to clear.
 - **Frontend errors:** Failed mutations show a toast globally (`MutationCache.onError` in `main.tsx`). A mutation whose caller renders its own inline error sets `meta: { silentError: true }`. Create sheets reset via `afterSubmit(onSubmit(x), reset)`.
@@ -97,11 +101,13 @@ CI (`.github/workflows/ci.yml`) runs on every pull request and push to main: loc
 - OpenAPI docs disabled in production
 - nginx has security headers (CSP, X-Frame-Options, etc.), rate limiting (20r/s + burst 40), and request size limits
 - Assigned_to validated against household membership before accepting
+- JWTs must carry exp, iat and sub; unknown key ids trigger at most one JWKS refresh a minute
+- Document thumbnails are served only after Sekura confirms access with the caller's key
 - .env is gitignored; .env.example has no real secrets
 
 ## Database
 
-SQLite with WAL mode, async via aiosqlite. Tables: users, households, household_members (+ feed_token), household_invites, tasks, events, shopping_lists, shopping_items, loyalty_cards, calendar_connections, external_events, sekura_connections, contact_addresses, people, household_ai_settings, shopping_list_recipes, household_notices, comments, push_subscriptions, reminders_sent (dedup log for reminders and digests). `households.timezone`, `tasks.recurrence_anchor`. `shopping_lists.kind` (groceries/wishlist/packing/other), `shopping_items.recipe_id`. Birthdays are people with a birthday (no `birthdays` table; `/birthdays` API reads/writes `people`). Alembic for migrations. Indexes on all FK/filter columns.
+SQLite with WAL mode, async via aiosqlite. Tables: users, households, household_members (+ feed_token), household_invites, tasks, events, shopping_lists, shopping_items, loyalty_cards, calendar_connections, external_events, sekura_connections, contact_addresses, people, household_ai_settings, shopping_list_recipes, household_notices, comments, push_subscriptions, reminders_sent (dedup log for reminders and digests). `households.timezone`, `household_members.role`, `tasks.recurrence_anchor`, `tasks.previous_due_date`. `shopping_lists.kind` (groceries/wishlist/packing/other), `shopping_items.recipe_id`. Birthdays are people with a birthday (no `birthdays` table; `/birthdays` API reads/writes `people`). Alembic for migrations. Indexes on all FK/filter columns.
 
 User model includes: id, email, display_name, first_name (nullable), avatar_url, created_at, last_login, email_digest_daily, email_digest_weekly.
 
@@ -111,13 +117,19 @@ The `backup` service (backend image, `python -m app.backup loop`) writes a verif
 
 - `GET /api/health` — Liveness + database round trip (503 when the DB is unavailable)
 - `GET/PATCH /api/auth/me` — Current user info / update first_name
+- `GET /api/auth/me/integrations` — `{email, push, documents}`: which optional services the server has set up
 - `GET/POST /api/households` — List/create households (create takes optional `timezone`; 409 if already in one)
 - `PATCH /api/households/{id}` — Update `name` and/or `timezone` (validated IANA name)
 - `POST /api/households/join` — Join via invite code (409 if already in a household)
 - `POST /api/households/{id}/invite` — Generate invite code
-- `GET /api/households/{id}/members` — List household members
+- `GET /api/households/{id}/invites`, `DELETE …/invites/{code}` — Open invites / revoke (owner or the invite's creator)
+- `GET /api/households/{id}/members` — List household members (with `role`, `joined_at`)
+- `DELETE /api/households/{id}/members/{userId}` — Remove a member (owner only)
+- `POST /api/households/{id}/leave` — Leave the household
+- `POST /api/households/{id}/owner` — Transfer ownership `{user_id}` (owner only)
 - `GET/POST /api/households/{id}/tasks` — List/create tasks (reminders)
 - `PATCH/DELETE /api/households/{id}/tasks/{taskId}` — Update/delete task
+- `POST /api/households/{id}/tasks/{taskId}/reopen` — Undo a completion (409 when there is nothing to undo)
 - `GET/POST /api/households/{id}/events` — List/create events (with date range filter)
 - `PATCH/DELETE /api/households/{id}/events/{eventId}` — Update/delete event
 - `GET/POST /api/households/{id}/lists` — List/create shopping lists
@@ -166,7 +178,7 @@ The `backup` service (backend image, `python -m app.backup loop`) writes a verif
 ## Environment Variables
 
 OIDC: `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_REDIRECT_URI` (shared by backend + frontend; injected at runtime in prod via config.js, via VITE_ env vars in dev)
-Backend: `SECRET_KEY` (also encrypts stored CalDAV/Sekura/AI credentials), `DATABASE_URL`, `CORS_ORIGINS`, `ENVIRONMENT` (defaults to production; `development` enables /docs and SQL logging), `LOG_LEVEL`, `SEKURA_URL` (optional), `DIGEST_DAILY_HOUR`, `DIGEST_WEEKLY_HOUR` (household local time), `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`
+Backend: `SECRET_KEY` (also encrypts stored CalDAV/Sekura/AI credentials), `DATABASE_URL`, `CORS_ORIGINS`, `ENVIRONMENT` (defaults to production; `development` enables /docs and SQL logging), `LOG_LEVEL`, `SEKURA_URL` (optional), `DIGEST_DAILY_HOUR`, `DIGEST_WEEKLY_HOUR` (household local time), `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `CALDAV_ALLOWED_HOSTS` (home-network CalDAV hosts/CIDRs)
 Prod compose: `NESTO_VERSION` (image tag), `NESTO_BIND` (bind address of port 8080)
 Dev only: `VITE_OIDC_*`, `VITE_VAPID_PUBLIC_KEY`, `API_PROXY_TARGET`
 SMTP (optional): `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_TLS`

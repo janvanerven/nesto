@@ -210,3 +210,21 @@ def test_every_model_call_counts_towards_the_daily_cap():
     rate_limit.count_extra_call("hh")
     assert rate_limit._daily["hh"][1] == 3
     rate_limit.reset()
+
+
+# --- integration status ---------------------------------------------------
+
+async def test_integrations_reports_what_is_set_up(client, monkeypatch):
+    from app.main import app
+    from app.auth import decode_token
+
+    app.dependency_overrides[decode_token] = lambda: {"sub": "u"}
+    app.state.sekura = None
+    monkeypatch.setattr(settings, "smtp_host", "")
+    monkeypatch.setattr(settings, "vapid_private_key", "")
+    assert (await client.get("/api/auth/me/integrations")).json() == {"email": False, "push": False, "documents": False}
+
+    monkeypatch.setattr(settings, "smtp_host", "smtp.test")
+    monkeypatch.setattr(settings, "vapid_private_key", "priv")
+    monkeypatch.setattr(settings, "vapid_public_key", "pub")
+    assert (await client.get("/api/auth/me/integrations")).json() == {"email": True, "push": True, "documents": False}
