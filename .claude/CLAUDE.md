@@ -4,8 +4,8 @@ Self-hosted household management app. Mobile-first SPA with bold/vibrant design.
 
 ## Tech Stack
 
-**Backend:** FastAPI, SQLAlchemy 2.0 (async), aiosqlite, Alembic, PyJWT, httpx, Pydantic Settings, caldav, icalendar, cryptography, Pillow
-**Frontend:** React 19, TypeScript, TanStack Router (file-based), TanStack Query, Zustand, Tailwind CSS v4, Framer Motion, oidc-client-ts
+**Backend:** FastAPI, SQLAlchemy 2.0 (async), aiosqlite, Alembic, PyJWT, httpx, Pydantic Settings, caldav, icalendar, cryptography, Pillow, aiosmtplib, pywebpush, tzdata (deps pinned in `uv.lock`; images and CI install from it)
+**Frontend:** React 19, TypeScript, TanStack Router (file-based), TanStack Query, Zustand, Tailwind CSS v4, Framer Motion, oidc-client-ts, vite-plugin-pwa (service worker in `src/sw.ts`), Vitest
 **Auth:** OIDC via Authentik with JWT/JWKS validation, refresh tokens (offline_access)
 **Infra:** Docker Compose, SQLite (WAL mode), nginx reverse proxy, GitHub Actions CI, GHCR images
 
@@ -13,24 +13,26 @@ Self-hosted household management app. Mobile-first SPA with bold/vibrant design.
 
 ```
 backend/app/
-  main.py          # FastAPI app, CORS, router registration
+  main.py          # FastAPI app, CORS, router registration, logging setup, three background loops (digests every minute, reminders every 15 min, CalDAV sync every 5 min)
+  backup.py        # `python -m app.backup loop|once|pre-migration` (verified SQLite backups)
+  logging_config.py
   config.py        # Pydantic Settings with validators
   database.py      # Async SQLAlchemy engine, session, SQLite pragmas
   auth.py          # JWT decode via PyJWKClient, user auto-upsert
-  models/          # SQLAlchemy ORM (user, household, task, event, shopping_list, loyalty_card, calendar_sync, sekura, contact, ai_settings)
+  models/          # SQLAlchemy ORM (user, household, task, event, shopping_list, loyalty_card, calendar_sync, sekura, contact, ai_settings, notice, comment, push_subscription, reminder_sent)
   schemas/         # Pydantic request/response models with validation
-  routers/         # API routes: /api/auth, /api/households, /api/households/{id}/tasks, /api/households/{id}/events, /api/households/{id}/members, /api/households/{id}/lists, /api/households/{id}/cards, /api/households/{id}/documents (Sekura proxy), /api/households/{id}/birthdays, /api/households/{id}/contacts, /api/households/{id}/assistant, /api/calendar/*
-  services/        # Business logic (user_service, household_service, task_service, event_service, shopping_list_service, loyalty_card_service, digest_service, calendar_connection_service, calendar_sync_service, feed_service, external_event_service, crypto_service, sekura_service, sekura_connection_service, birthday_service, contact_service, list_suggestion_service, safe_fetch; ai/ = assistant, openrouter, recipe_extract, settings_service, rate_limit, models)
+  routers/         # API routes: /api/auth, /api/households, /api/households/{id}/tasks, /api/households/{id}/events, /api/households/{id}/members, /api/households/{id}/lists, /api/households/{id}/cards, /api/households/{id}/documents (Sekura proxy), /api/households/{id}/birthdays, /api/households/{id}/contacts, /api/households/{id}/assistant, /api/households/{id}/notices, /api/households/{id}/comments, /api/auth/me/push-subscription, /api/calendar/*
+  services/        # Business logic (user_service, household_service, task_service, event_service, shopping_list_service, loyalty_card_service, digest_service, calendar_connection_service, calendar_sync_service, feed_service, external_event_service, crypto_service, sekura_service, sekura_connection_service, birthday_service, contact_service, list_suggestion_service, safe_fetch, notice_service, comment_service, push_service, reminder_service, recurrence (the one recurrence engine), timeutil (household-local time), mailer (the one SMTP sender), sent_log (persistent dedup for reminders and digests); ai/ = assistant, openrouter, recipe_extract, settings_service, rate_limit, models)
 backend/alembic/   # Async migrations
 backend/tests/     # pytest-asyncio tests
 
 frontend/src/
-  routes/          # TanStack Router file-based routes (__root, index, login, callback, tasks, onboarding, settings, calendar, lists, lists.$listId, cards, cards.$cardId, documents, documents.index, documents.folder.$folderId, documents.file.$fileId, birthdays, birthdays.index, contacts, contacts.index, contacts.$addressId, more)
-  api/             # apiFetch client with token refresh + session expiry, React Query hooks per domain (calendar-sync.ts for CalDAV connections + external events, sekura.ts for Sekura document vault, birthdays.ts for birthday CRUD, contacts.ts for addresses + people, assistant.ts for AI assistant + settings)
+  routes/          # TanStack Router file-based routes (__root, index, login, callback, tasks, onboarding, settings, calendar, lists, lists.$listId, cards, cards.$cardId, documents, documents.index, documents.folder.$folderId, documents.file.$fileId, birthdays, birthdays.index, contacts, contacts.index, contacts.$addressId, notices, more). `__root.tsx` holds the HouseholdGate: the only place that decides loading / failed / no household
+  api/             # apiFetch client with token refresh + session expiry, React Query hooks per domain (calendar-sync.ts for CalDAV connections + external events, sekura.ts for Sekura document vault, birthdays.ts for birthday CRUD, contacts.ts for addresses + people, assistant.ts for AI assistant + settings, notices.ts, comments.ts, push.ts)
   auth/            # OIDC config and provider
-  components/      # ui/ (Button, Card, Input, Avatar, Fab, PriorityDot), layout/ (bottom-nav), tasks/ (task-card, create-task-sheet, edit-task-sheet), calendar/ (week-strip, event-card, external-event-card, birthday-card, create-event-sheet, edit-event-sheet, add-calendar-sheet), lists/ (list-card, create-list-sheet, edit-list-sheet, kind-picker, suggestions-sheet, add-recipe-sheet, recipe-group), cards/ (loyalty-card-card, create-card-sheet, edit-card-sheet, barcode-display), documents/ (folder-contents, breadcrumbs, folder-card, file-card, upload-file-sheet, create-folder-sheet, rename-sheet), birthdays/ (birthday-form, birthday-card, create-birthday-sheet, edit-birthday-sheet), contacts/ (address-card, address-form-sheet, address-picker, person-sheet, person-row, person-draft, delete-address, sheet-parts), assistant/ (assistant-box, proposal-card, contact-proposal), settings/ (assistant-settings)
-  stores/          # Zustand stores (auth-store, theme-store)
-  utils/           # recurrence.ts (client-side recurring event expansion), contacts.ts (search, envelope text, map link, label suggestion, birthday formatting, person lookup)
+  components/      # ui/ (Button, Card, Input, Avatar, Fab, PriorityDot, BottomSheet, Toaster, CommentButton), notices/, comments/ (comments-sheet with @mentions), layout/ (bottom-nav), tasks/ (task-card, create-task-sheet, edit-task-sheet), calendar/ (week-strip, event-card, external-event-card, birthday-card, create-event-sheet, edit-event-sheet, add-calendar-sheet), lists/ (list-card, create-list-sheet, edit-list-sheet, kind-picker, suggestions-sheet, add-recipe-sheet, recipe-group), cards/ (loyalty-card-card, create-card-sheet, edit-card-sheet, barcode-display), documents/ (folder-contents, breadcrumbs, folder-card, file-card, upload-file-sheet, create-folder-sheet, rename-sheet), birthdays/ (birthday-form, birthday-card, create-birthday-sheet, edit-birthday-sheet), contacts/ (address-card, address-form-sheet, address-picker, person-sheet, person-row, person-draft, delete-address, sheet-parts), assistant/ (assistant-box, proposal-card, contact-proposal), settings/ (assistant-settings)
+  stores/          # Zustand stores (theme-store, toast-store)
+  utils/           # recurrence.ts (recurrence engine, mirrors backend/app/services/recurrence.py), submit.ts (afterSubmit: reset a form only once the save succeeded), dates.ts, contacts.ts (search, envelope text, map link, label suggestion, birthday formatting, person lookup)
   styles/          # Tailwind CSS v4 theme with light/dark mode
 ```
 
@@ -68,13 +70,24 @@ OIDC config is injected at runtime via `window.__NESTO_CONFIG__` (set by `/confi
 - **Dark mode:** System preference by default, manual toggle in settings, stored in localStorage (`nesto-theme`)
 - **Onboarding:** First name step → household create/join. First name stored on user model.
 - **AI assistant:** Home-page box proposes cards (birthday/task/event/list items/grocery list, new/updated address or person); household contacts (≤300 people) are in its prompt, so known people are updated rather than duplicated; nothing is written until the user taps Save, which calls the normal create/update/bulk endpoints (contact updates PATCH the person/address). Transcript is client-side only. OpenRouter key + model live in per-household settings (`household_ai_settings`, key encrypted), not env vars. In-memory cap of 200 AI calls/household/day.
-- **Navigation:** Bottom nav uses a "More" tab that groups Cards, Documents, Contacts, Birthdays, and Settings into a secondary hub page.
+- **Recurrence:** One engine, two implementations kept in step by `backend/tests/recurrence_vectors.json` (read by pytest and vitest). Occurrence n is computed from the series anchor, never from the previous occurrence. "Monthly" = same day of month, clamped to month end (31 Jan → 28 Feb → 31 Mar). 29 Feb yearly/birthdays fall on 28 Feb in non-leap years. The `.ics` feed's RRULE is generated by `rrule_for` to match exactly. Tasks keep `recurrence_anchor`. Never add another recurrence implementation.
+- **Time:** Event start/end and task due dates are naive wall-clock values in the household's time zone (`households.timezone`, IANA; "UTC" means never set and the app adopts the device zone once; a deliberate UTC is stored as "Etc/UTC"). Anything "now/today"-based on the server goes through `timeutil.local_now/local_today`. Audit timestamps (created_at, ...) are naive UTC in the DB and serialised with a `Z` via `schemas.common.UtcDatetime`; timed external events too.
+- **Households:** One household per user: creating or joining a second returns 409.
+- **Reminders and digests:** Task reminders from 07:00 local on the due date; event reminders ~1 hour before each occurrence (recurring included, all-day excluded); digests at `DIGEST_*_HOUR` local time. All dedup through `reminders_sent` (stamp before send), so nothing lives in memory. Empty daily digests are not sent.
+- **PATCH semantics:** Omitted field = unchanged; explicit `null` clears a nullable field and is ignored for NOT NULL columns (`_NOT_NULLABLE` sets in services). Frontend edit sheets must send `null`, not `undefined`, to clear.
+- **Frontend errors:** Failed mutations show a toast globally (`MutationCache.onError` in `main.tsx`). A mutation whose caller renders its own inline error sets `meta: { silentError: true }`. Create sheets reset via `afterSubmit(onSubmit(x), reset)`.
+- **Route guards:** Pages may assume the households query is loaded (HouseholdGate). Never treat `households === undefined` as "no household".
+- **Navigation:** Bottom nav has Home, Reminders, Calendar, Lists, Board and a "More" tab that groups Cards, Documents, Contacts, Birthdays, and Settings into a secondary hub page.
 
 ## Testing
 
 ```bash
-cd backend && pytest tests/  # asyncio_mode = "auto"
+cd backend && pytest tests/        # asyncio_mode = "auto"
+cd frontend && npm test            # vitest (recurrence vectors shared with the backend)
+cd frontend && npx tsc --noEmit
 ```
+
+CI (`.github/workflows/ci.yml`) runs on every pull request and push to main: lockfile check, pytest, single Alembic head, migrations on an empty DB, typecheck, vitest, build. The image build calls the same workflow first. `latest` only moves on a plain `vX.Y.Z` tag.
 
 ## Security Notes
 
@@ -88,17 +101,19 @@ cd backend && pytest tests/  # asyncio_mode = "auto"
 
 ## Database
 
-SQLite with WAL mode, async via aiosqlite. Tables: users, households, household_members (+ feed_token), household_invites, tasks, events, shopping_lists, shopping_items, loyalty_cards, calendar_connections, external_events, sekura_connections, contact_addresses, people, household_ai_settings, shopping_list_recipes. `shopping_lists.kind` (groceries/wishlist/packing/other), `shopping_items.recipe_id`. Birthdays are people with a birthday (no `birthdays` table; `/birthdays` API reads/writes `people`). Alembic for migrations. Indexes on all FK/filter columns.
+SQLite with WAL mode, async via aiosqlite. Tables: users, households, household_members (+ feed_token), household_invites, tasks, events, shopping_lists, shopping_items, loyalty_cards, calendar_connections, external_events, sekura_connections, contact_addresses, people, household_ai_settings, shopping_list_recipes, household_notices, comments, push_subscriptions, reminders_sent (dedup log for reminders and digests). `households.timezone`, `tasks.recurrence_anchor`. `shopping_lists.kind` (groceries/wishlist/packing/other), `shopping_items.recipe_id`. Birthdays are people with a birthday (no `birthdays` table; `/birthdays` API reads/writes `people`). Alembic for migrations. Indexes on all FK/filter columns.
 
 User model includes: id, email, display_name, first_name (nullable), avatar_url, created_at, last_login, email_digest_daily, email_digest_weekly.
 
-Automated daily backup service copies DB to `./backups/` with 7-day retention.
+The `backup` service (backend image, `python -m app.backup loop`) writes a verified copy to `./backups/` daily, 7-day retention, pruning only after a successful backup. The backend snapshots the DB to `data/pre-migration/` before any schema change. Never back up by copying the file (WAL).
 
 ## API Endpoints
 
+- `GET /api/health` — Liveness + database round trip (503 when the DB is unavailable)
 - `GET/PATCH /api/auth/me` — Current user info / update first_name
-- `GET/POST /api/households` — List/create households
-- `POST /api/households/join` — Join via invite code
+- `GET/POST /api/households` — List/create households (create takes optional `timezone`; 409 if already in one)
+- `PATCH /api/households/{id}` — Update `name` and/or `timezone` (validated IANA name)
+- `POST /api/households/join` — Join via invite code (409 if already in a household)
 - `POST /api/households/{id}/invite` — Generate invite code
 - `GET /api/households/{id}/members` — List household members
 - `GET/POST /api/households/{id}/tasks` — List/create tasks (reminders)
@@ -151,5 +166,7 @@ Automated daily backup service copies DB to `./backups/` with 7-day retention.
 ## Environment Variables
 
 OIDC: `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_REDIRECT_URI` (shared by backend + frontend; injected at runtime in prod via config.js, via VITE_ env vars in dev)
-Backend: `SECRET_KEY`, `DATABASE_URL`, `CORS_ORIGINS`, `ENVIRONMENT`, `SEKURA_URL` (optional, Sekura document vault base URL)
+Backend: `SECRET_KEY` (also encrypts stored CalDAV/Sekura/AI credentials), `DATABASE_URL`, `CORS_ORIGINS`, `ENVIRONMENT` (defaults to production; `development` enables /docs and SQL logging), `LOG_LEVEL`, `SEKURA_URL` (optional), `DIGEST_DAILY_HOUR`, `DIGEST_WEEKLY_HOUR` (household local time), `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`
+Prod compose: `NESTO_VERSION` (image tag), `NESTO_BIND` (bind address of port 8080)
+Dev only: `VITE_OIDC_*`, `VITE_VAPID_PUBLIC_KEY`, `API_PROXY_TARGET`
 SMTP (optional): `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_TLS`
