@@ -9,7 +9,7 @@ import type { CalendarEvent } from '@/api/events'
 import { CommentsSheet } from '@/components/comments/comments-sheet'
 import { useExternalEvents } from '@/api/calendar-sync'
 import type { ExternalEventOccurrence } from '@/api/calendar-sync'
-import { expandRecurrences } from '@/utils/recurrence'
+import { expandRecurrences, isBirthdayOn } from '@/utils/recurrence'
 import { WeekStrip } from '@/components/calendar/week-strip'
 import { EventCard } from '@/components/calendar/event-card'
 import { ExternalEventCard } from '@/components/calendar/external-event-card'
@@ -148,11 +148,7 @@ function CalendarContent({ householdId }: { householdId: string }) {
       }))
 
     const birthdayItems: CalendarOccurrence[] = allBirthdays
-      .filter((b) => {
-        const selMonth = selectedDate.getMonth() + 1
-        const selDay = selectedDate.getDate()
-        return b.birth_month === selMonth && b.birth_day === selDay
-      })
+      .filter((b) => isBirthdayOn(b.birth_month, b.birth_day, selectedDate))
       .map((b) => ({ type: 'birthday' as const, birthday: b }))
 
     return [...native, ...external, ...birthdayItems].sort((a, b) => {
@@ -176,7 +172,7 @@ function CalendarContent({ householdId }: { householdId: string }) {
       for (let i = 0; i < 7; i++) {
         const d = new Date(weekStart)
         d.setDate(d.getDate() + i)
-        if (d.getMonth() + 1 === b.birth_month && d.getDate() === b.birth_day) {
+        if (isBirthdayOn(b.birth_month, b.birth_day, d)) {
           birthdayOccs.push({
             event: { id: `birthday-${b.id}`, all_day: true } as any,
             occurrenceStart: d,
@@ -189,11 +185,15 @@ function CalendarContent({ householdId }: { householdId: string }) {
   }, [occurrences, externalEvents, allBirthdays, weekStart])
 
   function navigateWeek(direction: -1 | 1): void {
-    setWeekStart((prev) => {
-      const next = new Date(prev)
+    const shift = (d: Date) => {
+      const next = new Date(d)
       next.setDate(next.getDate() + direction * 7)
       return next
-    })
+    }
+    setWeekStart(shift)
+    // Keep the selected day inside the visible week (same weekday), so the
+    // heading, the list and the "+" button all refer to a day you can see.
+    setSelectedDate(shift)
   }
 
   function jumpToDate(date: Date): void {
@@ -270,6 +270,7 @@ function CalendarContent({ householdId }: { householdId: string }) {
                 ) : item.type === 'birthday' ? (
                   <CalendarBirthdayCard
                     birthday={item.birthday}
+                    date={selectedDate}
                     onClick={() => setEditBirthday(item.birthday)}
                   />
                 ) : (

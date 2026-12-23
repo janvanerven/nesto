@@ -1,6 +1,5 @@
 import uuid
-from datetime import date, datetime, timezone
-from dateutil.relativedelta import relativedelta
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -9,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.household import HouseholdMember
 from app.models.task import Task
 from app.services.comment_service import comment_count_subquery
+from app.services.recurrence import next_occurrence_after
 from app.schemas.task import TaskCreate, TaskResponse, TaskUpdate
 
 
@@ -26,20 +26,21 @@ _UPDATABLE_FIELDS = {
     "title", "description", "status", "priority", "assigned_to", "due_date",
     "category", "recurrence_rule", "recurrence_interval", "recurrence_end",
 }
+_DOUBLE_TAP_WINDOW = timedelta(seconds=5)
 # An explicit null for these is ignored rather than written (they are NOT NULL)
 _NOT_NULLABLE = {"title", "status", "priority", "recurrence_interval"}
 
 
-def _advance_due_date(current_due: date, rule: str, interval: int) -> date:
-    if rule == "daily":
-        return current_due + relativedelta(days=interval)
-    if rule == "weekly":
-        return current_due + relativedelta(weeks=interval)
-    if rule == "monthly":
-        return current_due + relativedelta(months=interval)
-    if rule == "yearly":
-        return current_due + relativedelta(years=interval)
-    return current_due
+def _next_due_date(task: Task, today: date) -> date:
+    """Next due date after completing a recurring reminder.
+
+    Computed from the series anchor, so 31 Jan -> 28 Feb -> 31 Mar rather than
+    drifting to the 28th for good. Completing an overdue reminder skips the
+    occurrences that were already missed instead of landing in the past again.
+    """
+    anchor = task.recurrence_anchor or task.due_date
+    after = max(task.due_date, today)
+    return next_occurrence_after(anchor, task.recurrence_rule, task.recurrence_interval, after)
 
 
 async def list_tasks(
@@ -80,6 +81,8 @@ async def create_task(db: AsyncSession, household_id: str, user_id: str, data: T
         created_by=user_id,
         **data.model_dump(),
     )
+    if task.recurrence_rule and task.due_date:
+        task.recurrence_anchor = task.due_date
     db.add(task)
     await db.commit()
     await db.refresh(task)
@@ -106,10 +109,22 @@ async def update_task(db: AsyncSession, task_id: str, household_id: str, data: T
         if key in _UPDATABLE_FIELDS:
             setattr(task, key, value)
 
+    # A new due date or rule starts a new series from that due date
+    if updates.keys() & {"due_date", "recurrence_rule", "recurrence_interval"}:
+        task.recurrence_anchor = task.due_date if task.recurrence_rule else None
+
     # Handle completion with recurrence auto-regeneration
     if updates.get("status") == "done":
-        if task.recurrence_rule and task.due_date:
-            next_due = _advance_due_date(task.due_date, task.recurrence_rule, task.recurrence_interval)
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        just_completed = (
+            task.last_completed_at is not None
+            and (now - task.last_completed_at.replace(tzinfo=None)) < _DOUBLE_TAP_WINDOW
+        )
+        if task.recurrence_rule and task.due_date and just_completed:
+            # A double tap on "done" must not skip the next occurrence too
+            task.status = "pending"
+        elif task.recurrence_rule and task.due_date:
+            next_due = _next_due_date(task, date.today())
             # If recurrence_end is set and next date exceeds it, complete normally
             if task.recurrence_end and next_due > task.recurrence_end:
                 task.completed_at = datetime.now(timezone.utc)

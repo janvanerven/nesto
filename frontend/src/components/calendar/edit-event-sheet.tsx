@@ -21,6 +21,7 @@ const RECURRENCE_OPTIONS = [
   { label: 'Daily', value: 'daily' },
   { label: 'Weekly', value: 'weekly' },
   { label: 'Monthly', value: 'monthly' },
+  { label: 'Yearly', value: 'yearly' },
 ] as const
 
 function padTime(n: number): string {

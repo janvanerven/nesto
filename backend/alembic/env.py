@@ -11,8 +11,10 @@ from app.models import *  # noqa: F401, F403 - import all models for autogenerat
 from app.config import settings
 
 config = context.config
-# Migrate the database the app actually uses, not the path baked into alembic.ini
-config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
+# Migrate the database the app actually uses (DATABASE_URL), unless the caller
+# set a URL explicitly (tests do).
+if not config.get_main_option("sqlalchemy.url"):
+    config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 

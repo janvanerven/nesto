@@ -56,7 +56,7 @@ async def test_migration_moves_birthdays_to_people(tmp_path):
     )
     assert people == [(*b, "h1", "u1", None, "", "", "") for b in sorted(BIRTHDAYS)]
 
-    await asyncio.to_thread(command.downgrade, cfg, "-1")
+    await asyncio.to_thread(command.downgrade, cfg, "b7c8d9e0f1a2")
 
     tables = _tables(db_path)
     assert "birthdays" in tables

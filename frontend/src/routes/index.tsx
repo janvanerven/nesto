@@ -11,7 +11,7 @@ import { useBirthdays } from '@/api/birthdays'
 import { useAiSettings } from '@/api/assistant'
 import { AssistantBox } from '@/components/assistant/assistant-box'
 import { Avatar, Card, PriorityDot } from '@/components/ui'
-import { expandRecurrences } from '@/utils/recurrence'
+import { birthdayInYear, expandRecurrences } from '@/utils/recurrence'
 import { formatDateISO } from '@/utils/dates'
 
 export const Route = createFileRoute('/')({
@@ -158,7 +158,7 @@ function UpcomingSummary({ householdId }: { householdId: string }) {
     if (birthdays) {
       for (const b of birthdays) {
         for (const year of [today.getFullYear(), today.getFullYear() + 1]) {
-          const date = new Date(year, b.birth_month - 1, b.birth_day)
+          const date = birthdayInYear(b.birth_month, b.birth_day, year)
           if (date >= today && date < end) {
             result.push({
               date,

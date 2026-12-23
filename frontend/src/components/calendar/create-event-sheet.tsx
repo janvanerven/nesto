@@ -35,6 +35,7 @@ const RECURRENCE_OPTIONS = [
   { label: 'Daily', value: 'daily' },
   { label: 'Weekly', value: 'weekly' },
   { label: 'Monthly', value: 'monthly' },
+  { label: 'Yearly', value: 'yearly' },
 ] as const
 
 function addMinutes(timeStr: string, minutes: number): string {

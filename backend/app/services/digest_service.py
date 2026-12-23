@@ -1,6 +1,5 @@
 import html
 import logging
-import math
 from datetime import date, datetime, time, timedelta
 
 import aiosmtplib
@@ -13,89 +12,9 @@ from app.models.event import Event
 from app.models.household import Household, HouseholdMember
 from app.models.task import Task
 from app.models.user import User
+from app.services.recurrence import expand_event_occurrences
 
 logger = logging.getLogger(__name__)
-
-
-# ---------------------------------------------------------------------------
-# Recurrence expansion (server-side port of frontend/src/utils/recurrence.ts)
-# ---------------------------------------------------------------------------
-
-def _advance_date(current: datetime, rule: str, interval: int, anchor: datetime) -> datetime:
-    if rule == "daily":
-        return current + timedelta(days=interval)
-    elif rule == "weekly":
-        return current + timedelta(weeks=interval)
-    elif rule == "monthly":
-        anchor_week = math.ceil(anchor.day / 7)
-        anchor_dow = anchor.weekday()  # 0=Mon in Python
-        # Move forward by interval months
-        month = current.month - 1 + interval
-        year = current.year + month // 12
-        month = month % 12 + 1
-        # Find first day of target month
-        candidate = current.replace(year=year, month=month, day=1,
-                                    hour=anchor.hour, minute=anchor.minute, second=anchor.second)
-        # Find first matching weekday
-        while candidate.weekday() != anchor_dow:
-            candidate += timedelta(days=1)
-        # Advance to the correct week
-        candidate += timedelta(weeks=anchor_week - 1)
-        # If we overflowed the month, skip to next interval (no recursion)
-        if candidate.month != month:
-            next_month = month + interval
-            next_year = year + (next_month - 1) // 12
-            next_month = (next_month - 1) % 12 + 1
-            candidate = candidate.replace(year=next_year, month=next_month, day=1)
-            while candidate.weekday() != anchor_dow:
-                candidate += timedelta(days=1)
-            candidate += timedelta(weeks=anchor_week - 1)
-        return candidate
-    elif rule == "yearly":
-        # Handle leap year: Feb 29 → Feb 28 in non-leap years
-        try:
-            return current.replace(year=current.year + interval)
-        except ValueError:
-            return current.replace(year=current.year + interval, day=28)
-    return current
-
-
-def expand_event_occurrences(
-    events: list[Event],
-    range_start: datetime,
-    range_end: datetime,
-) -> list[tuple[Event, datetime, datetime]]:
-    occurrences: list[tuple[Event, datetime, datetime]] = []
-
-    for event in events:
-        start = event.start_time
-        end = event.end_time
-        duration = end - start
-
-        if not event.recurrence_rule:
-            if end >= range_start and start <= range_end:
-                occurrences.append((event, start, end))
-            continue
-
-        rec_end_date = event.recurrence_end
-        if rec_end_date:
-            rec_end = datetime.combine(rec_end_date, time(23, 59, 59))
-        else:
-            rec_end = range_end
-        effective_end = min(rec_end, range_end)
-        interval = event.recurrence_interval or 1
-
-        cursor = start
-        iterations = 0
-        while cursor <= effective_end and iterations < 1000:
-            iterations += 1
-            occ_end = cursor + duration
-            if occ_end >= range_start and cursor <= range_end:
-                occurrences.append((event, cursor, occ_end))
-            cursor = _advance_date(cursor, event.recurrence_rule, interval, start)
-
-    occurrences.sort(key=lambda x: x[1])
-    return occurrences
 
 
 # ---------------------------------------------------------------------------
