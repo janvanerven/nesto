@@ -83,8 +83,9 @@ Set `CELESTE_URL` to the address of your Céleste service, for example
 `https://celeste.example.com`, and Home opens her page instead of Nesto's own assistant box.
 Leave it empty and nothing changes.
 
-- Only the address: `https`, no path (`http` only for `localhost`). The frontend and nginx
-  containers stop with a message when it is not valid.
+- Only the address: `https`, no path. The frontend and nginx containers stop with a message
+  when it is not valid. (In development, `VITE_CELESTE_URL` may also be `http` on your own
+  machine.)
 - Céleste must have `NESTO_URL` set to the address people use for Nesto in the browser.
 - Both must be `https` on the same site, such as `nesto.example.com` and `celeste.example.com`.
   Otherwise she can't sign anyone in inside Nesto.

@@ -11,7 +11,7 @@ import { createCelesteLink, type FrameStatus } from './celeste-link'
  * box. A row on Home opens it in a sheet. The frame is made on first open and
  * then kept, so closing the sheet does not end the conversation.
  */
-export function CelestePanel({ origin }: { origin: string }) {
+export function CelestePanel({ origin }: { readonly origin: string }) {
   const qc = useQueryClient()
   const online = useOnline()
   const mode = useThemeStore((s) => s.resolved)

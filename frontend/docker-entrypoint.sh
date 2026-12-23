@@ -9,26 +9,26 @@ _escape_js() {
   printf '%s' "$1" | tr -d '\\\n\r"'
 }
 
-# Prints the origin of an acceptable address, or fails. The same rule is in
-# nginx/40-celeste-frame.sh and frontend/src/auth/config.ts.
+# Prints the origin of an acceptable address, or fails. Only an https origin is
+# taken, here and in nginx/40-celeste-frame.sh.
+# frontend/src/auth/config.ts takes the same and, for development, http on this
+# machine.
 celeste_origin() {
   # First the characters: this also refuses line breaks, which grep would not see
-  case "$1" in *[!A-Za-z0-9.:/-]*) return 1 ;; esac
+  case "$1" in *[!A-Za-z0-9.:/-]*) return 1 ;; *) ;; esac
   label='[a-z0-9]([a-z0-9-]*[a-z0-9])?'
   origin=$(printf '%s\n' "${1%/}" | tr 'A-Z' 'a-z')
   printf '%s\n' "$origin" |
-    grep -Eq "^(https://$label(\.$label)*|http://(localhost|127\.0\.0\.1))(:[1-9][0-9]{0,4})?\$" || return 1
+    grep -Eq "^https://$label(\.$label)*(:[1-9][0-9]{0,4})?\$" || return 1
   port=${origin##*:}
   case "$port" in //*) ;; *) [ "$port" -le 65535 ] || return 1 ;; esac
   printf '%s' "$origin"
 }
 
 CELESTE_ORIGIN=""
-if [ -n "${CELESTE_URL:-}" ]; then
-  if ! CELESTE_ORIGIN=$(celeste_origin "$CELESTE_URL"); then
-    echo "CELESTE_URL is not valid. Use only the https address of Céleste, such as https://celeste.example.com, with no path (http only for localhost)." >&2
-    exit 1
-  fi
+if [ -n "${CELESTE_URL:-}" ] && ! CELESTE_ORIGIN=$(celeste_origin "$CELESTE_URL"); then
+  echo "CELESTE_URL is not valid. Use only the https address of Céleste, such as https://celeste.example.com, with no path." >&2
+  exit 1
 fi
 
 VAPID_PUBLIC_KEY_SAFE=$(_escape_js "${VAPID_PUBLIC_KEY:-}")
