@@ -25,11 +25,14 @@ function refresh(qc: QueryClient, topics: string[]) {
   // While our own changes are still being sent, a refresh would briefly undo
   // the ones that have not arrived yet. The queue refreshes when it is empty.
   if (pendingOfflineChanges(qc) > 0) return
-  for (const topic of topics) {
-    for (const key of TOPIC_KEYS[topic] ?? []) {
-      qc.invalidateQueries({ queryKey: [key] })
-    }
+  for (const key of new Set(topics.flatMap((topic) => TOPIC_KEYS[topic] ?? []))) {
+    qc.invalidateQueries({ queryKey: [key] })
   }
+}
+
+/** Refresh everything of the household, when something changed but not what. */
+export function refreshHousehold(qc: QueryClient) {
+  refresh(qc, Object.keys(TOPIC_KEYS))
 }
 
 const MIN_RETRY_MS = 2_000

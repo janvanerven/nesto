@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { celesteOrigin } from '@/auth/config'
 import { Button, Input } from '@/components/ui'
 import {
   useAiSettings,
@@ -83,15 +84,23 @@ export function AssistantSettings({ householdId }: { householdId: string }) {
 
   return (
     <div>
+      {celesteOrigin && (
+        <p className="text-sm text-text-muted mb-3">
+          Conversations with Céleste run in Céleste itself. The key below is only for reading recipes.
+        </p>
+      )}
+
       {settings.has_key ? (
         <div className="flex items-center gap-2 mb-3">
           <span className="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0" />
           <p className="text-sm text-text">Key set · {settings.label}</p>
         </div>
       ) : (
-        <p className="text-sm text-text-muted mb-3">
-          Add an OpenRouter API key to enable the household assistant.
-        </p>
+        !celesteOrigin && (
+          <p className="text-sm text-text-muted mb-3">
+            Add an OpenRouter API key to enable the household assistant.
+          </p>
+        )
       )}
 
       <div className="mb-3">

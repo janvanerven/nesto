@@ -72,7 +72,24 @@ SMTP_PORT=587
 SMTP_USER=your-email@example.com
 SMTP_PASSWORD=your-smtp-password
 SMTP_FROM=nesto@example.com
+
+# Céleste, the household's assistant service (optional, see below)
+CELESTE_URL=
 ```
+
+#### Céleste (optional)
+
+Set `CELESTE_URL` to the address of your Céleste service, for example
+`https://celeste.example.com`, and Home opens her page instead of Nesto's own assistant box.
+Leave it empty and nothing changes.
+
+- Only the address: `https`, no path (`http` only for `localhost`). The frontend and nginx
+  containers stop with a message when it is not valid.
+- Céleste must have `NESTO_URL` set to the address people use for Nesto in the browser.
+- Both must be `https` on the same site, such as `nesto.example.com` and `celeste.example.com`.
+  Otherwise she can't sign anyone in inside Nesto.
+- Céleste answers only on the home network. Away from home, Nesto says she can't be reached.
+- After you change the setting, a device that already had Nesto open may need to load it twice.
 
 ### 3. Run
 
@@ -177,6 +194,7 @@ frontend/
 
 nginx/
   nginx.conf           # Production reverse proxy config
+  40-celeste-frame.sh  # Run at container start: which page may be shown in a frame
 ```
 
 ## API

@@ -12,6 +12,8 @@ import { useShoppingLists } from '@/api/lists'
 import { useBirthdays, type Birthday } from '@/api/birthdays'
 import { useAiSettings } from '@/api/assistant'
 import { AssistantBox } from '@/components/assistant/assistant-box'
+import { CelestePanel } from '@/components/assistant/celeste-panel'
+import { celesteOrigin } from '@/auth/config'
 import { Bell, Cake, Flame, Search } from 'lucide-react'
 import { Avatar, Card, EmptyState, Mascot, PriorityDot } from '@/components/ui'
 import { birthdayInYear, expandRecurrences } from '@/utils/recurrence'
@@ -82,7 +84,7 @@ function DashboardPage() {
         </div>
       </div>
 
-      <DashboardAssistant householdId={household.id} />
+      {celesteOrigin ? <CelestePanel origin={celesteOrigin} /> : <DashboardAssistant householdId={household.id} />}
 
       <div className="space-y-6">
         <PinnedNotes householdId={household.id} />

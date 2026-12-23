@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { onlineManager, useIsMutating } from '@tanstack/react-query'
 import { OFFLINE_KEY } from './define'
 
-function useOnline(): boolean {
+export function useOnline(): boolean {
   return useSyncExternalStore(
     (notify) => onlineManager.subscribe(notify),
     () => onlineManager.isOnline(),
