@@ -54,7 +54,7 @@ export function TaskCard({ task, members = [], commentCount = 0, onComplete, onD
           {task.due_date && (
             <div className="flex items-center gap-2 mt-1 ml-4">
               <p className={`text-xs ${overdue ? 'text-accent font-semibold' : 'text-text-muted'}`}>
-                {overdue && 'Overdue · '}{formatDueDate(task.due_date)}
+                {formatDueDate(task.due_date)}
               </p>
               {task.recurrence_rule && (
                 <span className="inline-flex items-center gap-1 text-xs text-text-muted bg-text/5 px-1.5 py-0.5 rounded-full">

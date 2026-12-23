@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useHouseholds } from '@/api/households'
+import { useHouseholds, useHouseholdMembers, type HouseholdMember } from '@/api/households'
 import { useCurrentUser } from '@/api/user'
 import { useNotices, usePatchNotice, useDeleteNotice } from '@/api/notices'
 import type { Notice } from '@/api/notices'
-import { Fab } from '@/components/ui'
+import { Avatar, Fab } from '@/components/ui'
 import { CreateNoticeSheet } from '@/components/notices/create-notice-sheet'
 
 export const Route = createFileRoute('/notices')({
@@ -30,6 +30,7 @@ function NoticeBoardPage() {
   return (
     <NoticeBoard
       householdId={household.id}
+      isOwner={household.role === 'owner'}
       currentUserId={user?.id ?? ''}
       limit={visible}
       onLoadMore={() => setVisible((v) => v + PAGE_SIZE)}
@@ -42,6 +43,7 @@ function NoticeBoardPage() {
 
 function NoticeBoard({
   householdId,
+  isOwner,
   currentUserId,
   limit,
   onLoadMore,
@@ -50,6 +52,7 @@ function NoticeBoard({
   onSheetClose,
 }: {
   householdId: string
+  isOwner: boolean
   currentUserId: string
   limit: number
   onLoadMore: () => void
@@ -60,6 +63,8 @@ function NoticeBoard({
   const { data: notices = [], isLoading } = useNotices(householdId, { limit, offset: 0 })
   const patchNotice = usePatchNotice(householdId)
   const deleteNotice = useDeleteNotice(householdId)
+  const { data: members = [] } = useHouseholdMembers(householdId)
+  const [editing, setEditing] = useState<Notice | null>(null)
 
   return (
     <div className="pb-4">
@@ -86,6 +91,9 @@ function NoticeBoard({
             key={notice.id}
             notice={notice}
             currentUserId={currentUserId}
+            author={members.find((m) => m.id === notice.author_id)}
+            canDelete={isOwner || notice.author_id === currentUserId}
+            onEdit={() => setEditing(notice)}
             onPin={(pinned) => patchNotice.mutate({ noticeId: notice.id, pinned })}
             onDelete={() => deleteNotice.mutate(notice.id)}
           />
@@ -106,9 +114,13 @@ function NoticeBoard({
         +
       </Fab>
       <CreateNoticeSheet
-        open={sheetOpen}
-        onClose={onSheetClose}
+        open={sheetOpen || !!editing}
+        onClose={() => {
+          setEditing(null)
+          onSheetClose()
+        }}
         householdId={householdId}
+        editing={editing}
       />
     </div>
   )
@@ -117,15 +129,23 @@ function NoticeBoard({
 function NoticeCard({
   notice,
   currentUserId,
+  author,
+  canDelete,
+  onEdit,
   onPin,
   onDelete,
 }: {
   notice: Notice
   currentUserId: string
+  author?: HouseholdMember
+  canDelete: boolean
+  onEdit: () => void
   onPin: (pinned: boolean) => void
   onDelete: () => void
 }) {
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const isAuthor = notice.author_id === currentUserId
+  const authorName = isAuthor ? 'You' : author ? author.first_name || author.display_name : 'Former member'
   const dateStr = new Date(notice.created_at).toLocaleDateString('en', {
     month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
   })
@@ -138,8 +158,14 @@ function NoticeCard({
       exit={{ opacity: 0, y: -8 }}
       className={`bg-surface rounded-[var(--radius-card)] shadow-[var(--shadow-card)] p-4 mb-3 ${notice.pinned ? 'ring-2 ring-primary/30' : ''}`}
     >
-      <div className="flex items-start justify-between gap-2 mb-2">
-        <p className="text-text text-sm leading-relaxed flex-1">{notice.content}</p>
+      <div className="flex items-center gap-2 mb-2">
+        <Avatar name={author?.display_name ?? '?'} src={author?.avatar_url} size="sm" />
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-text truncate">{authorName}</p>
+          <p className="text-xs text-text-muted">
+            {dateStr}{notice.updated_at ? ' · edited' : ''}{notice.pinned ? ' · Pinned' : ''}
+          </p>
+        </div>
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
@@ -155,9 +181,22 @@ function NoticeCard({
           {isAuthor && (
             <button
               type="button"
-              onClick={onDelete}
-              className="p-1.5 rounded-full text-text-muted hover:text-accent transition-colors"
-              aria-label="Delete"
+              onClick={onEdit}
+              className="p-1.5 rounded-full text-text-muted hover:text-text transition-colors"
+              aria-label="Edit"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" />
+              </svg>
+            </button>
+          )}
+          {canDelete && (
+            <button
+              type="button"
+              onClick={() => (confirmDelete ? onDelete() : setConfirmDelete(true))}
+              onBlur={() => setConfirmDelete(false)}
+              className={`p-1.5 rounded-full transition-colors ${confirmDelete ? 'text-accent bg-accent/10' : 'text-text-muted hover:text-accent'}`}
+              aria-label={confirmDelete ? 'Tap again to delete' : 'Delete'}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M3 6h18M19 6l-1 14H6L5 6M8 6V4h8v2" />
@@ -166,7 +205,8 @@ function NoticeCard({
           )}
         </div>
       </div>
-      <p className="text-xs text-text-muted">{dateStr}{notice.pinned ? ' · Pinned' : ''}</p>
+      {/* Keep the author's line breaks; break long unbroken text so it cannot push the buttons away */}
+      <p className="text-text text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{notice.content}</p>
     </motion.div>
   )
 }
