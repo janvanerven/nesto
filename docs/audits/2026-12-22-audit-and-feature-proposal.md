@@ -383,25 +383,42 @@ than its autonomy.
 - **i18n**: locale is hardcoded to `en` and 12-hour times; Dutch is the obvious first
   addition.
 
-### Suggested sequence
+### Sequence (revised after the decisions below)
 
 | Release | Contents |
 |---|---|
-| **Stabilise** | Fix order steps 1–5 above |
-| **v-next** | Theme A (household management, reminders, Home, Board, integration status), member management, hardening |
-| **Then** | Live updates + optimistic lists, calendar views, notification inbox, search |
-| **Then** | Chores and rotations, meal planner |
-| **Later** | Offline, expenses, inventory, assistant photo input, import/export, kiosk mode |
+| **1. Stabilise** | Fix order steps 1–5 (CI, route guard and error handling, one recurrence engine with same-date monthly, timezone, backups and logging), plus the one-household constraint and a CLAUDE.md refresh |
+| **2. Household and hardening** | Member management (remove, leave, invites), security hardening, Theme A quick wins (reminders polish, interactive Home, Board, integration status) |
+| **3. Data layer** | Full offline (persisted cache, queued mutations, conflict rules, service-worker update flow) designed together with live updates and optimistic lists |
+| **4. Daily use** | Calendar views, notification inbox, global search, undo |
+| **5. New modules** | Chores and rotations, meal planner, shared expenses |
+| **Later** | Inventory and maintenance, pantry, assistant photo input, import/export, kiosk mode, Dutch locale, CalDAV correctness and two-way sync |
 
-### Open product decisions
+### Decisions (2026-12-23)
 
-These change what gets built, so they are worth settling early:
+1. **"Monthly" means same date**, clamped to month end and anchored to the original
+   date. One engine, used by the calendar, feed, digest and reminders.
+2. **One household per user.** `POST /households` and join are refused for a user who
+   already belongs to one; leaving comes with member management. The household
+   switcher is dropped, and the "arbitrary household" findings are resolved by the
+   constraint rather than by adding a `household_id` parameter.
+3. **Nesto is not meant for others to deploy.** See "Effect on priorities" below.
+4. **Offline is full**: reads and queued writes for lists and reminders at least, with
+   calendar, contacts and cards readable offline.
+5. **Shared expenses are in scope.**
 
-1. **What should "monthly" mean?** Same date (recommended) or nth weekday, or both
-   with a picker.
-2. **One household per user, or many?** Today it is neither.
-3. **Is Nesto meant for other people to deploy?** If yes, the CSP, generic OIDC, dev
-   mode, docs and LICENSE items move up; if it is yours alone, several ops findings
-   drop to low.
-4. **Offline: full or none?** A half-offline PWA is the worst of both.
-5. **Expenses: in scope?** It is the largest item and a new domain.
+### Effect on priorities
+
+- **Drops to low:** the hardcoded OIDC domain in the CSP (P0 #3; it works for this
+  deployment, though templating it is still a ten-minute fix worth doing if the issuer
+  ever moves), generic OIDC support, dev login mode, LICENSE, README install accuracy,
+  `.env.example` completeness, supply-chain pinning, personal hostnames in the repo.
+- **Unchanged:** everything that protects this deployment's own data and uptime:
+  backups, CI on PRs, `latest` gating, lockfile builds, logging, port binding, the
+  security findings, member removal.
+- **Moves up:** offline. It shapes the frontend data layer (persisted cache, mutation
+  queue, conflict handling), so it should be designed before live updates and before
+  the new modules are built on top, not retrofitted after.
+- **Removed:** multi-household switcher, admin page for third-party operators.
+- **CLAUDE.md** still needs updating: it is the one doc that matters for a
+  single-owner project, since it steers every future coding session.
