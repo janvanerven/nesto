@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { BottomSheet, Button, Input } from '@/components/ui'
+import { BottomSheet, Button, Input, SheetTitle } from '@/components/ui'
 import { useAddItemsBulk, useExtractRecipe } from '@/api/lists'
 import type { RecipeExtract } from '@/api/lists'
 import { useScrollLock } from '@/utils/use-scroll-lock'
@@ -81,7 +81,7 @@ export function AddRecipeSheet({ open, onClose, householdId, listId, aiEnabled, 
 
   return (
     <BottomSheet open={open} onClose={handleClose}>
-      <h2 className="text-xl font-bold text-text mb-4">Add recipe</h2>
+      <SheetTitle>Add recipe</SheetTitle>
 
       {!aiEnabled ? (
         <div className="flex flex-col gap-4 pb-4">

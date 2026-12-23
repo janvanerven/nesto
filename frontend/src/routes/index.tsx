@@ -1,7 +1,6 @@
 import { createFileRoute, Navigate, Link } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { useMemo, useState } from 'react'
-import { motion } from 'framer-motion'
 import { useHouseholds, useHouseholdMembers } from '@/api/households'
 import { useCurrentUser } from '@/api/user'
 import { useTasks, useCreateTask, useCompleteTask } from '@/api/tasks'

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Button } from '@/components/ui'
+import { Button, BottomSheet } from '@/components/ui'
 import { useCreateNotice, usePatchNotice, type Notice } from '@/api/notices'
 import { useScrollLock } from '@/utils/use-scroll-lock'
 
@@ -44,57 +43,37 @@ export function CreateNoticeSheet({ open, onClose, householdId, editing = null }
   }
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-[#10182066] z-40"
-            onClick={onClose}
+    <BottomSheet open={open} onClose={onClose}>
+      <h2 className="text-xl font-bold text-text mb-4">{editing ? 'Edit note' : 'Post a note'}</h2>
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <div className="relative">
+          <textarea
+            autoFocus
+            value={content}
+            onChange={(e) => setContent(e.target.value.slice(0, MAX_CHARS))}
+            rows={4}
+            placeholder="Something for the household..."
+            className="w-full px-4 py-3 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base placeholder:text-text-muted/50 transition-colors duration-200 resize-none"
           />
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed bottom-0 left-0 right-0 bg-background border-t border-line rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] z-50 max-w-lg mx-auto max-h-[85vh] overflow-y-auto"
-          >
-            <div className="w-10 h-1 bg-line rounded-full mx-auto mb-5" />
-            <h2 className="text-xl font-bold text-text mb-4">{editing ? 'Edit note' : 'Post a note'}</h2>
+          {showCounter && (
+            <span
+              className={`absolute bottom-2 right-3 text-xs font-medium ${
+                charsLeft <= 50 ? 'text-red-500' : 'text-orange-500'
+              }`}
+            >
+              {charsLeft}
+            </span>
+          )}
+        </div>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <div className="relative">
-                <textarea
-                  autoFocus
-                  value={content}
-                  onChange={(e) => setContent(e.target.value.slice(0, MAX_CHARS))}
-                  rows={4}
-                  placeholder="Something for the household..."
-                  className="w-full px-4 py-3 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base placeholder:text-text-muted/50 transition-colors duration-200 resize-none"
-                />
-                {showCounter && (
-                  <span
-                    className={`absolute bottom-2 right-3 text-xs font-medium ${
-                      charsLeft <= 50 ? 'text-red-500' : 'text-orange-500'
-                    }`}
-                  >
-                    {charsLeft}
-                  </span>
-                )}
-              </div>
-
-              <Button
-                type="submit"
-                disabled={!content.trim() || isPending}
-              >
-                {editing ? (isPending ? 'Saving...' : 'Save') : isPending ? 'Posting...' : 'Post note'}
-              </Button>
-            </form>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+        <Button
+          type="submit"
+          disabled={!content.trim() || isPending}
+        >
+          {editing ? (isPending ? 'Saving...' : 'Save') : isPending ? 'Posting...' : 'Post note'}
+        </Button>
+      </form>
+    </BottomSheet>
   )
 }

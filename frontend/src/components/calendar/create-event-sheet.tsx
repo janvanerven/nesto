@@ -1,7 +1,7 @@
-import { motion, AnimatePresence } from 'framer-motion'
 import { afterSubmit } from '@/utils/submit'
 import { useEffect, useRef, useState } from 'react'
-import { Button, Input, Avatar } from '@/components/ui'
+import { Button, Input, BottomSheet, MemberPicker, RepeatField, SheetTitle } from '@/components/ui'
+import { EventWhenFields } from './event-when'
 import type { EventCreate } from '@/api/events'
 import type { HouseholdMember } from '@/api/households'
 import { addDaysISO, formatDateISO } from '@/utils/dates'
@@ -30,27 +30,12 @@ const DURATION_PRESETS = [
   { label: '2 hours', minutes: 120 },
 ] as const
 
-const RECURRENCE_OPTIONS = [
-  { label: 'None', value: null },
-  { label: 'Daily', value: 'daily' },
-  { label: 'Weekly', value: 'weekly' },
-  { label: 'Monthly', value: 'monthly' },
-  { label: 'Yearly', value: 'yearly' },
-] as const
-
 function addMinutes(timeStr: string, minutes: number): string {
   const [h, m] = timeStr.split(':').map(Number)
   const total = h * 60 + m + minutes
   const newH = Math.floor(total / 60) % 24
   const newM = total % 60
   return `${String(newH).padStart(2, '0')}:${String(newM).padStart(2, '0')}`
-}
-
-function recurrenceUnit(rule: string): string {
-  if (rule === 'daily') return 'day'
-  if (rule === 'weekly') return 'week'
-  if (rule === 'yearly') return 'year'
-  return 'month'
 }
 
 /** Split a naive local 'YYYY-MM-DDTHH:MM[:SS]' into date and 'HH:MM'. */
@@ -205,309 +190,180 @@ export function CreateEventSheet({
   const canSubmit = title.trim() && (allDay || startTime) && !isPending
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-[#10182066] z-40"
-            onClick={onClose}
-          />
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            onAnimationComplete={(def: { y?: string | number }) => {
-              if (def.y === 0) titleRef.current?.focus()
-            }}
-            className="fixed bottom-0 left-0 right-0 bg-background border-t border-line rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] z-50 max-w-lg mx-auto max-h-[85vh] overflow-y-auto"
+    <BottomSheet open={open} onClose={onClose} onOpened={() => titleRef.current?.focus()}>
+      <SheetTitle>New event</SheetTitle>
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <Input
+          ref={titleRef}
+          label="Event title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+
+        <Input
+          label="Location"
+          value={location}
+          maxLength={300}
+          onChange={(e) => setLocation(e.target.value)}
+        />
+
+        {/* Collapsible description */}
+        {!showDetails ? (
+          <button
+            type="button"
+            onClick={() => setShowDetails(true)}
+            className="text-sm text-primary font-medium text-left"
           >
-            <div className="w-10 h-1 bg-line rounded-full mx-auto mb-5" />
-            <h2 className="text-xl font-bold text-text mb-4">New event</h2>
+            Add details...
+          </button>
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-bold text-text">Details</label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={3}
+              className="px-4 py-3 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base placeholder:text-text-muted/50 transition-colors duration-200 resize-none"
+              placeholder="Add a description..."
+            />
+          </div>
+        )}
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <Input
-                ref={titleRef}
-                label="Event title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
+        <EventWhenFields
+          allDay={allDay}
+          onAllDay={setAllDay}
+          date={eventDate}
+          onDate={setEventDate}
+          endDate={endDate}
+          onEndDate={setEndDate}
+        />
+
+        {/* Start time quick-pick */}
+        {!allDay && (
+        <div>
+          <label className="text-sm font-bold text-text mb-2 block">
+            Start time
+          </label>
+          <div className="flex gap-2 flex-wrap relative">
+            {TIME_PRESETS.map((preset) => (
+              <button
+                key={preset.value}
+                type="button"
+                onClick={() => {
+                  setStartTime(preset.value)
+                  setCustomStart(false)
+                }}
+                className={`
+                  px-3 py-1.5 rounded-md text-sm font-medium transition-colors
+                  ${startTime === preset.value && !customStart
+                    ? 'bg-primary text-on-primary'
+                    : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
+                  }
+                `}
+              >
+                {preset.label}
+              </button>
+            ))}
+            <label
+              className={`
+                relative px-3 py-1.5 rounded-md text-sm font-medium transition-colors cursor-pointer
+                ${customStart || (startTime && !isPresetTime)
+                  ? 'bg-primary text-on-primary'
+                  : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
+                }
+              `}
+            >
+              {customStart || (startTime && !isPresetTime) ? startTime : 'Custom'}
+              <input
+                ref={timeInputRef}
+                type="time"
+                value={startTime ?? ''}
+                className="absolute inset-0 opacity-0 w-full h-full cursor-pointer text-base"
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setStartTime(e.target.value)
+                    setCustomStart(true)
+                  }
+                }}
               />
+            </label>
+          </div>
+        </div>
+        )}
 
-              <Input
-                label="Location"
-                value={location}
-                maxLength={300}
-                onChange={(e) => setLocation(e.target.value)}
-              />
-
-              {/* Collapsible description */}
-              {!showDetails ? (
+        {/* Duration quick-pick (shown after start time selected) */}
+        {!allDay && startTime && (
+          <div>
+            <label className="text-sm font-bold text-text mb-2 block">
+              Duration
+            </label>
+            <div className="flex gap-2 flex-wrap relative">
+              {DURATION_PRESETS.map((preset) => (
                 <button
+                  key={preset.minutes}
                   type="button"
-                  onClick={() => setShowDetails(true)}
-                  className="text-sm text-primary font-medium text-left"
+                  onClick={() => {
+                    setDurationMinutes(preset.minutes)
+                    setCustomDuration(false)
+                    setCustomEndTime('')
+                  }}
+                  className={`
+                    px-3 py-1.5 rounded-md text-sm font-medium transition-colors
+                    ${durationMinutes === preset.minutes && !customDuration
+                      ? 'bg-primary text-on-primary'
+                      : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
+                    }
+                  `}
                 >
-                  Add details...
+                  {preset.label}
                 </button>
-              ) : (
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-sm font-bold text-text">Details</label>
-                  <textarea
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    rows={3}
-                    className="px-4 py-3 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base placeholder:text-text-muted/50 transition-colors duration-200 resize-none"
-                    placeholder="Add a description..."
-                  />
-                </div>
-              )}
-
-              {/* All-day toggle */}
-              <div>
-                <label className="text-sm font-bold text-text mb-2 block">Type</label>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAllDay(false)}
-                    className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                      !allDay ? 'bg-primary text-on-primary' : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
-                    }`}
-                  >
-                    Timed
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAllDay(true)}
-                    className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                      allDay ? 'bg-primary text-on-primary' : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
-                    }`}
-                  >
-                    All day
-                  </button>
-                </div>
-              </div>
-
-              {/* Date */}
-              <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-bold text-text">Date</span>
+              ))}
+              <label
+                className={`
+                  relative px-3 py-1.5 rounded-md text-sm font-medium transition-colors cursor-pointer
+                  ${customDuration
+                    ? 'bg-primary text-on-primary'
+                    : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
+                  }
+                `}
+              >
+                {customDuration && customEndTime
+                  ? `Until ${customEndTime}`
+                  : 'Custom'}
                 <input
-                  type="date"
-                  value={eventDate}
-                  onChange={(e) => { if (e.target.value) setEventDate(e.target.value) }}
-                  className="px-4 py-2.5 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base font-medium transition-colors duration-200"
+                  ref={endTimeInputRef}
+                  type="time"
+                  value={customEndTime}
+                  className="absolute inset-0 opacity-0 w-full h-full cursor-pointer text-base"
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      setCustomEndTime(e.target.value)
+                      setCustomDuration(true)
+                      setDurationMinutes(null)
+                    }
+                  }}
                 />
               </label>
+            </div>
+          </div>
+        )}
 
-              {/* End date (for all-day events) */}
-              {allDay && (
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-sm font-bold text-text">End date</span>
-                  <input
-                    type="date"
-                    value={endDate}
-                    min={eventDate}
-                    onChange={(e) => { if (e.target.value) setEndDate(e.target.value) }}
-                    className="px-4 py-2.5 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base font-medium transition-colors duration-200"
-                  />
-                </label>
-              )}
+        <RepeatField
+          rule={recurrence}
+          interval={recurrenceInterval}
+          onChange={(rule, interval) => {
+            setRecurrence(rule)
+            setRecurrenceInterval(interval)
+          }}
+        />
 
-              {/* Start time quick-pick */}
-              {!allDay && (
-              <div>
-                <label className="text-sm font-bold text-text mb-2 block">
-                  Start time
-                </label>
-                <div className="flex gap-2 flex-wrap relative">
-                  {TIME_PRESETS.map((preset) => (
-                    <button
-                      key={preset.value}
-                      type="button"
-                      onClick={() => {
-                        setStartTime(preset.value)
-                        setCustomStart(false)
-                      }}
-                      className={`
-                        px-3 py-1.5 rounded-md text-sm font-medium transition-colors
-                        ${startTime === preset.value && !customStart
-                          ? 'bg-primary text-on-primary'
-                          : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
-                        }
-                      `}
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                  <label
-                    className={`
-                      relative px-3 py-1.5 rounded-md text-sm font-medium transition-colors cursor-pointer
-                      ${customStart || (startTime && !isPresetTime)
-                        ? 'bg-primary text-on-primary'
-                        : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
-                      }
-                    `}
-                  >
-                    {customStart || (startTime && !isPresetTime) ? startTime : 'Custom'}
-                    <input
-                      ref={timeInputRef}
-                      type="time"
-                      value={startTime ?? ''}
-                      className="absolute inset-0 opacity-0 w-full h-full cursor-pointer text-base"
-                      onChange={(e) => {
-                        if (e.target.value) {
-                          setStartTime(e.target.value)
-                          setCustomStart(true)
-                        }
-                      }}
-                    />
-                  </label>
-                </div>
-              </div>
-              )}
+        <MemberPicker label="Assign to" members={members} value={assignedTo} onChange={setAssignedTo} />
 
-              {/* Duration quick-pick (shown after start time selected) */}
-              {!allDay && startTime && (
-                <div>
-                  <label className="text-sm font-bold text-text mb-2 block">
-                    Duration
-                  </label>
-                  <div className="flex gap-2 flex-wrap relative">
-                    {DURATION_PRESETS.map((preset) => (
-                      <button
-                        key={preset.minutes}
-                        type="button"
-                        onClick={() => {
-                          setDurationMinutes(preset.minutes)
-                          setCustomDuration(false)
-                          setCustomEndTime('')
-                        }}
-                        className={`
-                          px-3 py-1.5 rounded-md text-sm font-medium transition-colors
-                          ${durationMinutes === preset.minutes && !customDuration
-                            ? 'bg-primary text-on-primary'
-                            : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
-                          }
-                        `}
-                      >
-                        {preset.label}
-                      </button>
-                    ))}
-                    <label
-                      className={`
-                        relative px-3 py-1.5 rounded-md text-sm font-medium transition-colors cursor-pointer
-                        ${customDuration
-                          ? 'bg-primary text-on-primary'
-                          : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
-                        }
-                      `}
-                    >
-                      {customDuration && customEndTime
-                        ? `Until ${customEndTime}`
-                        : 'Custom'}
-                      <input
-                        ref={endTimeInputRef}
-                        type="time"
-                        value={customEndTime}
-                        className="absolute inset-0 opacity-0 w-full h-full cursor-pointer text-base"
-                        onChange={(e) => {
-                          if (e.target.value) {
-                            setCustomEndTime(e.target.value)
-                            setCustomDuration(true)
-                            setDurationMinutes(null)
-                          }
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
-              )}
-
-              {/* Recurrence toggle pills */}
-              <div>
-                <label className="text-sm font-bold text-text mb-2 block">Repeat</label>
-                <div className="flex gap-2 flex-wrap">
-                  {RECURRENCE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.label}
-                      type="button"
-                      onClick={() => {
-                        setRecurrence(opt.value)
-                        setRecurrenceInterval(1)
-                      }}
-                      className={`
-                        px-3 py-1.5 rounded-md text-sm font-medium transition-colors
-                        ${recurrence === opt.value
-                          ? 'bg-primary text-on-primary'
-                          : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
-                        }
-                      `}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-                {recurrence && (
-                  <div className="flex items-center gap-2 mt-3 text-sm text-text-muted">
-                    <span>Every</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={99}
-                      value={recurrenceInterval}
-                      onChange={(e) =>
-                        setRecurrenceInterval(Math.max(1, parseInt(e.target.value) || 1))
-                      }
-                      className="w-14 h-8 px-2 rounded-lg border border-edge bg-surface text-text text-base text-center transition-colors duration-200"
-                    />
-                    <span>
-                      {recurrenceUnit(recurrence)}
-                      {recurrenceInterval !== 1 ? 's' : ''}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* Assignee picker */}
-              {members.length > 0 && (
-                <div>
-                  <label className="text-sm font-bold text-text mb-2 block">
-                    Assign to
-                  </label>
-                  <div className="flex gap-3 overflow-x-auto py-1">
-                    {members.map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setAssignedTo(assignedTo === m.id ? null : m.id)}
-                        className={`flex flex-col items-center gap-1 min-w-[3.5rem] transition-colors ${
-                          assignedTo === m.id ? 'opacity-100 scale-105' : 'opacity-50'
-                        }`}
-                      >
-                        <Avatar
-                          name={m.display_name}
-                          src={m.avatar_url}
-                          size="md"
-                          ring={assignedTo === m.id}
-                        />
-                        <span className="text-xs text-text-muted truncate w-full text-center">
-                          {m.first_name || m.display_name.split(' ')[0]}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <Button type="submit" disabled={!canSubmit}>
-                {isPending ? 'Creating...' : 'Create event'}
-              </Button>
-            </form>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+        <Button type="submit" disabled={!canSubmit}>
+          {isPending ? 'Creating...' : 'Create event'}
+        </Button>
+      </form>
+    </BottomSheet>
   )
 }
