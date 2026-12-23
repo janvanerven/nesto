@@ -5,7 +5,7 @@ from app.auth import get_current_user_id
 from app.database import get_db
 from app.schemas.task import TaskCreate, TaskResponse, TaskUpdate
 from app.services.household_service import get_household
-from app.services.task_service import create_task, delete_task, list_tasks, update_task
+from app.services.task_service import create_task, delete_task, list_tasks, reopen_task, update_task
 
 router = APIRouter(prefix="/api/households/{household_id}/tasks", tags=["tasks"])
 
@@ -57,3 +57,14 @@ async def delete(
 ):
     await get_household(db, household_id, user_id)
     await delete_task(db, task_id, household_id)
+
+
+@router.post("/{task_id}/reopen", response_model=TaskResponse)
+async def reopen(
+    household_id: str,
+    task_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    await get_household(db, household_id, user_id)
+    return await reopen_task(db, task_id, household_id)

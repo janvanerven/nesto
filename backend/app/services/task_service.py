@@ -113,6 +113,7 @@ async def update_task(db: AsyncSession, task_id: str, household_id: str, data: T
     # A new due date or rule starts a new series from that due date
     if updates.keys() & {"due_date", "recurrence_rule", "recurrence_interval"}:
         task.recurrence_anchor = task.due_date if task.recurrence_rule else None
+        task.previous_due_date = None
 
     # Handle completion with recurrence auto-regeneration
     if updates.get("status") == "done":
@@ -132,6 +133,7 @@ async def update_task(db: AsyncSession, task_id: str, household_id: str, data: T
                 task.completed_at = datetime.now(timezone.utc)
             else:
                 # Advance due date and reset to pending
+                task.previous_due_date = task.due_date
                 task.due_date = next_due
                 task.last_completed_at = datetime.now(timezone.utc)
                 task.status = "pending"
@@ -140,6 +142,34 @@ async def update_task(db: AsyncSession, task_id: str, household_id: str, data: T
             task.completed_at = datetime.now(timezone.utc)
     elif updates.get("status") and updates["status"] != "done":
         task.completed_at = None
+
+    await db.commit()
+    await db.refresh(task)
+    return task
+
+
+async def reopen_task(db: AsyncSession, task_id: str, household_id: str) -> Task:
+    """Undo a completion.
+
+    A finished reminder becomes active again. A recurring one that moved on to
+    its next date goes back to the date that was ticked off, on the same series.
+    """
+    result = await db.execute(
+        select(Task).where(Task.id == task_id, Task.household_id == household_id)
+    )
+    task = result.scalar_one_or_none()
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    if task.status == "done":
+        task.status = "pending"
+        task.completed_at = None
+    elif task.previous_due_date is not None:
+        task.due_date = task.previous_due_date
+        task.previous_due_date = None
+        task.last_completed_at = None
+    else:
+        raise HTTPException(status_code=409, detail="Nothing to undo")
 
     await db.commit()
     await db.refresh(task)

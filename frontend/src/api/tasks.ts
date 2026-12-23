@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch, hasToken } from './client'
+import { useToastStore } from '@/stores/toast-store'
 
 export interface Task {
   id: string
@@ -17,6 +18,8 @@ export interface Task {
   recurrence_interval: number
   recurrence_end: string | null
   last_completed_at: string | null
+  /** Set while the last tick of a recurring reminder can still be undone. */
+  previous_due_date?: string | null
   created_at: string
   updated_at: string
   comment_count?: number
@@ -84,6 +87,45 @@ export function useUpdateTask(householdId: string) {
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['tasks', householdId] }),
   })
+}
+
+export function useReopenTask(householdId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (taskId: string) =>
+      apiFetch<Task>(`/households/${householdId}/tasks/${taskId}/reopen`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['tasks', householdId] }),
+  })
+}
+
+/**
+ * Tick a reminder off, with an Undo in the toast. Used wherever a reminder can
+ * be completed so the behaviour is the same on Home and on the Reminders page.
+ */
+export function useCompleteTask(householdId: string) {
+  const update = useUpdateTask(householdId)
+  const reopen = useReopenTask(householdId)
+  const showToast = useToastStore((s) => s.show)
+
+  const complete = (task: Task) => {
+    if (update.isPending) return // a second tap must not tick the next occurrence too
+    update.mutate(
+      { taskId: task.id, status: 'done' },
+      {
+        onSuccess: (saved) => {
+          const again = saved.status !== 'done' && saved.due_date
+            ? `, next ${new Date(saved.due_date + 'T00:00:00').toLocaleDateString('en', { month: 'short', day: 'numeric' })}`
+            : ''
+          showToast(`Done: ${task.title}${again}`, 'info', {
+            label: 'Undo',
+            run: () => reopen.mutate(task.id),
+          })
+        },
+      },
+    )
+  }
+
+  return { complete, reopen: (taskId: string) => reopen.mutate(taskId), isPending: update.isPending || reopen.isPending }
 }
 
 export function useDeleteTask(householdId: string) {

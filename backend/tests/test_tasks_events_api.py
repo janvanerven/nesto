@@ -138,3 +138,44 @@ async def test_recurrence_end_completes_the_reminder(client):
     body = await _complete(client, task["id"])
     assert body["status"] == "done"
     assert body["completed_at"] is not None
+
+
+# --- reopen / undo --------------------------------------------------------
+
+async def test_reopen_a_finished_reminder(client):
+    task = await _task(client)
+    done = await _complete(client, task["id"])
+    assert done["status"] == "done" and done["completed_at"]
+    r = await client.post(f"/api/households/{HOUSEHOLD_ID}/tasks/{task['id']}/reopen")
+    assert r.status_code == 200
+    assert r.json()["status"] == "pending" and r.json()["completed_at"] is None
+
+
+async def test_undo_restores_the_ticked_occurrence_and_keeps_the_series(client, db_session):
+    task = await _task(client, due_date="2099-01-31", recurrence_rule="monthly")
+    advanced = await _complete(client, task["id"])
+    assert advanced["due_date"] == "2099-02-28" and advanced["previous_due_date"] == "2099-01-31"
+
+    undone = (await client.post(f"/api/households/{HOUSEHOLD_ID}/tasks/{task['id']}/reopen")).json()
+    assert undone["due_date"] == "2099-01-31"
+    assert undone["previous_due_date"] is None and undone["last_completed_at"] is None
+
+    # still the 31st-of-the-month series: Jan -> Feb (28) -> Mar (31), and no double-tap block
+    assert (await _complete(client, task["id"]))["due_date"] == "2099-02-28"
+    await _rewind_last_completed(db_session, task["id"])
+    assert (await _complete(client, task["id"]))["due_date"] == "2099-03-31"
+
+
+async def test_nothing_to_undo(client):
+    task = await _task(client)
+    r = await client.post(f"/api/households/{HOUSEHOLD_ID}/tasks/{task['id']}/reopen")
+    assert r.status_code == 409
+    r = await client.post(f"/api/households/{HOUSEHOLD_ID}/tasks/nope/reopen")
+    assert r.status_code == 404
+
+
+async def test_editing_the_due_date_forgets_the_undo(client):
+    task = await _task(client, due_date="2099-01-31", recurrence_rule="monthly")
+    await _complete(client, task["id"])
+    r = await client.patch(f"/api/households/{HOUSEHOLD_ID}/tasks/{task['id']}", json={"due_date": "2099-06-15"})
+    assert r.json()["previous_due_date"] is None

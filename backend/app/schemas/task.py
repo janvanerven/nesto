@@ -46,6 +46,8 @@ class TaskResponse(BaseModel):
     recurrence_interval: int
     recurrence_end: date | None
     last_completed_at: UtcDatetime | None
+    # Set while the last tick of a recurring reminder can still be undone
+    previous_due_date: date | None = None
     created_at: UtcDatetime
     updated_at: UtcDatetime
     comment_count: int = 0

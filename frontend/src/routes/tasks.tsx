@@ -3,7 +3,8 @@ import { useAuth } from 'react-oidc-context'
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useHouseholds, useHouseholdMembers } from '@/api/households'
-import { useTasks, useCreateTask, useUpdateTask, useDeleteTask } from '@/api/tasks'
+import { useTasks, useCreateTask, useUpdateTask, useDeleteTask, useCompleteTask } from '@/api/tasks'
+import { useCurrentUser } from '@/api/user'
 import { TaskCard } from '@/components/tasks/task-card'
 import { CreateReminderSheet } from '@/components/tasks/create-task-sheet'
 import { EditReminderSheet } from '@/components/tasks/edit-task-sheet'
@@ -64,7 +65,14 @@ function TasksContent({
   const updateMutation = useUpdateTask(householdId)
   const deleteMutation = useDeleteTask(householdId)
 
-  const sortedTasks = tasks?.slice().sort((a, b) => {
+  const { data: user } = useCurrentUser()
+  const { complete, reopen } = useCompleteTask(householdId)
+  const [mineOnly, setMineOnly] = useState(false)
+  const mineCount = tasks?.filter((t) => t.assigned_to === user?.id).length ?? 0
+
+  const sortedTasks = tasks?.filter((t) => !mineOnly || t.assigned_to === user?.id).sort((a, b) => {
+    // Completed: most recently finished first
+    if (filter === 'done') return (b.completed_at ?? '').localeCompare(a.completed_at ?? '')
     if (!a.due_date && !b.due_date) return 0
     if (!a.due_date) return 1
     if (!b.due_date) return -1
@@ -97,6 +105,18 @@ function TasksContent({
             {f.label}
           </button>
         ))}
+        {members.length > 1 && (
+          <button
+            onClick={() => setMineOnly(!mineOnly)}
+            aria-pressed={mineOnly}
+            className={`
+              ml-auto px-4 py-2 rounded-full text-sm font-medium transition-all
+              ${mineOnly ? 'bg-secondary text-white' : 'bg-text/5 text-text-muted hover:bg-text/10'}
+            `}
+          >
+            Mine{mineCount > 0 ? ` (${mineCount})` : ''}
+          </button>
+        )}
       </div>
 
       {/* Task list */}
@@ -110,10 +130,12 @@ function TasksContent({
         <Card className="text-center py-8">
           <p className="text-4xl mb-3">&#10024;</p>
           <p className="font-semibold text-text">
-            {filter === 'done' ? 'No completed reminders' : 'No reminders yet'}
+            {mineOnly ? 'Nothing assigned to you' : filter === 'done' ? 'No completed reminders' : 'No reminders yet'}
           </p>
           <p className="text-sm text-text-muted mt-1">
-            {filter === 'done' ? 'Complete some reminders to see them here.' : 'Tap + to add your first reminder.'}
+            {mineOnly
+              ? 'Reminders assigned to you show up here.'
+              : filter === 'done' ? 'Complete some reminders to see them here.' : 'Tap + to add your first reminder.'}
           </p>
         </Card>
       ) : (
@@ -131,7 +153,7 @@ function TasksContent({
                   task={task}
                   members={members}
                   commentCount={task.comment_count ?? 0}
-                  onComplete={(id) => updateMutation.mutate({ taskId: id, status: 'done' })}
+                  onComplete={() => (task.status === 'done' ? reopen(task.id) : complete(task))}
                   onDelete={(id) => deleteMutation.mutate(id)}
                   onEdit={(t) => setEditingTask(t)}
                   onComments={() => setCommentingTask(task)}
