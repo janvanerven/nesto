@@ -76,11 +76,22 @@ async def create_task(db: AsyncSession, household_id: str, user_id: str, data: T
     if data.assigned_to:
         await _verify_household_member(db, household_id, data.assigned_to)
 
+    fields = data.model_dump()
+    client_id = fields.pop("id", None)
+    if client_id:
+        # Same create sent twice (offline replay, retry): hand back the first one.
+        # An id that exists in another household must not reveal or touch it.
+        existing = await db.get(Task, client_id)
+        if existing is not None:
+            if existing.household_id != household_id:
+                raise HTTPException(status_code=409, detail="That id is already in use")
+            return existing
+
     task = Task(
-        id=str(uuid.uuid4()),
+        id=client_id or str(uuid.uuid4()),
         household_id=household_id,
         created_by=user_id,
-        **data.model_dump(),
+        **fields,
     )
     if task.recurrence_rule and task.due_date:
         task.recurrence_anchor = task.due_date

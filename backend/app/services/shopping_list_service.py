@@ -159,17 +159,27 @@ async def create_item(
     db: AsyncSession, list_id: str, household_id: str, data: ShoppingItemCreate, user_id: str | None = None
 ) -> ShoppingItem:
     await _get_list_or_404(db, list_id, household_id)
+    fields = data.model_dump()
+    client_id = fields.pop("id", None)
+    if client_id:
+        # Same add sent twice (offline replay, retry): hand back the first one
+        existing = await db.get(ShoppingItem, client_id)
+        if existing is not None:
+            if existing.list_id != list_id:
+                raise HTTPException(status_code=409, detail="That id is already in use")
+            return existing
+
     max_pos = await db.execute(
         select(func.coalesce(func.max(ShoppingItem.position), -1)).where(ShoppingItem.list_id == list_id)
     )
     position = max_pos.scalar() + 1
 
     item = ShoppingItem(
-        id=str(uuid.uuid4()),
+        id=client_id or str(uuid.uuid4()),
         list_id=list_id,
         added_by=user_id,
         position=position,
-        **data.model_dump(),
+        **fields,
     )
     db.add(item)
     await db.commit()
@@ -206,7 +216,7 @@ async def create_items_bulk(
             added_by=user_id,
             position=start + i,
             recipe_id=recipe_id,
-            **item.model_dump(),
+            **item.model_dump(exclude={"id"}),
         )
         for i, item in enumerate(data.items)
     ]

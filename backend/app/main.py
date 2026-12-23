@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import async_session
 from app.logging_config import configure_logging
+from app.services.live import LiveUpdatesMiddleware
 from app.routers import assistant, auth, birthdays, calendar_sync, comments, contacts, documents, events, households, loyalty_cards, notices, push, shopping_lists, tasks
 
 configure_logging()
@@ -149,6 +150,7 @@ app = FastAPI(
     redoc_url="/redoc" if settings.environment == "development" else None,
 )
 
+app.add_middleware(LiveUpdatesMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,

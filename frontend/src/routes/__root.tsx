@@ -5,6 +5,7 @@ import { setTokenGetter, setTokenRefresher, setSessionExpiredHandler } from '@/a
 import { BottomNav } from '@/components/layout/bottom-nav'
 import { Toaster } from '@/components/ui'
 import { deviceTimezone, useHouseholds, useUpdateHousehold } from '@/api/households'
+import { useLiveUpdates } from '@/live/use-live-updates'
 import '@/stores/theme-store'
 
 function GlobalError({ error, reset }: { error: Error; reset: () => void }) {
@@ -68,6 +69,7 @@ function AdoptTimezone({ householdId, timezone }: { householdId: string; timezon
 
 function HouseholdGate() {
   const { data: households, isError, isFetching, refetch } = useHouseholds()
+  useLiveUpdates(households?.[0]?.id)
 
   if (households) {
     if (households.length === 0) return <Navigate to="/onboarding" />

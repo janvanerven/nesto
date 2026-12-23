@@ -1,10 +1,13 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_user_id
 from app.database import get_db
 from app.schemas.household import HouseholdCreate, HouseholdUpdate, HouseholdResponse, InviteResponse, JoinRequest, MemberResponse, TransferRequest
+from app.services import live
 from app.services.household_service import (
+    get_household,
     create_household, create_invite, join_household, leave_household, list_household_members,
     list_invites, list_user_households, remove_member, revoke_invite, transfer_ownership, update_household,
 )
@@ -110,6 +113,25 @@ async def join(
     db: AsyncSession = Depends(get_db),
 ):
     return await join_household(db, code=body.code, user_id=user_id)
+
+
+@router.get("/{household_id}/stream")
+async def live_stream(
+    household_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    """Server-sent events naming what changed in the household (see services/live.py)."""
+    await get_household(db, household_id, user_id)
+    # The stream stays open for minutes: give the database connection back first
+    await db.close()
+    if live.subscriber_count(household_id) >= live.MAX_SUBSCRIBERS_PER_HOUSEHOLD:
+        raise HTTPException(status_code=429, detail="Too many open connections for this household")
+    return StreamingResponse(
+        live.stream(household_id),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/{household_id}/members", response_model=list[MemberResponse])

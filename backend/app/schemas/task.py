@@ -1,11 +1,16 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 from app.schemas.common import UtcDatetime
 
 
+# Optional id chosen by the app (a UUID). Lets a create that was queued offline,
+# or retried after a dropped connection, be sent again without making a duplicate.
+ClientId = Annotated[str | None, Field(default=None, pattern=r"^[0-9a-fA-F-]{32,36}$")]
+
 class TaskCreate(BaseModel):
+    id: ClientId
     title: str = Field(min_length=1, max_length=500)
     description: str | None = Field(default=None, max_length=5000)
     priority: int = Field(default=3, ge=1, le=4)
@@ -48,6 +53,8 @@ class TaskResponse(BaseModel):
     last_completed_at: UtcDatetime | None
     # Set while the last tick of a recurring reminder can still be undone
     previous_due_date: date | None = None
+    # First date of the recurring series; the app needs it to predict the next one offline
+    recurrence_anchor: date | None = None
     created_at: UtcDatetime
     updated_at: UtcDatetime
     comment_count: int = 0
