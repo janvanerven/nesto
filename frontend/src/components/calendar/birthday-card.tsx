@@ -1,5 +1,6 @@
 import { Card } from '@/components/ui'
 import type { Birthday } from '@/api/birthdays'
+import { Cake, Flame } from 'lucide-react'
 
 interface CalendarBirthdayCardProps {
   birthday: Birthday
@@ -28,7 +29,7 @@ export function CalendarBirthdayCard({ birthday, date, onClick, passing = false 
       style={{ borderLeftColor: 'var(--color-birthday)' }}
     >
       <div className="flex items-center gap-3">
-        <span className="text-xl shrink-0">{'\u{1F382}'}</span>
+        <span className="mark" style={{ color: 'var(--color-birthday)' }}><Cake size={20} strokeWidth={1.75} aria-hidden="true" /></span>
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-text">{birthday.person_name}'s Birthday{ageLabel}</p>
           <p className="text-sm text-text-muted mt-0.5">All day</p>
@@ -54,7 +55,7 @@ function RemembranceCard({ birthday, date, onClick, passing }: Required<Calendar
   return (
     <Card interactive onClick={onClick}>
       <div className="flex items-center gap-3">
-        <span className="text-xl shrink-0" aria-hidden="true">{'\u{1F56F}\uFE0F'}</span>
+        <span className="mark" style={{ color: 'var(--color-text-muted)' }}><Flame size={20} strokeWidth={1.75} aria-hidden="true" /></span>
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-text">In memory of {birthday.person_name}</p>
           <p className="text-sm text-text-muted mt-0.5">{detail}</p>

@@ -71,7 +71,7 @@ function ListsContent({
         </div>
       ) : !lists?.length ? (
         filter === 'archived' ? (
-          <EmptyState title="No archived lists">Completed lists are kept here.</EmptyState>
+          <EmptyState title="No archived lists" place="library">Completed lists are kept here.</EmptyState>
         ) : (
           <EmptyState title="No lists yet" place="market">
             Groceries, a wish list, what to pack. Tap + to start one.

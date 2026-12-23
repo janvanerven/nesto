@@ -55,7 +55,7 @@ function CardsContent({
           ))}
         </div>
       ) : !cards?.length ? (
-        <EmptyState title="No loyalty cards yet">Tap + to add one, then show its barcode at the till.</EmptyState>
+        <EmptyState title="No loyalty cards yet" place="market">Tap + to add one, then show its barcode at the till.</EmptyState>
       ) : (
         <motion.div className="grid grid-cols-2 gap-3">
           <AnimatePresence>

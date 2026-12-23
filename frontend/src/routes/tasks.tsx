@@ -133,9 +133,9 @@ function TasksContent({
         </div>
       ) : !sortedTasks?.length ? (
         mineOnly ? (
-          <EmptyState title="Nothing assigned to you">Reminders assigned to you show up here.</EmptyState>
+          <EmptyState title="Nothing assigned to you" place="park">Reminders assigned to you show up here.</EmptyState>
         ) : filter === 'done' ? (
-          <EmptyState title="Nothing ticked off yet">Finished reminders are kept here.</EmptyState>
+          <EmptyState title="No finished reminders here" place="library" cast="bas-ilse">Finished reminders are kept here, and Ilse keeps the score.</EmptyState>
         ) : (
           <EmptyState title="You’re all caught up" place="terrace">
             Lovely. Now put the kettle on, or tap + for the next thing.

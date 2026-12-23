@@ -1,10 +1,25 @@
 import { useState, type ReactNode } from 'react'
 import bas from '@/assets/mascots/bas-figure.webp'
+import ilse from '@/assets/mascots/ilse-figure.webp'
+import friends from '@/assets/mascots/friends-figure.webp'
 
 // Only the URL of each picture is bundled; the browser loads the one that is shown.
 const SCENES = import.meta.glob<string>('@/assets/scenery/*.webp', { eager: true, query: '?url', import: 'default' })
 
 export type Place = 'terrace' | 'market' | 'park' | 'library'
+/**
+ * Who stands in the scene. Bas (Beatrice's youngest) for first steps, Ilse for
+ * numbers, "friends" (Olivia and Céleste over coffee) only for a cleared inbox.
+ */
+export type Cast = 'bas' | 'ilse' | 'bas-ilse' | 'friends'
+
+const FIGURES: Record<Cast, { src: string; height: string }[]> = {
+  bas: [{ src: bas, height: '40%' }],
+  ilse: [{ src: ilse, height: '52%' }],
+  'bas-ilse': [{ src: ilse, height: '52%' }, { src: bas, height: '40%' }],
+  friends: [{ src: friends, height: '50%' }],
+}
+
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const
 
 /** Meteorological season of today (northern hemisphere). */
@@ -20,16 +35,20 @@ function sceneUrl(place: Place, season: string): string | undefined {
 interface EmptyStateProps {
   title: string
   children?: ReactNode
-  /** A place in town, in this season, behind the text. Leave out for errors and offline. */
+  /** A place in town, in this season, behind the residents. */
   place?: Place
-  /** Bas, Beatrice's youngest, stands in the scene: for first steps and help. */
-  helper?: boolean
+  cast?: Cast
+  /** Text only: for errors, offline and "no search results", where art would be out of place. */
+  plain?: boolean
 }
 
-/** What a page shows when there is nothing to show yet. */
-export function EmptyState({ title, children, place, helper = false }: EmptyStateProps) {
+/**
+ * What a page shows when there is nothing to show yet: a line of guidance over
+ * a pale seasonal scene with one or more residents.
+ */
+export function EmptyState({ title, children, place = 'terrace', cast = 'bas', plain = false }: EmptyStateProps) {
   // Chosen once, so the picture does not change while the page is open
-  const [image] = useState(() => (place ? sceneUrl(place, currentSeason()) : undefined))
+  const [image] = useState(() => (plain ? undefined : sceneUrl(place, currentSeason())))
   return (
     <section className="text-center pt-6 overflow-hidden">
       <h2 className="text-lg font-semibold text-text">{title}</h2>
@@ -40,7 +59,11 @@ export function EmptyState({ title, children, place, helper = false }: EmptyStat
           aria-hidden="true"
           style={{ '--scene-image': `url(${image})` } as React.CSSProperties}
         >
-          {helper && <img src={bas} alt="" />}
+          <div className="scene-cast">
+            {FIGURES[cast].map((f) => (
+              <img key={f.src} src={f.src} alt="" style={{ height: f.height }} />
+            ))}
+          </div>
         </div>
       )}
     </section>

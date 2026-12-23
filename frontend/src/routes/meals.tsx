@@ -5,7 +5,7 @@ import { useHouseholds } from '@/api/households'
 import { useDeleteMeal, useMeals, useSaveMeal, type Meal, type MealInput, type MealSlot } from '@/api/meals'
 import { useShoppingLists } from '@/api/lists'
 import { useAiSettings } from '@/api/assistant'
-import { BottomSheet, Button, Card, Input } from '@/components/ui'
+import { BottomSheet, Button, Card, EmptyState, Input } from '@/components/ui'
 import { AddRecipeSheet } from '@/components/lists/add-recipe-sheet'
 import { addDaysISO, formatDateISO, mondayOf } from '@/utils/dates'
 
@@ -74,7 +74,7 @@ function MealsContent({ householdId }: { householdId: string }) {
 
       <div className={`space-y-3 ${isLoading ? 'opacity-60' : ''}`}>
         {days.map((day) => (
-          <Card key={day} className={day === today ? 'border-2 border-primary/40' : ''}>
+          <Card key={day} className={day === today ? 'border-primary' : ''}>
             <div className="flex items-center justify-between mb-1">
               <p className="font-bold text-text">
                 {label(day, { weekday: 'long' })}
@@ -114,6 +114,12 @@ function MealsContent({ householdId }: { householdId: string }) {
           </Card>
         ))}
       </div>
+
+      {!isLoading && meals.length === 0 && (
+        <EmptyState title="Nothing on the menu this week" place="market">
+          One small job first: pick a day and tap + Add.
+        </EmptyState>
+      )}
 
       <MealSheet
         draft={draft}

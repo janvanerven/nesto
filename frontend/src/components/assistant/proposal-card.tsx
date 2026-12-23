@@ -17,6 +17,7 @@ import { CreateBirthdaySheet } from '@/components/birthdays/create-birthday-shee
 import { CreateReminderSheet } from '@/components/tasks/create-task-sheet'
 import { CreateEventSheet } from '@/components/calendar/create-event-sheet'
 import { ContactEditSheet, isContactProposal, useContactProposal } from './contact-proposal'
+import { Check } from 'lucide-react'
 
 type Status = 'idle' | 'saving' | 'saved' | 'error'
 type Payload = Record<string, unknown>
@@ -137,7 +138,7 @@ export function ProposalCard({ proposal, householdId, onSaved, onDismiss, hasOth
 
           {status === 'saved' ? (
             <div className="mt-3 flex items-center justify-between gap-3">
-              <span className="text-sm font-bold text-primary">✓ Saved</span>
+              <span className="inline-flex items-center gap-1 text-sm font-bold text-primary"><Check size={16} strokeWidth={1.75} aria-hidden="true" /> Saved</span>
               <SavedLink type={proposal.type} listId={listId} savedId={savedId} />
             </div>
           ) : (

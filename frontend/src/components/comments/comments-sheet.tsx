@@ -480,7 +480,7 @@ export function CommentsSheet({
                   disabled={!text.trim() || createComment.isPending}
                   aria-label="Send comment"
                   className="
-                    flex-shrink-0 w-10 h-10 rounded-full
+                    flex-shrink-0 w-10 h-10 rounded-lg
                     bg-primary
                     text-on-primary
                     flex items-center justify-center

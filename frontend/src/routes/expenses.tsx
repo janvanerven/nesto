@@ -6,7 +6,7 @@ import {
   downloadExpensesCsv, useDeleteExpense, useExpenses, useSaveExpense,
   type Expense, type ExpenseInput,
 } from '@/api/expenses'
-import { Avatar, BottomSheet, Button, Card, Fab, Input, MascotSays } from '@/components/ui'
+import { Avatar, BottomSheet, Button, Card, Fab, Input, EmptyState } from '@/components/ui'
 import { useToastStore } from '@/stores/toast-store'
 import { formatDateISO } from '@/utils/dates'
 import { formatMoney, parseAmount } from '@/utils/money'
@@ -113,11 +113,9 @@ function ExpensesContent({ householdId, me }: { householdId: string; me: string 
 
       <h2 className="text-lg font-bold text-text mb-2">Recent</h2>
       {data.expenses.length === 0 ? (
-        <Card>
-          <MascotSays who="ilse" name="Ilse">
-            Nothing to count yet. Add what someone paid for and I’ll keep track of who owes whom.
-          </MascotSays>
-        </Card>
+        <EmptyState title="Nothing to count yet" place="market" cast="ilse">
+          Add what someone paid for and Ilse keeps track of who owes whom.
+        </EmptyState>
       ) : (
         <div className="space-y-2">
           {data.expenses.map((e) => {

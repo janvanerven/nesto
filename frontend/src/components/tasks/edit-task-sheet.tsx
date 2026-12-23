@@ -187,7 +187,7 @@ export function EditReminderSheet({
 
               {/* Due date */}
               <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium text-text-muted">Due date</span>
+                <span className="text-sm font-bold text-text">Due date</span>
                 <input
                   type="date"
                   value={dueDate ?? ''}

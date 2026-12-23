@@ -10,12 +10,13 @@ import { Toaster } from '@/components/ui'
 import { deviceTimezone, useHouseholds, useUpdateHousehold } from '@/api/households'
 import { useLiveUpdates } from '@/live/use-live-updates'
 import '@/stores/theme-store'
+import { CircleAlert } from 'lucide-react'
 
 function GlobalError({ error, reset }: { error: Error; reset: () => void }) {
   return (
     <div className="min-h-dvh bg-background flex items-center justify-center p-6">
       <div className="text-center max-w-sm">
-        <p className="text-4xl mb-4">&#9888;&#65039;</p>
+        <CircleAlert size={32} strokeWidth={1.75} aria-hidden="true" className="mx-auto mb-4 text-error" />
         <h1 className="text-xl font-bold text-text mb-2">Something went wrong</h1>
         <p className="text-sm text-text-muted mb-6">{error.message || 'An unexpected error occurred.'}</p>
         <button

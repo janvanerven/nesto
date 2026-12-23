@@ -92,7 +92,7 @@ export function PersonDraftFields({ draft, update }: PersonDraftFieldsProps) {
         onClick={() => update((d) => ({ ...d, hasBirthday: !d.hasBirthday, yearError: null }))}
         className="self-start text-sm font-semibold text-primary"
       >
-        {draft.hasBirthday ? 'Remove birthday' : `+ Birthday \u{1F382}`}
+        {draft.hasBirthday ? 'Remove birthday' : '+ Birthday'}
       </button>
       <PassedAwayField value={draft.deceasedOn} onChange={set('deceasedOn')} />
     </>

@@ -1,3 +1,5 @@
+import { TOWN_COLORS } from '@/utils/palette'
+
 interface AvatarProps {
   src?: string | null
   name: string
@@ -18,8 +20,7 @@ function getInitials(name: string): string {
 }
 
 function hashColor(name: string): string {
-  // Muted town tones that sit next to the sage theme; all carry white initials
-  const colors = ['#516641', '#AF7142', '#3F6474', '#79263F', '#985A0C', '#205540', '#5B4B7A']
+  const colors = TOWN_COLORS
   let hash = 0
   for (const char of name) hash = char.charCodeAt(0) + ((hash << 5) - hash)
   return colors[Math.abs(hash) % colors.length]

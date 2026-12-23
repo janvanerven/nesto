@@ -100,7 +100,7 @@ function BirthdaysContent({
           ))}
         </div>
       ) : !sorted.length && !remembered.length ? (
-        <EmptyState title="No birthdays yet" place="park">Tap + to add the first one.</EmptyState>
+        <EmptyState title="No birthdays yet" place="park" cast="bas-ilse">Tap + to add the first one.</EmptyState>
       ) : (
         <motion.div className="space-y-3">
           <AnimatePresence>

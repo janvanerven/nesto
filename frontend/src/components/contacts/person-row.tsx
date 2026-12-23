@@ -1,5 +1,6 @@
 import type { Person } from '@/api/contacts'
 import { formatBirthday, lifeSpan } from '@/utils/contacts'
+import { Cake } from 'lucide-react'
 
 /** onEdit makes the name line a button that opens the person for editing. */
 export function PersonRow({ person, onEdit }: { person: Person; onEdit?: () => void }) {
@@ -21,7 +22,7 @@ export function PersonRow({ person, onEdit }: { person: Person; onEdit?: () => v
           </span>
         ) : birthday && (
           <span className="shrink-0 text-sm text-text-muted">
-            {'\u{1F382}'} {birthday}
+            <Cake size={14} strokeWidth={1.75} aria-hidden="true" className="inline -mt-0.5" /> {birthday}
             {person.age !== null && ` (${person.age})`}
           </span>
         )}
@@ -43,7 +44,7 @@ export function PersonRow({ person, onEdit }: { person: Person; onEdit?: () => v
       )}
       {person.notes && (
         <p className="mt-2 rounded-xl bg-tint px-3 py-2 text-sm text-text whitespace-pre-wrap">
-          {'\u{1F4DD}'} {person.notes}
+          {person.notes}
         </p>
       )}
     </div>

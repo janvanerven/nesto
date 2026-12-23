@@ -150,7 +150,7 @@ function AddressDetailContent({ householdId, addressId }: { householdId: string;
         </div>
         {address.notes && (
           <p className="mt-3 rounded-xl bg-tint px-3 py-2 text-sm text-text whitespace-pre-wrap">
-            {'\u{1F4DD}'} {address.notes}
+            {address.notes}
           </p>
         )}
       </Card>

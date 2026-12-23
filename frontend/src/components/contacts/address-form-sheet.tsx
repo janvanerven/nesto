@@ -13,6 +13,7 @@ import { findPerson, formatBirthday, suggestLabel } from '@/utils/contacts'
 import { useScrollLock } from '@/utils/use-scroll-lock'
 import { draftFrom, draftToPayload, isBlankDraft, PersonDraftFields, type PersonDraft } from './person-draft'
 import { errorText, FormError, NotesField, SheetHeader } from './sheet-parts'
+import { Cake } from 'lucide-react'
 
 interface AddressFormSheetProps {
   open: boolean
@@ -157,7 +158,7 @@ export function AddressFormSheet({
               >
                 {p.name}
                 {p.birth_month !== null && (
-                  <span className="text-sm font-normal text-text-muted"> {'\u{1F382}'} {formatBirthday(p, true)}</span>
+                  <span className="text-sm font-normal text-text-muted"> <Cake size={14} strokeWidth={1.75} aria-hidden="true" className="inline -mt-0.5" /> {formatBirthday(p, true)}</span>
                 )}
               </button>
             ))

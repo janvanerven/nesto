@@ -3,6 +3,7 @@ import { Card } from '@/components/ui'
 import type { Birthday } from '@/api/birthdays'
 import type { Person } from '@/api/contacts'
 import { lifeSpan } from '@/utils/contacts'
+import { Cake, Flame } from 'lucide-react'
 
 interface BirthdayCardProps {
   birthday: Birthday
@@ -35,7 +36,7 @@ export function BirthdayCard({ birthday, onClick, contact, onOpenPerson }: Birth
     return (
       <Card interactive onClick={onClick}>
         <div className="flex items-center gap-3">
-          <span className="text-2xl shrink-0" aria-hidden="true">{'\u{1F56F}\uFE0F'}</span>
+          <span className="mark" style={{ color: 'var(--color-text-muted)' }}><Flame size={20} strokeWidth={1.75} aria-hidden="true" /></span>
           <div className="flex-1 min-w-0">
             <p className="font-semibold text-text truncate">{birthday.person_name}</p>
             <p className="text-sm text-text-muted mt-0.5">
@@ -58,7 +59,7 @@ export function BirthdayCard({ birthday, onClick, contact, onOpenPerson }: Birth
       style={{ borderLeftColor: 'var(--color-birthday)' }}
     >
       <div className="flex items-center gap-3">
-        <span className="text-2xl shrink-0">{'\u{1F382}'}</span>
+        <span className="mark" style={{ color: 'var(--color-birthday)' }}><Cake size={20} strokeWidth={1.75} aria-hidden="true" /></span>
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-text truncate">{birthday.person_name}</p>
           <p className="text-sm text-text-muted mt-0.5">{dateLabel}</p>

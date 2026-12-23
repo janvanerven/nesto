@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Button, Input } from '@/components/ui'
 import { useCreateCalendarConnection } from '@/api/calendar-sync'
 import { useScrollLock } from '@/utils/use-scroll-lock'
+import { TOWN_COLORS } from '@/utils/palette'
 
 interface AddCalendarSheetProps {
   open: boolean
@@ -15,7 +16,8 @@ const PROVIDERS = [
   { value: 'caldav', label: 'Other', hint: 'https://...' },
 ] as const
 
-const COLORS = ['#516641', '#00CEC9', '#FF6B6B', '#FDCB6E', '#00B894', '#E17055', '#0984E3', '#A29BFE']
+// Sage is Nesto's own events; start synced calendars on the next colour
+const COLORS: readonly string[] = TOWN_COLORS.slice(1, 9)
 
 export function AddCalendarSheet({ open, onClose }: AddCalendarSheetProps) {
   useScrollLock(open)

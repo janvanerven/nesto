@@ -13,8 +13,8 @@ import { useShoppingLists } from '@/api/lists'
 import { useBirthdays } from '@/api/birthdays'
 import { useAiSettings } from '@/api/assistant'
 import { AssistantBox } from '@/components/assistant/assistant-box'
-import { Bell, Search } from 'lucide-react'
-import { Avatar, Card, Mascot, PriorityDot } from '@/components/ui'
+import { Bell, Cake, Flame, Search } from 'lucide-react'
+import { Avatar, Card, EmptyState, Mascot, PriorityDot } from '@/components/ui'
 import { birthdayInYear, expandRecurrences } from '@/utils/recurrence'
 import { formatDateISO } from '@/utils/dates'
 
@@ -90,8 +90,22 @@ function DashboardPage() {
         <RemindersSummary householdId={household.id} />
         <UpcomingSummary householdId={household.id} />
         <ListsSummary householdId={household.id} />
+        <QuietHouse householdId={household.id} />
       </div>
     </div>
+  )
+}
+
+/** Nothing to do and nothing to buy: a scene instead of a page of empty boxes. */
+function QuietHouse({ householdId }: { householdId: string }) {
+  const { data: tasks } = useTasks(householdId)
+  const { data: lists } = useShoppingLists(householdId, 'active')
+  if (!tasks || !lists) return null
+  if (lists.length > 0 || tasks.some((t) => t.status !== 'done')) return null
+  return (
+    <EmptyState title="All quiet at home" place="terrace" cast="bas">
+      Nothing to do and nothing to buy. Add a reminder or a list when something comes up.
+    </EmptyState>
   )
 }
 
@@ -230,7 +244,7 @@ function UpcomingSummary({ householdId }: { householdId: string }) {
   const isLoading = loadingEvents || loadingBirthdays
 
   const items = useMemo(() => {
-    type Item = { date: Date; label: string; allDay: boolean; key: string }
+    type Item = { date: Date; label: string; allDay: boolean; key: string; icon?: 'birthday' | 'memory' }
     const result: Item[] = []
 
     if (events) {
@@ -251,7 +265,8 @@ function UpcomingSummary({ householdId }: { householdId: string }) {
           if (date >= today && date < end) {
             result.push({
               date,
-              label: b.deceased_on ? `In memory of ${b.person_name}` : `🎂 ${b.person_name}'s Birthday`,
+              label: b.deceased_on ? `In memory of ${b.person_name}` : `${b.person_name}'s Birthday`,
+              icon: b.deceased_on ? 'memory' : 'birthday',
               allDay: true,
               key: `birthday-${b.id}`,
             })
@@ -287,6 +302,8 @@ function UpcomingSummary({ householdId }: { householdId: string }) {
                     ? formatOccurrenceDateOnly(item.date)
                     : formatOccurrenceDate(item.date)}
                 </span>
+                {item.icon === 'birthday' && <Cake size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-accent" />}
+                {item.icon === 'memory' && <Flame size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-text-muted" />}
                 <p className="flex-1 text-sm font-medium text-text truncate">{item.label}</p>
               </Link>
             ))}

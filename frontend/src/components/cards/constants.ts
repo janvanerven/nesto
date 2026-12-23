@@ -1,3 +1,5 @@
+import { TOWN_COLORS } from '@/utils/palette'
+
 export const FORMATS = [
   { value: 'code128' as const, label: 'Code 128' },
   { value: 'ean13' as const, label: 'EAN-13' },
@@ -5,8 +7,4 @@ export const FORMATS = [
   { value: 'code39' as const, label: 'Code 39' },
 ]
 
-export const COLORS = [
-  '#516641', '#0984E3', '#00B894', '#FDCB6E',
-  '#E17055', '#D63031', '#E84393', '#2D3436',
-  '#636E72', '#00CEC9', '#55EFC4', '#FAB1A0',
-]
+export const COLORS: readonly string[] = TOWN_COLORS

@@ -292,7 +292,7 @@ export function CreateEventSheet({
 
               {/* Date */}
               <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium text-text-muted">Date</span>
+                <span className="text-sm font-bold text-text">Date</span>
                 <input
                   type="date"
                   value={eventDate}
@@ -304,7 +304,7 @@ export function CreateEventSheet({
               {/* End date (for all-day events) */}
               {allDay && (
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium text-text-muted">End date</span>
+                  <span className="text-sm font-bold text-text">End date</span>
                   <input
                     type="date"
                     value={endDate}

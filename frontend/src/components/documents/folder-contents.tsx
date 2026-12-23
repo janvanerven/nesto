@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useFolderContents, useSekuraConnection } from '@/api/sekura'
-import { Card } from '@/components/ui'
+import { Card, EmptyState } from '@/components/ui'
 import { Breadcrumbs } from './breadcrumbs'
 import { FolderCard } from './folder-card'
 import { FileCard } from './file-card'
@@ -93,19 +93,13 @@ export function FolderContents({ householdId, folderId }: FolderContentsProps) {
 
       {/* Empty state */}
       {!isLoading && !isError && isEmpty && (
-        <Card className="text-center py-10">
-          <EmptyFolderIcon />
-          <p className="font-semibold text-text mt-3">
-            {debouncedSearch ? 'No results found' : 'This folder is empty'}
-          </p>
-          <p className="text-sm text-text-muted mt-1">
-            {debouncedSearch
-              ? 'Try a different search term'
-              : canWrite
-              ? 'Tap + to upload a file or create a folder'
-              : 'Nothing here yet'}
-          </p>
-        </Card>
+        debouncedSearch ? (
+          <EmptyState title="No results found" plain>Try a different search term.</EmptyState>
+        ) : (
+          <EmptyState title="This folder is empty" place="library">
+            {canWrite ? 'Tap + to upload a file or create a folder.' : 'Nothing here yet.'}
+          </EmptyState>
+        )
       )}
 
       {/* Contents grid */}

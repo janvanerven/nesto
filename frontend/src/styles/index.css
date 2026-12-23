@@ -165,18 +165,21 @@ textarea:focus-visible {
   position: absolute;
   inset: 0;
   background: var(--scene-image) center bottom / contain no-repeat;
-  opacity: 0.72;
+  opacity: 0.6;
   mix-blend-mode: multiply;
 }
 .dark .scene-art::before {
   filter: grayscale(1) invert(1);
   mix-blend-mode: screen;
 }
-.scene-art img {
+.scene-cast {
   position: absolute;
-  bottom: 4%;
-  left: 50%;
-  height: 40%;
+  inset: 0 0 4% 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3%;
+}
+.scene-cast img {
   width: auto;
-  translate: -50%;
 }

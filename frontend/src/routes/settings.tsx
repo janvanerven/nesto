@@ -3,7 +3,7 @@ import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { useCurrentUser, useIntegrations, useUpdateUser } from '@/api/user'
 import { deviceTimezone, useHouseholds, useUpdateHousehold } from '@/api/households'
-import { Avatar, Button, Card, Input, Switch, Tabs } from '@/components/ui'
+import { Avatar, Button, Card, Input, Mascot, Switch, Tabs } from '@/components/ui'
 import { InviteSection, MembersSection } from '@/components/settings/household-members'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { useThemeStore } from '@/stores/theme-store'
@@ -31,6 +31,7 @@ import {
 } from '@/api/push'
 import { AssistantSettings } from '@/components/settings/assistant-settings'
 import { PushPermissionSheet } from '@/components/settings/push-permission-sheet'
+import { Bell, CalendarSync, Folder, House, SunMoon, type LucideIcon } from 'lucide-react'
 
 export const Route = createFileRoute('/settings')({
   component: SettingsPage,
@@ -91,7 +92,7 @@ function SettingsPage() {
       {/* Household */}
       {household && (
         <Card className="mb-4">
-          <h2 className="font-bold text-text mb-3">Household</h2>
+          <SectionTitle icon={House}>Household</SectionTitle>
           <EditHouseholdNameSection householdId={household.id} currentName={household.name} />
           <TimezoneSection householdId={household.id} timezone={household.timezone} />
           <CurrencySection householdId={household.id} currency={household.currency} />
@@ -103,28 +104,31 @@ function SettingsPage() {
       {/* Calendar Sync */}
       {household && (
         <Card className="mb-4">
-          <h2 className="font-bold text-text mb-3">Calendar Sync</h2>
+          <SectionTitle icon={CalendarSync}>Calendar Sync</SectionTitle>
           <CalendarSyncSection householdId={household.id} />
         </Card>
       )}
 
       {/* Document Storage */}
       <Card className="mb-4">
-        <h2 className="font-bold text-text mb-3">Document Storage</h2>
+        <SectionTitle icon={Folder}>Document Storage</SectionTitle>
         <SekuraSection />
       </Card>
 
       {/* Assistant */}
       {household && (
         <Card className="mb-4">
-          <h2 className="font-bold text-text mb-3">Assistant</h2>
+          <div className="flex items-center gap-3 mb-3">
+            <Mascot who="celeste" size={38} />
+            <h2 className="text-base font-semibold text-text">Assistant</h2>
+          </div>
           <AssistantSettings householdId={household.id} />
         </Card>
       )}
 
       {/* Notifications */}
       <Card className="mb-4">
-        <h2 className="font-bold text-text mb-3">Notifications</h2>
+        <SectionTitle icon={Bell}>Notifications</SectionTitle>
         <NotificationsSection
           dailyEnabled={user?.email_digest_daily ?? false}
           weeklyEnabled={user?.email_digest_weekly ?? false}
@@ -135,7 +139,7 @@ function SettingsPage() {
 
       {/* Appearance */}
       <Card className="mb-4">
-        <h2 className="font-bold text-text mb-3">Appearance</h2>
+        <SectionTitle icon={SunMoon}>Appearance</SectionTitle>
         <ThemeToggle />
       </Card>
 
@@ -143,6 +147,15 @@ function SettingsPage() {
       <Button variant="ghost" className="w-full" onClick={() => void clearLocalData().finally(() => auth.signoutRedirect())}>
         Sign out
       </Button>
+    </div>
+  )
+}
+
+function SectionTitle({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
+  return (
+    <div className="flex items-center gap-3 mb-3">
+      <span className="mark"><Icon size={20} strokeWidth={1.75} aria-hidden="true" /></span>
+      <h2 className="text-base font-semibold text-text">{children}</h2>
     </div>
   )
 }
