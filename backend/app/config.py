@@ -7,7 +7,8 @@ class Settings(BaseSettings):
     oidc_issuer_url: str = ""
     oidc_client_id: str = ""
     secret_key: str = ""
-    environment: str = "development"
+    # Anything other than "development" keeps API docs and SQL logging off
+    environment: str = "production"
     cors_origins: list[str] = ["http://localhost:5173"]
     sekura_url: str = ""
 
@@ -23,7 +24,7 @@ class Settings(BaseSettings):
     digest_daily_hour: int = 6
     digest_weekly_hour: int = 18
 
-    # VAPID keys for Web Push (generate with: see docs/plans/2026-03-25-phase2-push-notifications.md)
+    # VAPID keys for Web Push (how to generate: see .env.example)
     vapid_private_key: str = ""
     vapid_public_key: str = ""
 

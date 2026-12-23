@@ -10,8 +10,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.database import async_session
+from app.logging_config import configure_logging
 from app.routers import assistant, auth, birthdays, calendar_sync, comments, contacts, documents, events, households, loyalty_cards, notices, push, shopping_lists, tasks
 
+configure_logging()
 logger = logging.getLogger(__name__)
 
 async def _digest_scheduler_loop():
@@ -177,4 +179,14 @@ app.include_router(calendar_sync.feed_router)
 
 @app.get("/api/health")
 async def health():
+    """Liveness plus a real database round trip, so a locked or missing DB shows as unhealthy."""
+    from fastapi.responses import JSONResponse
+    from sqlalchemy import text
+
+    try:
+        async with async_session() as db:
+            await db.execute(text("SELECT 1"))
+    except Exception:
+        logger.exception("Health check: database unavailable")
+        return JSONResponse({"status": "error", "database": "unavailable"}, status_code=503)
     return {"status": "ok"}

@@ -1,15 +1,20 @@
+# Production: prebuilt images, nginx on port 8080 (put a TLS proxy in front).
+# Set NESTO_VERSION in .env to pin a release (e.g. 1.4.0) instead of "latest".
 services:
   backend:
-    image: ghcr.io/janvanerven/nesto/backend:latest
+    image: ghcr.io/janvanerven/nesto/backend:${NESTO_VERSION:-latest}
     volumes:
       - nesto-data:/app/data
     env_file: .env
+    init: true
+    stop_grace_period: 30s
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 60s
     deploy:
       resources:
         limits:
@@ -17,8 +22,13 @@ services:
           cpus: "1.0"
 
   frontend:
-    image: ghcr.io/janvanerven/nesto/frontend:latest
-    env_file: .env
+    image: ghcr.io/janvanerven/nesto/frontend:${NESTO_VERSION:-latest}
+    # Only what the browser needs; never the whole .env (SECRET_KEY, SMTP password)
+    environment:
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/"]
@@ -32,40 +42,56 @@ services:
           cpus: "0.5"
 
   nginx:
-    image: ghcr.io/janvanerven/nesto/nginx:latest
+    image: ghcr.io/janvanerven/nesto/nginx:${NESTO_VERSION:-latest}
     ports:
-      - "8080:8080"
+      # Plain HTTP. If the TLS proxy runs on this same host, set
+      # NESTO_BIND=127.0.0.1 in .env so the port is not reachable from the network.
+      - "${NESTO_BIND:-0.0.0.0}:8080:8080"
     depends_on:
       backend:
         condition: service_healthy
       frontend:
         condition: service_healthy
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     deploy:
       resources:
         limits:
           memory: 128m
           cpus: "0.5"
 
+  # Daily verified backup into ./backups, 7 days kept. Same image as the backend
+  # (it only needs Python's sqlite3). Runs as root so it can write to a
+  # host-owned ./backups folder. The data volume must be writable: SQLite
+  # cannot open a WAL-mode database on a read-only mount unless another
+  # process already has it open, which made the old backup fail after reboots.
   backup:
-    image: alpine:3.21
+    image: ghcr.io/janvanerven/nesto/backend:${NESTO_VERSION:-latest}
+    user: "0:0"
+    command: ["python", "-m", "app.backup", "loop"]
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:////data/nesto.db
+      BACKUP_DIR: /backup
+      BACKUP_RETENTION_DAYS: "7"
     volumes:
-      - nesto-data:/data:ro
+      - nesto-data:/data
       - ./backups:/backup
-    entrypoint: >
-      sh -c 'apk add --no-cache sqlite rsync && while true; do
-        sqlite3 /data/nesto.db ".backup /backup/nesto-$$(date +%Y%m%d-%H%M).db";
-        if [ -d /data/documents ]; then
-          rsync -a --delete /data/documents/ /backup/documents/;
-        fi;
-        find /backup -name "*.db" -mtime +7 -delete;
-        sleep 86400;
-      done'
+    healthcheck:
+      # Unhealthy when the newest backup is more than 26 hours old
+      test: ["CMD", "python", "-c", "import glob,os,sys,time; f=glob.glob('/backup/nesto-*.db'); sys.exit(0 if f and time.time()-max(map(os.path.getmtime,f)) < 93600 else 1)"]
+      interval: 1h
+      timeout: 10s
+      retries: 1
+      start_period: 15m
     restart: unless-stopped
     deploy:
       resources:
         limits:
-          memory: 64m
+          memory: 128m
           cpus: "0.25"
 
 volumes:

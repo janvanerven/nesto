@@ -6,10 +6,25 @@ declare const self: ServiceWorkerGlobalScope
 cleanupOutdatedCaches()
 precacheAndRoute(self.__WB_MANIFEST)
 
+// Take over as soon as a new version is installed instead of waiting for every
+// tab and the installed app to be closed. The page reloads itself once when
+// that happens (see main.tsx), so the UI and the API never drift apart.
+self.addEventListener('install', () => {
+  void self.skipWaiting()
+})
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim())
+})
+
 self.addEventListener('push', (event) => {
   if (!event.data) return
 
-  const data = event.data.json() as { title: string; body: string; url?: string }
+  let data: { title: string; body: string; url?: string }
+  try {
+    data = event.data.json()
+  } catch {
+    data = { title: 'Nesto', body: event.data.text() }
+  }
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
@@ -26,10 +41,12 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients
       .matchAll({ type: 'window', includeUncontrolled: true })
-      .then((clients) => {
-        const existing = clients.find((c) => c.url.includes(url))
-        if (existing) return existing.focus()
-        return self.clients.openWindow(url)
+      .then(async (clients) => {
+        // Reuse an open Nesto window and take it to the right page
+        const existing = clients[0]
+        if (!existing) return self.clients.openWindow(url)
+        await existing.focus()
+        if (new URL(existing.url).pathname !== url) await existing.navigate(url).catch(() => null)
       })
   )
 })

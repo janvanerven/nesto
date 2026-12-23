@@ -46,6 +46,17 @@ const queryClient = new QueryClient({
   },
 })
 
+// A new service worker takes control right after a deploy. Reload once so the
+// page runs the new build (not on first install, when there was no controller).
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+  let reloading = false
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) return
+    reloading = true
+    window.location.reload()
+  })
+}
+
 const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {

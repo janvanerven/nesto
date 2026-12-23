@@ -6,13 +6,18 @@ Manage your household's reminders, calendar, and shopping lists — all in one p
 
 ## Features
 
-- **Reminders** — Create tasks with due dates, priorities, recurrence, and assignees
-- **Calendar** — Week view with event management and recurring events (daily/weekly/monthly/yearly)
-- **Shopping lists** — Collaborative lists with check-off, item attribution, and archival
-- **Households** — Create or join households via invite codes, manage members
-- **Email digests** — Optional daily and weekly summary emails (SMTP)
+- **Reminders** — Tasks with due dates, priorities, recurrence, assignees and comments
+- **Calendar** — Week view, recurring and multi-day events, birthdays, external CalDAV calendars, `.ics` feed
+- **Lists** — Groceries, wishlists and packing lists with check-off, suggestions and recipe import
+- **Board** — Household notice board with pinned notes
+- **Contacts and birthdays** — Addresses, people and birthdays in one address book
+- **Loyalty cards** — Barcodes and QR codes for store cards
+- **Documents** — Browse and upload to a Sekura document vault
+- **Assistant** — Optional AI box that proposes reminders, events, list items and contacts (nothing is saved until you confirm)
+- **Notifications** — Email reminders and digests (SMTP), web push, in the household's own time zone
+- **Households** — One household per person, joined via single-use invite codes
 - **Dark mode** — System preference detection with manual override
-- **PWA** — Installable on mobile, works standalone
+- **PWA** — Installable on mobile; needs a connection (offline support is planned)
 
 ## Tech Stack
 
@@ -87,7 +92,7 @@ The production setup runs:
 - **Backend** — FastAPI with auto-migration on startup
 - **Frontend** — Static build served by nginx
 - **nginx** — Reverse proxy on port 8080 with security headers (CSP, X-Frame-Options, etc.) and rate limiting
-- **backup** — Daily SQLite backup with 7-day retention
+- **backup** — Daily verified SQLite backup with 7-day retention (see [Backups](#backups))
 
 ### 4. Reverse proxy (recommended)
 
@@ -121,25 +126,29 @@ nesto.example.com {
 
 ## Container Images
 
-Multi-arch Docker images (amd64 + arm64) are published to GitHub Container Registry on every push to `main`:
+Multi-arch images (amd64 + arm64) are built by GitHub Actions when a version tag is pushed
+(`git tag v1.4.0 && git push --tags`), after the test suite passes:
 
 ```
-ghcr.io/janvanerven/nesto/backend:latest
-ghcr.io/janvanerven/nesto/frontend:latest
+ghcr.io/janvanerven/nesto/backend
+ghcr.io/janvanerven/nesto/frontend
+ghcr.io/janvanerven/nesto/nginx
 ```
 
-To use pre-built images instead of building locally, replace the `build:` sections in `docker-compose.prod.yml` with:
+Each release is tagged `1.4.0` and `1.4`; `latest` moves only on a plain `vX.Y.Z` tag, never on a
+pre-release or a manual build from a branch. Set `NESTO_VERSION=1.4.0` in `.env` to pin production
+to a release instead of following `latest`.
 
-```yaml
-services:
-  backend:
-    image: ghcr.io/janvanerven/nesto/backend:latest
-    # ...
+## Upgrading
 
-  frontend:
-    image: ghcr.io/janvanerven/nesto/frontend:latest
-    # ...
+```bash
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
 ```
+
+Migrations run automatically when the backend starts. If the schema is about to change, the backend
+first saves a snapshot of the database to `pre-migration/` inside the data volume (the last three are
+kept), so a bad migration can be undone by restoring that file.
 
 ## Project Structure
 
@@ -199,11 +208,34 @@ SQLite with WAL mode, managed via Alembic migrations. In production, migrations 
 
 Data is stored in a Docker volume (`nesto-data`) mounted at `/app/data/`.
 
-**Backup** — copy the database file while the app is running (WAL mode is safe for this):
+### Backups
+
+The `backup` service writes a verified copy of the database to `./backups/` once a day and keeps
+seven days. It uses SQLite's online backup API, which is safe while the app is running. A plain
+file copy of the database is **not** safe: in WAL mode recent writes live in a separate file.
+
+- Each backup is integrity-checked before it replaces anything; old backups are only removed after
+  a new one succeeds.
+- `docker compose -f docker-compose.prod.yml ps` shows the backup service as unhealthy when the
+  newest backup is more than 26 hours old.
+- Take one on demand: `docker compose -f docker-compose.prod.yml exec backup python -m app.backup once`
+
+Two things the database backup does **not** contain:
+
+- **`.env`, in particular `SECRET_KEY`.** It encrypts the stored CalDAV, Sekura and AI credentials.
+  Without it those have to be entered again after a restore. Keep a copy somewhere else.
+- **Documents.** They live in Sekura, not in Nesto.
+
+`./backups/` is on the same disk as the database. Copy it off the machine (rsync, restic, ...) if
+losing the host should not mean losing the data.
+
+### Restoring
 
 ```bash
-docker compose exec backend sqlite3 /app/data/nesto.db ".backup '/app/data/backup.db'"
-docker compose cp backend:/app/data/backup.db ./nesto-backup.db
+docker compose -f docker-compose.prod.yml stop backend backup
+docker compose -f docker-compose.prod.yml run --rm --no-deps -v "$PWD/backups:/backup:ro" \
+  --entrypoint sh backend -c 'rm -f data/nesto.db-wal data/nesto.db-shm && cp /backup/nesto-YYYYMMDD-HHMMSS.db data/nesto.db'
+docker compose -f docker-compose.prod.yml up -d
 ```
 
 ## Development
@@ -214,6 +246,9 @@ docker compose up
 
 # Run backend tests
 docker compose exec backend pytest tests/ -v
+
+# Run frontend unit tests
+cd frontend && npm test
 
 # Access API docs (dev only)
 open http://localhost:8000/docs

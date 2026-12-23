@@ -20,4 +20,7 @@ FROM base AS prod
 COPY . .
 RUN chown -R appuser:appuser /app
 USER appuser
-CMD ["sh", "-c", "python -m alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# Snapshot the database if the schema is about to change, migrate, then hand
+# PID 1 to uvicorn (exec) so it receives SIGTERM and shuts down cleanly.
+# One worker on purpose: the schedulers and the AI rate limit live in-process.
+CMD ["sh", "-c", "python -m app.backup pre-migration && python -m alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1"]
