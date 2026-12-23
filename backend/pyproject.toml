@@ -20,6 +20,7 @@ dependencies = [
     "Pillow>=11.0.0",
     "python-multipart>=0.0.9",
     "pywebpush>=2.0.0",
+    "tzdata>=2024.1",
 ]
 
 [project.optional-dependencies]

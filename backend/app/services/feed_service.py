@@ -1,5 +1,5 @@
 import secrets
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import HTTPException
 from icalendar import Calendar, Event as ICalEvent
@@ -9,19 +9,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.contact import Person
 from app.models.event import Event
 from app.models.household import HouseholdMember
+from app.services.recurrence import RULES, rrule_for
 
 
-RRULE_FREQ_MAP = {
-    "daily": "DAILY",
-    "weekly": "WEEKLY",
-    "monthly": "MONTHLY",
-    "yearly": "YEARLY",
-}
+
+
+def _dtstamp(row) -> datetime:
+    """Last-modified time as UTC (DB timestamps are naive UTC)."""
+    stamp = getattr(row, "updated_at", None) or getattr(row, "created_at", None)
+    if not isinstance(stamp, datetime):
+        return datetime.now(timezone.utc)
+    return stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
 
 
 def _event_to_vevent(event: Event) -> ICalEvent:
     vevent = ICalEvent()
     vevent.add("uid", f"{event.id}@nesto")
+    # Required by RFC 5545; strict clients reject VEVENTs without it
+    vevent.add("dtstamp", _dtstamp(event))
     vevent.add("summary", event.title)
     if event.description:
         vevent.add("description", event.description)
@@ -35,17 +40,14 @@ def _event_to_vevent(event: Event) -> ICalEvent:
         vevent.add("dtstart", event.start_time)
         vevent.add("dtend", event.end_time)
 
-    if event.recurrence_rule and event.recurrence_rule in RRULE_FREQ_MAP:
-        rrule: dict = {"freq": RRULE_FREQ_MAP[event.recurrence_rule]}
-        if event.recurrence_interval > 1:
-            rrule["interval"] = event.recurrence_interval
-        if event.recurrence_end:
-            end = event.recurrence_end
-            if isinstance(end, date) and not isinstance(end, datetime):
-                rrule["until"] = datetime(end.year, end.month, end.day, 23, 59, 59)
-            else:
-                rrule["until"] = end
-        vevent.add("rrule", rrule)
+    if event.recurrence_rule and event.recurrence_rule in RULES:
+        until = event.recurrence_end
+        if isinstance(until, datetime):
+            until = until.date()
+        vevent.add("rrule", rrule_for(
+            event.start_time.date(), event.recurrence_rule, event.recurrence_interval,
+            until=until, all_day=bool(event.all_day),
+        ))
 
     return vevent
 
@@ -53,6 +55,7 @@ def _event_to_vevent(event: Event) -> ICalEvent:
 def _birthday_to_vevent(birthday: Person) -> ICalEvent:
     vevent = ICalEvent()
     vevent.add("uid", f"birthday-{birthday.id}@nesto")
+    vevent.add("dtstamp", _dtstamp(birthday))
 
     # Summary: include birth year if known (static, doesn't go stale in cached feeds)
     # Don't embed "turns N" — it bakes a specific age into the RRULE'd event summary
@@ -70,7 +73,8 @@ def _birthday_to_vevent(birthday: Person) -> ICalEvent:
     vevent.add("dtstart", start)
     # DTEND is required by RFC 5545; exclusive, so day after for all-day events
     vevent.add("dtend", start + timedelta(days=1))
-    vevent.add("rrule", {"freq": "YEARLY"})
+    # 29 Feb birthdays fall on 28 Feb in non-leap years instead of vanishing
+    vevent.add("rrule", rrule_for(start, "yearly", 1))
 
     return vevent
 

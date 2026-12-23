@@ -12,13 +12,22 @@ export const Route = createFileRoute('/onboarding')({
 
 function OnboardingPage() {
   const auth = useAuth()
-  const { data: households, isLoading: loadingHouseholds } = useHouseholds()
+  const { data: households, isLoading: loadingHouseholds, isError, refetch } = useHouseholds()
   const { data: user, isLoading: loadingUser } = useCurrentUser()
   const [mode, setMode] = useState<'name' | 'choose' | 'create' | 'join'>('name')
 
   if (!auth.isAuthenticated) return <Navigate to="/login" />
   if (loadingHouseholds || loadingUser) return <LoadingScreen />
   if (households && households.length > 0) return <Navigate to="/" />
+  if (!households && isError) {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center px-6 text-center">
+        <h1 className="text-xl font-bold text-text mb-2">Can't reach Nesto</h1>
+        <p className="text-sm text-text-muted mb-6">Check your connection and try again.</p>
+        <Button onClick={() => refetch()}>Try again</Button>
+      </div>
+    )
+  }
 
   // Skip name step if user already has a first name
   const effectiveMode = mode === 'name' && user?.first_name ? 'choose' : mode
@@ -61,8 +70,8 @@ function FirstNameStep({ onComplete }: { onComplete: () => void }) {
     try {
       await updateUser.mutateAsync({ first_name: name.trim() })
       onComplete()
-    } catch {
-      setError('Something went wrong. Please try again.')
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'Something went wrong. Please try again.')
     }
   }
 
@@ -127,8 +136,8 @@ function CreateHousehold({ onBack }: { onBack: () => void }) {
     try {
       await createMutation.mutateAsync(name.trim())
       navigate({ to: '/' })
-    } catch {
-      setError('Something went wrong. Please try again.')
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'Something went wrong. Please try again.')
     }
   }
 
@@ -171,8 +180,8 @@ function JoinHousehold({ onBack }: { onBack: () => void }) {
     try {
       await joinMutation.mutateAsync(code.trim())
       navigate({ to: '/' })
-    } catch {
-      setError('Something went wrong. Please try again.')
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'Something went wrong. Please try again.')
     }
   }
 

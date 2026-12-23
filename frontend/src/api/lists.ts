@@ -209,6 +209,7 @@ export interface RecipeExtract {
 export function useAddItemsBulk(householdId: string, listId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silentError: true },
     mutationFn: (body: BulkItemsCreate) =>
       apiFetch<ShoppingItem[]>(`/households/${householdId}/lists/${listId}/items/bulk`, {
         method: 'POST',
@@ -258,6 +259,7 @@ export function useSuggestions(householdId: string, listId: string, enabled: boo
 
 export function useExtractRecipe(householdId: string, listId: string) {
   return useMutation({
+    meta: { silentError: true },
     mutationFn: (url: string) =>
       apiFetch<RecipeExtract>(`/households/${householdId}/lists/${listId}/recipes/extract`, {
         method: 'POST',

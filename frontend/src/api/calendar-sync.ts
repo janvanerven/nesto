@@ -66,6 +66,7 @@ export function useCalendarConnections() {
 export function useCreateCalendarConnection() {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silentError: true },
     mutationFn: (data: CalendarConnectionCreate) =>
       apiFetch<CalendarConnection>('/calendar/connections', {
         method: 'POST',

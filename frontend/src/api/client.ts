@@ -94,6 +94,27 @@ async function doRefresh(): Promise<string | undefined> {
   return refreshInFlight
 }
 
+const STATUS_MESSAGES: Record<number, string> = {
+  413: 'That file is too large.',
+  429: 'Too many requests. Try again in a moment.',
+  502: "Can't reach the server. Try again in a moment.",
+  503: "Can't reach the server. Try again in a moment.",
+  504: 'The server took too long to answer. Try again.',
+}
+
+// FastAPI validation errors (422) carry a list of {loc, msg}; others a string.
+// Proxy errors (HTML bodies) and HTTP/2 responses have neither, so fall back
+// to something readable rather than an empty message.
+function errorMessage(status: number, detail: unknown): string {
+  if (Array.isArray(detail) && detail[0]?.msg) {
+    const field = [...(detail[0].loc ?? [])].reverse().find((p) => typeof p === 'string' && p !== 'body')
+    const label = field ? `${field[0].toUpperCase()}${field.slice(1).replace(/_/g, ' ')}: ` : ''
+    return `${label}${String(detail[0].msg).replace(/^Value error, /, '')}`
+  }
+  if (typeof detail === 'string' && detail) return detail
+  return STATUS_MESSAGES[status] ?? 'Something went wrong. Please try again.'
+}
+
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   // Pre-flight: proactively refresh if token expires within 30s
   if (isTokenExpiring() && refreshToken) {
@@ -133,12 +154,8 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
 
   if (!response.ok) {
-    const body = await response.json().catch(() => ({ detail: response.statusText }))
-    // FastAPI validation errors (422) carry a list of {msg, ...}; others a string
-    const detail = Array.isArray(body.detail)
-      ? body.detail[0]?.msg || 'Something went wrong'
-      : body.detail
-    throw new ApiError(response.status, detail || response.statusText)
+    const body = await response.json().catch(() => ({}))
+    throw new ApiError(response.status, errorMessage(response.status, body?.detail))
   }
 
   if (response.status === 204) return undefined as T

@@ -3,18 +3,17 @@ import type { Birthday } from '@/api/birthdays'
 
 interface CalendarBirthdayCardProps {
   birthday: Birthday
+  /** The calendar day this card is shown on */
+  date: Date
   onClick: () => void
 }
 
-export function CalendarBirthdayCard({ birthday, onClick }: CalendarBirthdayCardProps) {
-  const today = new Date()
-  const isToday = today.getMonth() + 1 === birthday.birth_month && today.getDate() === birthday.birth_day
-
-  // On the birthday day, age is the age they just turned.
-  // On other days (viewing calendar in future/past), show age + 1 for "next birthday."
+export function CalendarBirthdayCard({ birthday, date, onClick }: CalendarBirthdayCardProps) {
+  // The age they reach on the day being viewed, whichever year that is
   let ageLabel = ''
-  if (birthday.age !== null) {
-    ageLabel = isToday ? ` (turns ${birthday.age})` : ` (turns ${birthday.age + 1})`
+  if (birthday.birth_year) {
+    const turns = date.getFullYear() - birthday.birth_year
+    if (turns >= 0) ageLabel = ` (turns ${turns})`
   }
 
   return (

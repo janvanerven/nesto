@@ -2,6 +2,7 @@ from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
+from app.schemas.common import UtcDatetime
 
 
 class TaskCreate(BaseModel):
@@ -39,14 +40,14 @@ class TaskResponse(BaseModel):
     assigned_to: str | None
     created_by: str
     due_date: date | None
-    completed_at: datetime | None
+    completed_at: UtcDatetime | None
     category: str | None
     recurrence_rule: str | None
     recurrence_interval: int
     recurrence_end: date | None
-    last_completed_at: datetime | None
-    created_at: datetime
-    updated_at: datetime
+    last_completed_at: UtcDatetime | None
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
     comment_count: int = 0
 
     model_config = {"from_attributes": True}

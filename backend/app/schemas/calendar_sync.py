@@ -2,7 +2,8 @@ import re
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_serializer, field_validator
+from app.schemas.common import UtcDatetime
 
 _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -55,11 +56,11 @@ class CalendarConnectionResponse(BaseModel):
     calendar_url: str
     username: str
     color: str
-    last_synced_at: datetime | None
+    last_synced_at: UtcDatetime | None
     enabled: bool
     error_count: int
     last_error: str | None
-    created_at: datetime
+    created_at: UtcDatetime
 
     model_config = {"from_attributes": True}
 
@@ -76,6 +77,12 @@ class ExternalEventResponse(BaseModel):
     source_calendar_name: str
     source_calendar_color: str
     provider: str
+
+    @field_serializer("start_time", "end_time", when_used="json")
+    def _serialize_times(self, value: datetime) -> str:
+        # Timed external events are stored as UTC: say so, or the browser reads
+        # them as local time. All-day ones are calendar dates and stay naive.
+        return value.isoformat() if self.all_day else value.isoformat() + "Z"
 
     model_config = {"from_attributes": True}
 

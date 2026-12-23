@@ -27,7 +27,11 @@ def _send_push_sync(
         subscription_info=subscription_info,
         data=data,
         vapid_private_key=vapid_private_key,
-        vapid_claims=vapid_claims,
+        # pywebpush writes the push service's audience into this dict, so each
+        # send needs its own copy or a second device gets the first one's "aud"
+        vapid_claims=dict(vapid_claims),
+        # Without a timeout one unresponsive endpoint hangs the reminder loop
+        timeout=10,
     )
 
 
@@ -77,7 +81,7 @@ async def send_push_to_user(
             sent += 1
             logger.debug("Push sent to user=%s endpoint=%.40s", user_id, sub.endpoint)
         except WebPushException as exc:
-            if exc.response is not None and exc.response.status_code == 410:
+            if exc.response is not None and exc.response.status_code in (404, 410):
                 logger.info("Push subscription expired for user=%s, removing", user_id)
                 expired_ids.append(sub.id)
             else:

@@ -42,7 +42,8 @@ async def update_loyalty_card(
     card = await _get_card_or_404(db, card_id, household_id)
     updates = data.model_dump(exclude_unset=True)
     for key, value in updates.items():
-        if key in _UPDATABLE_FIELDS:
+        # every card column is NOT NULL, so an explicit null is ignored
+        if key in _UPDATABLE_FIELDS and value is not None:
             setattr(card, key, value)
     await db.commit()
     await db.refresh(card)

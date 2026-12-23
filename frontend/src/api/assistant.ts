@@ -52,6 +52,7 @@ export interface AiKeyTestResult {
 
 export function useAssistant(householdId: string) {
   return useMutation({
+    meta: { silentError: true },
     mutationFn: ({ messages }: { messages: ChatMessage[] }) =>
       apiFetch<AssistantResponse>(`/households/${householdId}/assistant`, {
         method: 'POST',
@@ -74,6 +75,7 @@ export function useAiSettings(householdId: string) {
 export function useSaveAiSettings(householdId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silentError: true },
     mutationFn: (update: AiSettingsUpdate) =>
       apiFetch<AiSettings>(`/households/${householdId}/assistant/settings`, {
         method: 'PUT',
@@ -86,6 +88,7 @@ export function useSaveAiSettings(householdId: string) {
 export function useDeleteAiSettings(householdId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silentError: true },
     mutationFn: () =>
       apiFetch<void>(`/households/${householdId}/assistant/settings`, { method: 'DELETE' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['ai-settings', householdId] }),
@@ -95,6 +98,7 @@ export function useDeleteAiSettings(householdId: string) {
 export function useTestAiSettings(householdId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silentError: true },
     mutationFn: () =>
       apiFetch<AiKeyTestResult>(`/households/${householdId}/assistant/settings/test`, {
         method: 'POST',

@@ -2,6 +2,7 @@ from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
+from app.schemas.common import UtcDatetime
 
 
 class EventCreate(BaseModel):
@@ -53,8 +54,8 @@ class EventResponse(BaseModel):
     recurrence_rule: str | None
     recurrence_interval: int
     recurrence_end: date | None
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
     comment_count: int = 0
 
     model_config = {"from_attributes": True}

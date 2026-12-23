@@ -1,4 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion'
+import { afterSubmit } from '@/utils/submit'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui'
 import type { BirthdayCreate } from '@/api/birthdays'
@@ -8,7 +9,7 @@ import { useScrollLock } from '@/utils/use-scroll-lock'
 interface CreateBirthdaySheetProps {
   open: boolean
   onClose: () => void
-  onSubmit: (birthday: BirthdayCreate) => void
+  onSubmit: (birthday: BirthdayCreate) => void | Promise<unknown>
   isPending: boolean
   /** Prefill applied when the sheet opens; changes while open are ignored. */
   initialValues?: Partial<BirthdayCreate>
@@ -50,16 +51,18 @@ export function CreateBirthdaySheet({ open, onClose, onSubmit, isPending, initia
       return
     }
     setYearError(null)
-    onSubmit({
+    const result = onSubmit({
       person_name: personName.trim(),
       birth_month: birthMonth,
       birth_day: birthDay,
       birth_year: birthYear,
     })
-    setPersonName('')
-    setBirthMonth(1)
-    setBirthDay(1)
-    setBirthYearStr('')
+    afterSubmit(result, () => {
+      setPersonName('')
+      setBirthMonth(1)
+      setBirthDay(1)
+      setBirthYearStr('')
+    })
   }
 
   return (

@@ -10,6 +10,9 @@ from app.schemas.user import UserUpdate
 
 _UPDATABLE_FIELDS = {"first_name", "avatar_url", "email_digest_daily", "email_digest_weekly", "reminders_tasks", "reminders_events"}
 
+# An explicit null for these is ignored rather than written (they are NOT NULL)
+_NOT_NULLABLE = {"email_digest_daily", "email_digest_weekly", "reminders_tasks", "reminders_events"}
+
 # Cap last_login writes to once per hour to avoid a DB write on every request.
 _LAST_LOGIN_THROTTLE = timedelta(hours=1)
 
@@ -77,7 +80,7 @@ async def update_user(db: AsyncSession, user_id: str, data: UserUpdate) -> User:
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     for field, value in data.model_dump(exclude_unset=True).items():
-        if field in _UPDATABLE_FIELDS:
+        if field in _UPDATABLE_FIELDS and not (value is None and field in _NOT_NULLABLE):
             setattr(user, field, value)
     await db.commit()
     await db.refresh(user)

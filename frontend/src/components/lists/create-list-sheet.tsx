@@ -1,4 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion'
+import { afterSubmit } from '@/utils/submit'
 import { useRef, useState } from 'react'
 import { Button, Input } from '@/components/ui'
 import { KindPicker } from './kind-picker'
@@ -8,7 +9,7 @@ import { useScrollLock } from '@/utils/use-scroll-lock'
 interface CreateListSheetProps {
   open: boolean
   onClose: () => void
-  onSubmit: (list: ShoppingListCreate) => void
+  onSubmit: (list: ShoppingListCreate) => void | Promise<unknown>
   isPending: boolean
 }
 
@@ -22,10 +23,11 @@ export function CreateListSheet({ open, onClose, onSubmit, isPending }: CreateLi
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    onSubmit({ name: name.trim(), priority, kind })
-    setName('')
-    setPriority(3)
-    setKind('other')
+    afterSubmit(onSubmit({ name: name.trim(), priority, kind }), () => {
+      setName('')
+      setPriority(3)
+      setKind('other')
+    })
   }
 
   const priorities = [

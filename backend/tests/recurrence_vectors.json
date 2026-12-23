@@ -1,0 +1,29 @@
+{
+  "_comment": "Shared by backend/tests/test_recurrence.py and frontend/src/utils/recurrence.test.ts. Each case lists the first occurrences of a series, anchor included.",
+  "cases": [
+    {"name": "daily", "anchor": "2026-12-30", "rule": "daily", "interval": 1,
+     "expect": ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]},
+    {"name": "every 3 days", "anchor": "2027-02-26", "rule": "daily", "interval": 3,
+     "expect": ["2027-02-26", "2027-03-01", "2027-03-04"]},
+    {"name": "weekly", "anchor": "2026-12-22", "rule": "weekly", "interval": 1,
+     "expect": ["2026-12-22", "2026-12-29", "2027-01-05"]},
+    {"name": "every 2 weeks across DST", "anchor": "2027-03-20", "rule": "weekly", "interval": 2,
+     "expect": ["2027-03-20", "2027-04-03", "2027-04-17"]},
+    {"name": "monthly same date", "anchor": "2026-12-22", "rule": "monthly", "interval": 1,
+     "expect": ["2026-12-22", "2027-01-22", "2027-02-22", "2027-03-22"]},
+    {"name": "monthly on the 31st clamps and returns", "anchor": "2027-01-31", "rule": "monthly", "interval": 1,
+     "expect": ["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30", "2027-05-31"]},
+    {"name": "monthly on the 30th", "anchor": "2026-12-30", "rule": "monthly", "interval": 1,
+     "expect": ["2026-12-30", "2027-01-30", "2027-02-28", "2027-03-30"]},
+    {"name": "monthly on the 29th in a leap year", "anchor": "2028-01-29", "rule": "monthly", "interval": 1,
+     "expect": ["2028-01-29", "2028-02-29", "2028-03-29"]},
+    {"name": "every 2 months from the 31st", "anchor": "2026-12-31", "rule": "monthly", "interval": 2,
+     "expect": ["2026-12-31", "2027-02-28", "2027-04-30", "2027-06-30", "2027-08-31"]},
+    {"name": "yearly", "anchor": "2026-07-04", "rule": "yearly", "interval": 1,
+     "expect": ["2026-07-04", "2027-07-04", "2028-07-04"]},
+    {"name": "yearly on 29 Feb returns in leap years", "anchor": "2028-02-29", "rule": "yearly", "interval": 1,
+     "expect": ["2028-02-29", "2029-02-28", "2030-02-28", "2031-02-28", "2032-02-29"]},
+    {"name": "every 2 years", "anchor": "2026-05-15", "rule": "yearly", "interval": 2,
+     "expect": ["2026-05-15", "2028-05-15", "2030-05-15"]}
+  ]
+}

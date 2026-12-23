@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from pydantic import BaseModel, Field
+from app.schemas.common import UtcDatetime
 
 
 class NoticeCreate(BaseModel):
@@ -18,7 +19,7 @@ class NoticeResponse(BaseModel):
     author_id: str
     content: str
     pinned: bool
-    created_at: datetime
-    updated_at: datetime | None
+    created_at: UtcDatetime
+    updated_at: UtcDatetime | None
 
     model_config = {"from_attributes": True}

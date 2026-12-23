@@ -15,6 +15,8 @@ from app.schemas.shopping_list import (
 
 _LIST_UPDATABLE_FIELDS = {"name", "priority", "status", "kind"}
 _ITEM_UPDATABLE_FIELDS = {"name", "quantity", "checked"}
+# An explicit null for these is ignored rather than written (they are NOT NULL)
+_NOT_NULLABLE = {"name", "priority", "status", "kind", "checked", "quantity"}
 
 
 async def list_shopping_lists(
@@ -90,7 +92,7 @@ async def update_shopping_list(
     sl = await _get_list_or_404(db, list_id, household_id)
     updates = data.model_dump(exclude_unset=True)
     for key, value in updates.items():
-        if key in _LIST_UPDATABLE_FIELDS:
+        if key in _LIST_UPDATABLE_FIELDS and not (value is None and key in _NOT_NULLABLE):
             setattr(sl, key, value)
     await db.commit()
     await db.refresh(sl)
@@ -265,7 +267,7 @@ async def update_item(
 
     updates = data.model_dump(exclude_unset=True)
     for key, value in updates.items():
-        if key in _ITEM_UPDATABLE_FIELDS:
+        if key in _ITEM_UPDATABLE_FIELDS and not (value is None and key in _NOT_NULLABLE):
             setattr(item, key, value)
     await db.commit()
     await db.refresh(item)

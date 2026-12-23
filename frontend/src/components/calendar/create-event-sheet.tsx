@@ -1,4 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion'
+import { afterSubmit } from '@/utils/submit'
 import { useEffect, useRef, useState } from 'react'
 import { Button, Input, Avatar } from '@/components/ui'
 import type { EventCreate } from '@/api/events'
@@ -9,7 +10,7 @@ import { useScrollLock } from '@/utils/use-scroll-lock'
 interface CreateEventSheetProps {
   open: boolean
   onClose: () => void
-  onSubmit: (event: EventCreate) => void
+  onSubmit: (event: EventCreate) => void | Promise<unknown>
   isPending: boolean
   members: HouseholdMember[]
   defaultDate: Date
@@ -34,6 +35,7 @@ const RECURRENCE_OPTIONS = [
   { label: 'Daily', value: 'daily' },
   { label: 'Weekly', value: 'weekly' },
   { label: 'Monthly', value: 'monthly' },
+  { label: 'Yearly', value: 'yearly' },
 ] as const
 
 function addMinutes(timeStr: string, minutes: number): string {
@@ -193,8 +195,7 @@ export function CreateEventSheet({
       if (recurrenceEnd !== undefined) event.recurrence_end = recurrenceEnd
     }
 
-    onSubmit(event)
-    resetForm()
+    afterSubmit(onSubmit(event), resetForm)
   }
 
   const isPresetTime = TIME_PRESETS.some((p) => p.value === startTime)

@@ -1,4 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion'
+import { afterSubmit } from '@/utils/submit'
 import { useEffect, useRef, useState } from 'react'
 import { Button, Input, Avatar } from '@/components/ui'
 import type { TaskCreate } from '@/api/tasks'
@@ -23,7 +24,7 @@ function recurrenceUnit(rule: string): string {
 interface CreateReminderSheetProps {
   open: boolean
   onClose: () => void
-  onSubmit: (task: TaskCreate) => void
+  onSubmit: (task: TaskCreate) => void | Promise<unknown>
   isPending: boolean
   members: HouseholdMember[]
   /** Prefill applied when the sheet opens; changes while open are ignored. */
@@ -86,14 +87,15 @@ export function CreateReminderSheet({ open, onClose, onSubmit, isPending, member
     }
     if (hidden.description !== undefined) task.description = hidden.description
     if (hidden.category !== undefined) task.category = hidden.category
-    onSubmit(task)
-    setTitle('')
-    setPriority(3)
-    setAssignedTo(null)
-    setDueDate(null)
-    setRecurrence(null)
-    setRecurrenceInterval(1)
-    setHidden(NO_HIDDEN_FIELDS)
+    afterSubmit(onSubmit(task), () => {
+      setTitle('')
+      setPriority(3)
+      setAssignedTo(null)
+      setDueDate(null)
+      setRecurrence(null)
+      setRecurrenceInterval(1)
+      setHidden(NO_HIDDEN_FIELDS)
+    })
   }
 
   const priorities = [

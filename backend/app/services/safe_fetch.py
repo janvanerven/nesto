@@ -7,6 +7,7 @@ the check and the connection; Host header and TLS SNI/cert verification still
 use the original hostname.
 """
 
+import codecs
 import asyncio
 import ipaddress
 import socket
@@ -18,6 +19,7 @@ import httpx
 MAX_REDIRECTS = 3
 TIMEOUT_SECONDS = 10
 MAX_BYTES = 2_000_000
+_NON_PAGE_CODECS = {"idna", "punycode", "unicode_escape", "raw_unicode_escape"}
 _ALLOWED_PORTS = {80, 443}
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 _REDIRECT_STATUSES = {301, 302, 303, 307, 308}
@@ -135,6 +137,10 @@ async def _fetch(url: str, resolver: Resolver, client: httpx.AsyncClient) -> tup
                     raise FetchError("That page is too large")
             charset = response.charset_encoding or "utf-8"
             try:
+                # idna/punycode are registered as text codecs but are not page
+                # charsets, and whether they raise varies by Python version.
+                if codecs.lookup(charset).name in _NON_PAGE_CODECS:
+                    charset = "utf-8"
                 text = body.decode(charset, errors="replace")
             except (LookupError, UnicodeError):
                 text = body.decode("utf-8", errors="replace")

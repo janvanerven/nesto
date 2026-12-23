@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from pydantic import BaseModel, Field, field_validator
+from app.schemas.common import UtcDatetime
 
 
 class UserResponse(BaseModel):
@@ -13,8 +14,8 @@ class UserResponse(BaseModel):
     email_digest_weekly: bool
     reminders_tasks: bool
     reminders_events: bool
-    created_at: datetime
-    last_login: datetime
+    created_at: UtcDatetime
+    last_login: UtcDatetime
 
     model_config = {"from_attributes": True}
 

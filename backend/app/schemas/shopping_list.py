@@ -4,6 +4,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, field_validator
+from app.schemas.common import UtcDatetime
 
 
 ListKind = Literal["groceries", "wishlist", "packing", "other"]
@@ -32,8 +33,8 @@ class ShoppingListResponse(BaseModel):
     status: str
     kind: str
     created_by: str
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
     item_count: int = 0
     checked_count: int = 0
 
@@ -62,7 +63,7 @@ class ShoppingItemResponse(BaseModel):
     added_by: str | None
     position: int
     recipe_id: str | None = None
-    created_at: datetime
+    created_at: UtcDatetime
 
     model_config = {"from_attributes": True}
 
@@ -101,7 +102,7 @@ class RecipeResponse(BaseModel):
     url: str
     title: str
     created_by: str
-    created_at: datetime
+    created_at: UtcDatetime
 
     model_config = {"from_attributes": True}
 
