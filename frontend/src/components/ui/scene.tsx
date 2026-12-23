@@ -46,7 +46,7 @@ interface EmptyStateProps {
  * What a page shows when there is nothing to show yet: a line of guidance over
  * a pale seasonal scene with one or more residents.
  */
-export function EmptyState({ title, children, place = 'terrace', cast = 'bas', plain = false }: EmptyStateProps) {
+export function EmptyState({ title, children, place = 'terrace', cast = 'bas', plain = false }: Readonly<EmptyStateProps>) {
   // Chosen once, so the picture does not change while the page is open
   const [image] = useState(() => (plain ? undefined : sceneUrl(place, currentSeason())))
   return (

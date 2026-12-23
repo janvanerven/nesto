@@ -34,7 +34,7 @@ export function RecipeGroup({ recipe, onDelete, isPending, children }: RecipeGro
             aria-label={`Open recipe ${recipe.title}`}
             className="p-1.5 rounded-full text-text-muted hover:text-primary hover:bg-tint transition-colors"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
               <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" />
               <path d="M15 3h6v6" />
               <path d="M10 14L21 3" />
@@ -48,7 +48,7 @@ export function RecipeGroup({ recipe, onDelete, isPending, children }: RecipeGro
           aria-label={`Delete recipe ${recipe.title}`}
           className="p-1.5 rounded-full text-text-muted hover:text-error hover:bg-error/10 transition-colors"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 6h18" /><path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" /><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
           </svg>
         </button>

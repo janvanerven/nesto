@@ -8,7 +8,7 @@ interface TabsProps<T extends string> {
 }
 
 /** Underlined tabs: the one way to switch between views or filters of a page. */
-export function Tabs<T extends string>({ options, value, onChange, className = '', fill = false }: TabsProps<T>) {
+export function Tabs<T extends string>({ options, value, onChange, className = '', fill = false }: Readonly<TabsProps<T>>) {
   return (
     <div className={`flex gap-5 border-b border-line ${className}`}>
       {options.map((o) => (

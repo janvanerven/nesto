@@ -43,7 +43,7 @@ export function WeekStrip({ weekStart, selectedDate, onSelectDate, onNavigate, o
           className="w-9 h-9 rounded-full flex items-center justify-center text-text-muted hover:bg-tint transition-colors"
           aria-label="Previous week"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </button>
@@ -58,7 +58,7 @@ export function WeekStrip({ weekStart, selectedDate, onSelectDate, onNavigate, o
           className="w-9 h-9 rounded-full flex items-center justify-center text-text-muted hover:bg-tint transition-colors"
           aria-label="Next week"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
             <path d="M9 18l6-6-6-6" />
           </svg>
         </button>
@@ -72,7 +72,7 @@ export function WeekStrip({ weekStart, selectedDate, onSelectDate, onNavigate, o
               onClick={() => setPickerYear((y) => y - 1)}
               className="w-8 h-8 rounded-full flex items-center justify-center text-text-muted hover:bg-tint transition-colors"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M15 18l-6-6 6-6" />
               </svg>
             </button>
@@ -81,7 +81,7 @@ export function WeekStrip({ weekStart, selectedDate, onSelectDate, onNavigate, o
               onClick={() => setPickerYear((y) => y + 1)}
               className="w-8 h-8 rounded-full flex items-center justify-center text-text-muted hover:bg-tint transition-colors"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9 18l6-6-6-6" />
               </svg>
             </button>
@@ -141,9 +141,7 @@ export function WeekStrip({ weekStart, selectedDate, onSelectDate, onNavigate, o
                 {Array.from({ length: dotCount }).map((_, j) => (
                   <div
                     key={j}
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      isSelected ? 'bg-primary' : 'bg-primary'
-                    }`}
+                    className="w-1.5 h-1.5 rounded-full bg-primary"
                   />
                 ))}
               </div>

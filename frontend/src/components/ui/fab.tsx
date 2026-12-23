@@ -7,7 +7,7 @@ interface FabProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /** The page's one primary action, floating above the bottom nav. */
-export function Fab({ pulse: _pulse, children: _children, ...props }: FabProps) {
+export function Fab({ pulse: _pulse, children: _children, ...props }: Readonly<FabProps>) {
   return (
     <button
       aria-label="Add"

@@ -6,7 +6,7 @@ import { useHouseholds } from '@/api/households'
 import { useLoyaltyCards, useCreateLoyaltyCard } from '@/api/cards'
 import { LoyaltyCardCard } from '@/components/cards/loyalty-card-card'
 import { CreateCardSheet } from '@/components/cards/create-card-sheet'
-import { Fab, Card, EmptyState } from '@/components/ui'
+import { Fab, EmptyState } from '@/components/ui'
 
 export const Route = createFileRoute('/cards/')({
   component: CardsPage,

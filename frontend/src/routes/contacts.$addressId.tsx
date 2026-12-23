@@ -33,7 +33,7 @@ function BackHeader({ title, onBack, action }: { title: string; onBack: () => vo
         className="p-1.5 -ml-1.5 rounded-full text-text-muted hover:bg-tint transition-colors"
         aria-label="Back to contacts"
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
           <path d="M15 18l-6-6 6-6" />
         </svg>
       </button>

@@ -27,7 +27,7 @@ interface BirthdayFormFieldsProps {
 }
 
 /** Optional date of passing: collapsed to one quiet link until it is needed. */
-export function PassedAwayField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function PassedAwayField({ value, onChange }: Readonly<{ value: string; onChange: (v: string) => void }>) {
   const [open, setOpen] = useState(value !== '')
   const id = useId()
   const today = new Date().toISOString().slice(0, 10)

@@ -6,7 +6,7 @@ import { useHouseholds } from '@/api/households'
 import { useShoppingLists, useCreateShoppingList } from '@/api/lists'
 import { ListCard } from '@/components/lists/list-card'
 import { CreateListSheet } from '@/components/lists/create-list-sheet'
-import { Fab, Card, EmptyState, Tabs } from '@/components/ui'
+import { Fab, EmptyState, Tabs } from '@/components/ui'
 
 export const Route = createFileRoute('/lists/')({
   component: ListsPage,
@@ -70,13 +70,7 @@ function ListsContent({
           ))}
         </div>
       ) : !lists?.length ? (
-        filter === 'archived' ? (
-          <EmptyState title="No archived lists" place="library">Completed lists are kept here.</EmptyState>
-        ) : (
-          <EmptyState title="No lists yet" place="market">
-            Groceries, a wish list, what to pack. Tap + to start one.
-          </EmptyState>
-        )
+        <NoLists archived={filter === 'archived'} />
       ) : (
         <motion.div className="space-y-3">
           <AnimatePresence>
@@ -115,5 +109,16 @@ function ListsContent({
         isPending={createMutation.isPending}
       />
     </div>
+  )
+}
+
+function NoLists({ archived }: Readonly<{ archived: boolean }>) {
+  if (archived) {
+    return <EmptyState title="No archived lists" place="library">Completed lists are kept here.</EmptyState>
+  }
+  return (
+    <EmptyState title="No lists yet" place="market">
+      Groceries, a wish list, what to pack. Tap + to start one.
+    </EmptyState>
   )
 }

@@ -247,7 +247,8 @@ def render_digest_html(user: User, digest_data: list[dict], period: str, today: 
                     text = f"{_esc(person.name)}'s birthday{would}"
                 else:
                     years = day_.year - person.deceased_on.year
-                    ago = f", {years} year{'s' if years != 1 else ''} ago" if years > 0 else ""
+                    plural = "" if years == 1 else "s"
+                    ago = f", {years} year{plural} ago" if years > 0 else ""
                     text = f"{_esc(person.name)} passed away{ago}"
                 sections_html += f'<li style="font-size:14px;margin:4px 0;">🕯️ {text}{when}</li>'
             sections_html += '</ul>'

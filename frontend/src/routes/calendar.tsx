@@ -30,6 +30,12 @@ export const Route = createFileRoute('/calendar')({
     typeof search.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.date) ? { date: search.date } : {},
 })
 
+function itemKey(item: DayItem): string {
+  if (item.type === 'native') return `${item.occurrence.event.id}-${item.occurrence.occurrenceStart.toISOString()}`
+  if (item.type === 'birthday') return `birthday-${item.birthday.id}${item.passing ? '-passing' : ''}`
+  return `ext-${item.occurrence.id}`
+}
+
 function CalendarPage() {
   const auth = useAuth()
   const { data: households } = useHouseholds()
@@ -223,11 +229,7 @@ function CalendarContent({ householdId }: { householdId: string }) {
   }
 
   function renderItem(item: DayItem, date: Date, i: number) {
-    const key = item.type === 'native'
-      ? `${item.occurrence.event.id}-${item.occurrence.occurrenceStart.toISOString()}`
-      : item.type === 'birthday'
-      ? `birthday-${item.birthday.id}${item.passing ? '-passing' : ''}`
-      : `ext-${item.occurrence.id}`
+    const key = itemKey(item)
     return (
       <motion.div
         key={key}

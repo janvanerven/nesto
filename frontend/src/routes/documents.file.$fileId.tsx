@@ -219,7 +219,7 @@ function BackButton({ onClick, label }: { onClick: () => void; label: string }) 
       className="p-1.5 -ml-1.5 rounded-full text-text-muted hover:bg-tint transition-colors shrink-0"
       aria-label={label}
     >
-      <svg
+      <svg aria-hidden="true"
         width="20"
         height="20"
         viewBox="0 0 24 24"

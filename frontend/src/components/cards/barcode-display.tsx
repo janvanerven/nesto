@@ -52,7 +52,7 @@ function LinearBarcode({ value, format, height }: BarcodeDisplayProps) {
 
   return (
     <div className="flex justify-center w-full overflow-hidden">
-      <svg ref={svgRef} className="w-full max-w-full" />
+      <svg aria-hidden="true" ref={svgRef} className="w-full max-w-full" />
     </div>
   )
 }

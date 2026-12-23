@@ -132,15 +132,7 @@ function TasksContent({
           ))}
         </div>
       ) : !sortedTasks?.length ? (
-        mineOnly ? (
-          <EmptyState title="Nothing assigned to you" place="park">Reminders assigned to you show up here.</EmptyState>
-        ) : filter === 'done' ? (
-          <EmptyState title="No finished reminders here" place="library" cast="bas-ilse">Finished reminders are kept here, and Ilse keeps the score.</EmptyState>
-        ) : (
-          <EmptyState title="You’re all caught up" place="terrace">
-            Lovely. Now put the kettle on, or tap + for the next thing.
-          </EmptyState>
-        )
+        <NoReminders mineOnly={mineOnly} done={filter === 'done'} />
       ) : (
         <motion.div className="space-y-3">
           <AnimatePresence>
@@ -211,5 +203,23 @@ function TasksContent({
         entityTitle={commentingTask?.title ?? ''}
       />
     </div>
+  )
+}
+
+function NoReminders({ mineOnly, done }: Readonly<{ mineOnly: boolean; done: boolean }>) {
+  if (mineOnly) {
+    return <EmptyState title="Nothing assigned to you" place="park">Reminders assigned to you show up here.</EmptyState>
+  }
+  if (done) {
+    return (
+      <EmptyState title="No finished reminders here" place="library" cast="bas-ilse">
+        Finished reminders are kept here, and Ilse keeps the score.
+      </EmptyState>
+    )
+  }
+  return (
+    <EmptyState title="You’re all caught up" place="terrace">
+      Lovely. Now put the kettle on, or tap + for the next thing.
+    </EmptyState>
   )
 }

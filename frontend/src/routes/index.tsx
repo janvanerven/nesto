@@ -10,7 +10,7 @@ import { useInbox } from '@/api/inbox'
 import { CreateReminderSheet } from '@/components/tasks/create-task-sheet'
 import { useEvents } from '@/api/events'
 import { useShoppingLists } from '@/api/lists'
-import { useBirthdays } from '@/api/birthdays'
+import { useBirthdays, type Birthday } from '@/api/birthdays'
 import { useAiSettings } from '@/api/assistant'
 import { AssistantBox } from '@/components/assistant/assistant-box'
 import { Bell, Cake, Flame, Search } from 'lucide-react'
@@ -225,6 +225,27 @@ function RemindersSummary({ householdId }: { householdId: string }) {
   )
 }
 
+type UpcomingItem = { date: Date; label: string; allDay: boolean; key: string; icon?: 'birthday' | 'memory' }
+
+/** The next birthday (or day of remembrance) of each person, if it falls before `end`. */
+function upcomingBirthdays(birthdays: Birthday[], today: Date, end: Date): UpcomingItem[] {
+  const items: UpcomingItem[] = []
+  for (const b of birthdays) {
+    const date = [today.getFullYear(), today.getFullYear() + 1]
+      .map((year) => birthdayInYear(b.birth_month, b.birth_day, year))
+      .find((d) => d >= today && d < end)
+    if (!date) continue
+    items.push({
+      date,
+      label: b.deceased_on ? `In memory of ${b.person_name}` : `${b.person_name}'s Birthday`,
+      icon: b.deceased_on ? 'memory' : 'birthday',
+      allDay: true,
+      key: `birthday-${b.id}`,
+    })
+  }
+  return items
+}
+
 function UpcomingSummary({ householdId }: { householdId: string }) {
   const today = useMemo(() => {
     const t = new Date()
@@ -244,8 +265,7 @@ function UpcomingSummary({ householdId }: { householdId: string }) {
   const isLoading = loadingEvents || loadingBirthdays
 
   const items = useMemo(() => {
-    type Item = { date: Date; label: string; allDay: boolean; key: string; icon?: 'birthday' | 'memory' }
-    const result: Item[] = []
+    const result: UpcomingItem[] = []
 
     if (events) {
       for (const occ of expandRecurrences(events, today, end)) {
@@ -258,23 +278,7 @@ function UpcomingSummary({ householdId }: { householdId: string }) {
       }
     }
 
-    if (birthdays) {
-      for (const b of birthdays) {
-        for (const year of [today.getFullYear(), today.getFullYear() + 1]) {
-          const date = birthdayInYear(b.birth_month, b.birth_day, year)
-          if (date >= today && date < end) {
-            result.push({
-              date,
-              label: b.deceased_on ? `In memory of ${b.person_name}` : `${b.person_name}'s Birthday`,
-              icon: b.deceased_on ? 'memory' : 'birthday',
-              allDay: true,
-              key: `birthday-${b.id}`,
-            })
-            break
-          }
-        }
-      }
-    }
+    result.push(...upcomingBirthdays(birthdays ?? [], today, end))
 
     return result.sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, 5)
   }, [events, birthdays, today, end])

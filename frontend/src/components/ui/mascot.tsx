@@ -12,7 +12,7 @@ const PORTRAITS = { beatrice, celeste, ilse } as const
 export type MascotName = keyof typeof PORTRAITS
 
 /** Round portrait. Decorative: the name is said in the text next to it. */
-export function Mascot({ who, size = 44, className = '' }: { who: MascotName; size?: number; className?: string }) {
+export function Mascot({ who, size = 44, className = '' }: Readonly<{ who: MascotName; size?: number; className?: string }>) {
   return (
     <img
       src={PORTRAITS[who]}
@@ -26,12 +26,12 @@ export function Mascot({ who, size = 44, className = '' }: { who: MascotName; si
 }
 
 /** A resident saying one short thing. Use sparingly, and never during a busy task. */
-export function MascotSays({ who, name, children, className = '' }: {
+export function MascotSays({ who, name, children, className = '' }: Readonly<{
   who: MascotName
   name: string
   children: ReactNode
   className?: string
-}) {
+}>) {
   return (
     <div className={`flex items-center gap-3 ${className}`}>
       <Mascot who={who} />

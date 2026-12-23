@@ -26,7 +26,7 @@ function hashColor(name: string): string {
   return colors[Math.abs(hash) % colors.length]
 }
 
-export function Avatar({ src, name, size = 'md', ringColor, ring: _ring }: AvatarProps) {
+export function Avatar({ src, name, size = 'md', ringColor, ring: _ring }: Readonly<AvatarProps>) {
   // A ring only when a caller asks for a colour (e.g. a calendar's); otherwise flat
   const ring = ringColor || hashColor(name)
   const showRing = !!ringColor

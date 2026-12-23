@@ -17,25 +17,29 @@ async def test_birthday_with_date_of_passing(client):
     assert r.status_code == 201
     b = r.json()
     # nine days short of his 80th birthday
-    assert b["deceased_on"] == "2020-03-01" and b["age"] == 79
+    assert b["deceased_on"] == "2020-03-01"
+    assert b["age"] == 79
 
     listed = (await client.get(f"{H}/birthdays")).json()
     assert listed[0]["deceased_on"] == "2020-03-01"
 
     # also visible on the person in contacts
     people = (await client.get(f"{H}/contacts")).json()["people_without_address"]
-    assert people[0]["deceased_on"] == "2020-03-01" and people[0]["age"] == 79
+    assert people[0]["deceased_on"] == "2020-03-01"
+    assert people[0]["age"] == 79
 
     # explicit null clears it; the age is a living person's age again
     b = (await client.patch(f"{H}/birthdays/{b['id']}", json={"deceased_on": None})).json()
-    assert b["deceased_on"] is None and b["age"] >= 86
+    assert b["deceased_on"] is None
+    assert b["age"] >= 86
 
 
 async def test_set_through_birthday_or_person(client):
     b = (await client.post(f"{H}/birthdays", json={"person_name": "Oma", "birth_month": 5, "birth_day": 2})).json()
     assert b["deceased_on"] is None
     b = (await client.patch(f"{H}/birthdays/{b['id']}", json={"deceased_on": "2019-12-24"})).json()
-    assert b["deceased_on"] == "2019-12-24" and b["age"] is None  # birth year unknown
+    assert b["deceased_on"] == "2019-12-24"
+    assert b["age"] is None
 
     p = (await client.patch(f"{H}/contacts/people/{b['id']}", json={"deceased_on": "2019-12-25"})).json()
     assert p["deceased_on"] == "2019-12-25"
@@ -44,7 +48,8 @@ async def test_set_through_birthday_or_person(client):
     assert p["deceased_on"] == "2019-12-25"
 
     new = await client.post(f"{H}/contacts/people", json={"name": "Tante Riet", "deceased_on": "2001-01-01"})
-    assert new.status_code == 201 and new.json()["deceased_on"] == "2001-01-01"
+    assert new.status_code == 201
+    assert new.json()["deceased_on"] == "2001-01-01"
 
 
 async def test_date_of_passing_rules(client):
@@ -86,4 +91,5 @@ def test_feed_entries_for_someone_who_passed():
     assert str(birthday["summary"]) == "In memory of Opa Jan (1940–2020): birthday"
     passing = _passing_to_vevent(person)
     assert "passed away 2020" in str(passing["summary"])
-    assert passing["dtstart"].dt == date(2020, 3, 1) and "YEARLY" in passing["rrule"].to_ical().decode()
+    assert passing["dtstart"].dt == date(2020, 3, 1)
+    assert "YEARLY" in passing["rrule"].to_ical().decode()

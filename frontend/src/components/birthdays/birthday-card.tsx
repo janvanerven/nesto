@@ -19,7 +19,7 @@ const MONTH_NAMES = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ]
 
-export function BirthdayCard({ birthday, onClick, contact, onOpenPerson }: BirthdayCardProps) {
+export function BirthdayCard({ birthday, onClick, contact, onOpenPerson }: Readonly<BirthdayCardProps>) {
   const dateLabel = `${MONTH_NAMES[birthday.birth_month - 1]} ${birthday.birth_day}`
 
   // age from API is current age. On the birthday itself, it's the age they just turned.

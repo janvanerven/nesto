@@ -11,7 +11,7 @@ interface CalendarBirthdayCardProps {
   passing?: boolean
 }
 
-export function CalendarBirthdayCard({ birthday, date, onClick, passing = false }: CalendarBirthdayCardProps) {
+export function CalendarBirthdayCard({ birthday, date, onClick, passing = false }: Readonly<CalendarBirthdayCardProps>) {
   if (birthday.deceased_on) return <RemembranceCard birthday={birthday} date={date} onClick={onClick} passing={passing} />
 
   // The age they reach on the day being viewed, whichever year that is
@@ -40,7 +40,7 @@ export function CalendarBirthdayCard({ birthday, date, onClick, passing = false 
 }
 
 /** A quiet card for someone who has passed away: no cake, no "turns". */
-function RemembranceCard({ birthday, date, onClick, passing }: Required<CalendarBirthdayCardProps>) {
+function RemembranceCard({ birthday, date, onClick, passing }: Readonly<Required<CalendarBirthdayCardProps>>) {
   const passedYear = Number(birthday.deceased_on!.slice(0, 4))
   let detail: string
   if (passing) {

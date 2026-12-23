@@ -51,7 +51,7 @@ export function MonthGrid({ month, selectedDate, onSelectDate, onNavigate, occur
           className="w-9 h-9 rounded-full flex items-center justify-center text-text-muted hover:bg-tint transition-colors"
           aria-label="Previous month"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </button>
@@ -61,7 +61,7 @@ export function MonthGrid({ month, selectedDate, onSelectDate, onNavigate, occur
           className="w-9 h-9 rounded-full flex items-center justify-center text-text-muted hover:bg-tint transition-colors"
           aria-label="Next month"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
             <path d="M9 18l6-6-6-6" />
           </svg>
         </button>
