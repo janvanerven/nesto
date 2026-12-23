@@ -425,8 +425,9 @@ than its autonomy.
 
 ### Progress
 
-- **Release 1 (Stabilise): done**, tagged `v1.9.0`.
-- **Release 2 (Household and hardening): done**, tagged `v1.10.0`. Member management,
+- **Release 1 (Stabilise): done.**
+- **Release 2 (Household and hardening): done.** `VERSION` is 1.10.0; the image build
+  publishes it and creates the tag when this branch is merged into `main`. Member management,
   invites with links and QR, the hardening items in fix-order step 7, reminders
   undo/reopen/Mine/overdue, interactive Home, Board author/edit/line breaks, and
   integration status in Settings.

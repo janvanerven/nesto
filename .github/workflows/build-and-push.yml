@@ -1,12 +1,27 @@
 name: Build and push multi-arch images
 
+# Runs when a pull request is merged into main (any push to main), on a
+# manually pushed v* tag, or by hand.
+#
+# On main the version comes from the VERSION file:
+#   - VERSION names a version that has no git tag yet: the images are published
+#     as X.Y.Z, X.Y and latest, and the git tag vX.Y.Z is created afterwards.
+#     So a release is: bump VERSION in the pull request, merge.
+#   - VERSION was not bumped: the images are published as latest only (plus
+#     sha-<commit>), and released version tags are left untouched.
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# One build at a time, in order, so "latest" always ends on the newest commit
+concurrency:
+  group: build-images
+  cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
@@ -18,8 +33,50 @@ jobs:
   test:
     uses: ./.github/workflows/ci.yml
 
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      minor: ${{ steps.v.outputs.minor }}
+      release: ${{ steps.v.outputs.release }}
+      latest: ${{ steps.v.outputs.latest }}
+      create_tag: ${{ steps.v.outputs.create_tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: v
+        env:
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          release=false; latest=false; create_tag=false; version=""
+          case "$REF" in
+            refs/tags/v*)
+              version="${REF_NAME#v}"
+              release=true
+              case "$version" in *-*) ;; *) latest=true ;; esac
+              ;;
+            refs/heads/main)
+              version="$(tr -d '[:space:]' < VERSION)"
+              latest=true
+              if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+                echo "::error file=VERSION::VERSION must look like 1.2.3, got '$version'"; exit 1
+              fi
+              if [ -z "$(git ls-remote --tags origin "refs/tags/v$version")" ]; then
+                release=true; create_tag=true
+              else
+                echo "::notice::v$version is already released; publishing as latest only. Bump VERSION to cut a release."
+              fi
+              ;;
+          esac
+          minor="$(echo "$version" | cut -d. -f1,2)"
+          {
+            echo "version=$version"; echo "minor=$minor"; echo "release=$release"
+            echo "latest=$latest"; echo "create_tag=$create_tag"
+          } >> "$GITHUB_OUTPUT"
+          echo "version=$version release=$release latest=$latest create_tag=$create_tag"
+
   build-backend:
-    needs: [test]
+    needs: [test, version]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -42,10 +99,12 @@ jobs:
         id: meta
         with:
           images: ${{ env.BACKEND_IMAGE }}
+          flavor: latest=false
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
+            type=raw,value=${{ needs.version.outputs.version }},enable=${{ needs.version.outputs.release == 'true' }}
+            type=raw,value=${{ needs.version.outputs.minor }},enable=${{ needs.version.outputs.release == 'true' && needs.version.outputs.latest == 'true' }}
+            type=raw,value=latest,enable=${{ needs.version.outputs.latest == 'true' }}
+            type=sha,prefix=sha-
 
       - uses: docker/build-push-action@v7
         with:
@@ -59,7 +118,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=backend
 
   build-frontend:
-    needs: [test]
+    needs: [test, version]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -82,10 +141,12 @@ jobs:
         id: meta
         with:
           images: ${{ env.FRONTEND_IMAGE }}
+          flavor: latest=false
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
+            type=raw,value=${{ needs.version.outputs.version }},enable=${{ needs.version.outputs.release == 'true' }}
+            type=raw,value=${{ needs.version.outputs.minor }},enable=${{ needs.version.outputs.release == 'true' && needs.version.outputs.latest == 'true' }}
+            type=raw,value=latest,enable=${{ needs.version.outputs.latest == 'true' }}
+            type=sha,prefix=sha-
 
       - uses: docker/build-push-action@v7
         with:
@@ -99,7 +160,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=frontend
 
   build-nginx:
-    needs: [test]
+    needs: [test, version]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -122,10 +183,12 @@ jobs:
         id: meta
         with:
           images: ${{ env.NGINX_IMAGE }}
+          flavor: latest=false
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
+            type=raw,value=${{ needs.version.outputs.version }},enable=${{ needs.version.outputs.release == 'true' }}
+            type=raw,value=${{ needs.version.outputs.minor }},enable=${{ needs.version.outputs.release == 'true' && needs.version.outputs.latest == 'true' }}
+            type=raw,value=latest,enable=${{ needs.version.outputs.latest == 'true' }}
+            type=sha,prefix=sha-
 
       - uses: docker/build-push-action@v7
         with:
@@ -136,3 +199,19 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=nginx
           cache-to: type=gha,mode=max,scope=nginx
+
+  # Record the release in git once all three images are published
+  tag-release:
+    needs: [version, build-backend, build-frontend, build-nginx]
+    if: needs.version.outputs.create_tag == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/git/refs" \
+            -f ref="refs/tags/v$VERSION" -f sha="${{ github.sha }}"
+          echo "::notice::Released v$VERSION"

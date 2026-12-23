@@ -126,8 +126,8 @@ nesto.example.com {
 
 ## Container Images
 
-Multi-arch images (amd64 + arm64) are built by GitHub Actions when a version tag is pushed
-(`git tag v1.4.0 && git push --tags`), after the test suite passes:
+Multi-arch images (amd64 + arm64) are built by GitHub Actions every time a pull request is merged
+into `main`, after the test suite passes:
 
 ```
 ghcr.io/janvanerven/nesto/backend
@@ -135,9 +135,10 @@ ghcr.io/janvanerven/nesto/frontend
 ghcr.io/janvanerven/nesto/nginx
 ```
 
-Each release is tagged `1.4.0` and `1.4`; `latest` moves only on a plain `vX.Y.Z` tag, never on a
-pre-release or a manual build from a branch. Set `NESTO_VERSION=1.4.0` in `.env` to pin production
-to a release instead of following `latest`.
+The version comes from the `VERSION` file. To cut a release, bump it in the pull request: after the
+merge the images are published as `1.4.0`, `1.4` and `latest`, and the git tag `v1.4.0` is created
+for you. A merge that does not bump `VERSION` only moves `latest`. Set `NESTO_VERSION=1.4.0` in
+`.env` to pin production to a release instead of following `latest`.
 
 ## Upgrading
 

@@ -46,7 +46,7 @@ docker compose -f docker-compose.prod.yml up  # Prod: nginx:8080 (prebuilt image
 
 ## Production Architecture
 
-Prod uses prebuilt multi-arch images from `ghcr.io/janvanerven/nesto/{backend,frontend,nginx}:latest`, built by GitHub Actions on version tag push (e.g. `git tag v1.0.0 && git push --tags`). Images are tagged with semver (`1.0.0`, `1.0`) + `latest`. Manual builds via `workflow_dispatch`. No source checkout needed on the deploy server — just `docker-compose.prod.yml` + `.env`.
+Prod uses prebuilt multi-arch images from `ghcr.io/janvanerven/nesto/{backend,frontend,nginx}:latest`, built by GitHub Actions whenever a pull request is merged into `main`. The version comes from the `VERSION` file at the repo root: when it names a version with no git tag yet, the images are tagged `X.Y.Z`, `X.Y` and `latest` and the workflow creates the git tag `vX.Y.Z`; when it was not bumped, only `latest` (and `sha-<commit>`) is published. **To release: bump `VERSION` in the pull request.** A manually pushed `v*` tag still builds too. No source checkout needed on the deploy server — just `docker-compose.prod.yml` + `.env`.
 
 - **frontend** — serves static dist files via its own nginx, generates `/config.js` at container startup from env vars (`OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_REDIRECT_URI`) via `docker-entrypoint.sh`
 - **nginx** — reverse proxy with security headers and rate limiting; proxies `/api/` to backend, everything else to frontend
@@ -91,7 +91,7 @@ cd frontend && npm test            # vitest (recurrence vectors shared with the 
 cd frontend && npx tsc --noEmit
 ```
 
-CI (`.github/workflows/ci.yml`) runs on every pull request and push to main: lockfile check, pytest, single Alembic head, migrations on an empty DB, typecheck, vitest, build. The image build calls the same workflow first. `latest` only moves on a plain `vX.Y.Z` tag.
+CI (`.github/workflows/ci.yml`) runs on every pull request, and again as the first step of the image build on main: lockfile check, pytest, single Alembic head, migrations on an empty DB, typecheck, vitest, build. Builds are queued one at a time so `latest` ends on the newest commit.
 
 ## Security Notes
 
