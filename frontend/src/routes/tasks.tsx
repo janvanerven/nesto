@@ -3,13 +3,13 @@ import { useAuth } from 'react-oidc-context'
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useHouseholds, useHouseholdMembers } from '@/api/households'
-import { useTasks, useCreateTask, useUpdateTask, useDeleteTask, useCompleteTask } from '@/api/tasks'
+import { useTasks, useCreateTask, useUpdateTask, useDeleteTask, useCompleteTask, useTaskStats } from '@/api/tasks'
 import { useCurrentUser } from '@/api/user'
 import { TaskCard } from '@/components/tasks/task-card'
 import { CreateReminderSheet } from '@/components/tasks/create-task-sheet'
 import { EditReminderSheet } from '@/components/tasks/edit-task-sheet'
 import { CommentsSheet } from '@/components/comments/comments-sheet'
-import { Fab, Card } from '@/components/ui'
+import { Avatar, Fab, Card } from '@/components/ui'
 import type { Task } from '@/api/tasks'
 
 export const Route = createFileRoute('/tasks')({
@@ -67,6 +67,7 @@ function TasksContent({
 
   const { data: user } = useCurrentUser()
   const { complete, reopen } = useCompleteTask(householdId)
+  const { data: stats } = useTaskStats(householdId, filter === 'done')
   const [mineOnly, setMineOnly] = useState(false)
   const mineCount = tasks?.filter((t) => t.assigned_to === user?.id).length ?? 0
 
@@ -118,6 +119,26 @@ function TasksContent({
           </button>
         )}
       </div>
+
+      {filter === 'done' && members.length > 1 && !!stats?.members.length && (
+        <Card className="mb-4">
+          <p className="text-sm font-bold text-text mb-2">Ticked off in the last {stats.days} days</p>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {stats.members.map((row) => {
+              const member = members.find((m) => m.id === row.user_id)
+              return (
+                <div key={row.user_id} className="flex items-center gap-2">
+                  <Avatar name={member?.display_name ?? '?'} src={member?.avatar_url} size="sm" />
+                  <span className="text-sm text-text">
+                    {member ? member.first_name || member.display_name.split(' ')[0] : 'Former member'}
+                    <span className="font-bold"> {row.completed}</span>
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        </Card>
+      )}
 
       {/* Task list */}
       {isLoading ? (

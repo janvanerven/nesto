@@ -9,13 +9,15 @@ export const Route = createFileRoute('/more')({
 })
 
 type MoreItem = {
-  to: '/cards' | '/documents' | '/contacts' | '/birthdays' | '/settings'
+  to: '/meals' | '/expenses' | '/cards' | '/documents' | '/contacts' | '/birthdays' | '/settings'
   label: string
   description: string
   icon: () => ReactNode
 }
 
 const allItems: MoreItem[] = [
+  { to: '/meals', label: 'Meals', description: 'Plan the week and shop for it', icon: MealIcon },
+  { to: '/expenses', label: 'Expenses', description: 'Who paid what and who owes whom', icon: MoneyIcon },
   { to: '/cards', label: 'Loyalty Cards', description: 'Store and scan your loyalty cards', icon: CardIcon },
   { to: '/documents', label: 'Documents', description: 'Browse files and folders via Sekura', icon: DocIcon },
   { to: '/contacts', label: 'Contacts', description: 'Addresses and the people who live there', icon: ContactsIcon },
@@ -57,6 +59,22 @@ function MorePage() {
         ))}
       </div>
     </div>
+  )
+}
+
+function MealIcon() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary shrink-0">
+      <path d="M4 3v7a3 3 0 003 3v8" /><path d="M7 3v7" /><path d="M10 3v7a3 3 0 01-3 3" /><path d="M17 21V3c-2 1-3.5 3.5-3.5 7s1.5 4 3.5 4" />
+    </svg>
+  )
+}
+
+function MoneyIcon() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary shrink-0">
+      <circle cx="12" cy="12" r="9" /><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.3 6 4.1 0 1.3-1.3 2.2-3 2.2-1.5 0-2.7-.6-3.2-1.7" /><path d="M12 6.5V8M12 16.5V18" />
+    </svg>
   )
 }
 

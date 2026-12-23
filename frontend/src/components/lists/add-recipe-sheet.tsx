@@ -11,12 +11,14 @@ interface AddRecipeSheetProps {
   householdId: string
   listId: string
   aiEnabled: boolean
+  /** Recipe link to start from (used by the meal planner). */
+  initialUrl?: string
 }
 
-export function AddRecipeSheet({ open, onClose, householdId, listId, aiEnabled }: AddRecipeSheetProps) {
+export function AddRecipeSheet({ open, onClose, householdId, listId, aiEnabled, initialUrl }: AddRecipeSheetProps) {
   const extract = useExtractRecipe(householdId, listId)
   const addBulk = useAddItemsBulk(householdId, listId)
-  const [url, setUrl] = useState('')
+  const [url, setUrl] = useState(initialUrl ?? '')
   const [result, setResult] = useState<RecipeExtract | null>(null)
   const [selected, setSelected] = useState<Set<number>>(new Set())
 
@@ -26,7 +28,7 @@ export function AddRecipeSheet({ open, onClose, householdId, listId, aiEnabled }
 
   function reset(): void {
     requestId.current += 1 // invalidate any in-flight extraction
-    setUrl('')
+    setUrl(initialUrl ?? '')
     setResult(null)
     setSelected(new Set())
     extract.reset()

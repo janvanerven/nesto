@@ -114,7 +114,7 @@ async def _require_owner(db: AsyncSession, household_id: str, user_id: str) -> H
 
 async def update_household(
     db: AsyncSession, household_id: str, user_id: str,
-    name: str | None = None, timezone: str | None = None,
+    name: str | None = None, timezone: str | None = None, currency: str | None = None,
 ) -> Household:
     household = await get_household(db, household_id, user_id)
     role = household.role
@@ -122,6 +122,8 @@ async def update_household(
         household.name = name
     if timezone is not None:
         household.timezone = timezone
+    if currency is not None:
+        household.currency = currency
     await db.commit()
     await db.refresh(household)
     household.role = role

@@ -25,6 +25,8 @@ export interface Task {
   previous_due_date?: string | null
   /** First date of the recurring series. */
   recurrence_anchor?: string | null
+  /** People who take turns on a repeating reminder. Empty when nobody does. */
+  rotation?: string[]
   created_at: string
   updated_at: string
   comment_count?: number
@@ -42,6 +44,7 @@ export interface TaskCreate {
   recurrence_rule?: string
   recurrence_interval?: number
   recurrence_end?: string
+  rotation?: string[]
 }
 
 /** `null` clears a field; leaving it out keeps the stored value. */
@@ -56,6 +59,7 @@ export interface TaskUpdate {
   recurrence_rule?: string | null
   recurrence_interval?: number
   recurrence_end?: string | null
+  rotation?: string[] | null
 }
 
 export function useTasks(householdId: string, filters?: { status?: string; priority?: number; assigned_to?: string }) {
@@ -119,7 +123,12 @@ export function predictCompletion(task: Task, today: Date = new Date()): Task {
       firstIndexOnOrAfter(anchor, task.recurrence_rule, interval, dayAfter)),
   )
   if (task.recurrence_end && next > task.recurrence_end) return finished
-  return { ...task, previous_due_date: task.due_date, due_date: next, last_completed_at: now, completed_at: null }
+  // A chore passes to the next person in the rotation
+  const rotation = task.rotation ?? []
+  const assigned_to = rotation.length > 1
+    ? rotation[(rotation.indexOf(task.assigned_to ?? '') + 1) % rotation.length]
+    : task.assigned_to
+  return { ...task, assigned_to, previous_due_date: task.due_date, due_date: next, last_completed_at: now, completed_at: null }
 }
 
 function predictReopen(task: Task): Task {
@@ -140,7 +149,6 @@ const createTask = defineOffline<{ householdId: string; task: TaskCreate & { id:
       description: null,
       status: 'pending',
       priority: 3,
-      assigned_to: null,
       created_by: currentUserId(qc),
       due_date: null,
       completed_at: null,
@@ -154,6 +162,8 @@ const createTask = defineOffline<{ householdId: string; task: TaskCreate & { id:
       updated_at: now,
       comment_count: 0,
       ...task,
+      rotation: task.recurrence_rule && (task.rotation?.length ?? 0) > 1 ? task.rotation : [],
+      assigned_to: task.assigned_to ?? (task.recurrence_rule && (task.rotation?.length ?? 0) > 1 ? task.rotation![0] : null),
       recurrence_anchor: task.recurrence_rule ? (task.due_date ?? null) : null,
     }
   },
@@ -170,7 +180,8 @@ const updateTask = defineOffline<{ householdId: string; taskId: string; update: 
     const task = findTask(qc, householdId, taskId)
     if (!task) return undefined as unknown as Task
     const { status, ...fields } = update
-    let next = { ...task, ...fields, updated_at: new Date().toISOString() } as Task
+    let next = { ...task, ...fields, rotation: fields.rotation ?? task.rotation, updated_at: new Date().toISOString() } as Task
+    if (!next.recurrence_rule || (next.rotation?.length ?? 0) < 2) next.rotation = []
     if ('due_date' in fields || 'recurrence_rule' in fields) {
       next.recurrence_anchor = next.recurrence_rule ? next.due_date : null
       next.previous_due_date = null
@@ -255,4 +266,19 @@ export function useCompleteTask(householdId: string) {
   }
 
   return { complete, reopen: (taskId: string) => reopen.mutate(taskId), isPending: update.isPending || reopen.isPending }
+}
+
+export interface TaskStats {
+  days: number
+  members: { user_id: string; completed: number }[]
+  recent: { task_id: string; title: string; user_id: string | null; due_date: string | null; completed_at: string }[]
+}
+
+/** Who ticked off how much lately: the fairness view for shared chores. */
+export function useTaskStats(householdId: string, enabled = true) {
+  return useQuery({
+    queryKey: ['task-stats', householdId],
+    queryFn: () => apiFetch<TaskStats>(`/households/${householdId}/tasks/stats`),
+    enabled: enabled && !!householdId && hasToken(),
+  })
 }

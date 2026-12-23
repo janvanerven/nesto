@@ -30,7 +30,7 @@ _TOPICS = {
     "leave": "households", "owner": "households",
     "tasks": "tasks", "events": "events", "lists": "lists", "cards": "cards",
     "birthdays": "contacts", "contacts": "contacts", "notices": "notices",
-    "comments": "comments", "assistant": "ai-settings", "documents": "documents",
+    "comments": "comments", "meals": "meals", "expenses": "expenses", "assistant": "ai-settings", "documents": "documents",
 }
 
 

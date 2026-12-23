@@ -26,6 +26,7 @@ class HouseholdResponse(BaseModel):
     created_at: UtcDatetime
     created_by: str
     timezone: str
+    currency: str = "EUR"
     # The caller's own role in this household: "owner" or "member"
     role: str = "member"
 
@@ -35,6 +36,7 @@ class HouseholdResponse(BaseModel):
 class HouseholdUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     timezone: str | None = Field(default=None, max_length=64)
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
 
     _tz = field_validator("timezone")(_check_timezone)
 

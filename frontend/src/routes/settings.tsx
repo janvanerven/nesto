@@ -94,6 +94,7 @@ function SettingsPage() {
           <h2 className="font-bold text-text mb-3">Household</h2>
           <EditHouseholdNameSection householdId={household.id} currentName={household.name} />
           <TimezoneSection householdId={household.id} timezone={household.timezone} />
+          <CurrencySection householdId={household.id} currency={household.currency} />
           <MembersSection household={household} currentUserId={user?.id} />
           <InviteSection household={household} currentUserId={user?.id} />
         </Card>
@@ -352,6 +353,31 @@ function timezoneOptions(current: string): string[] {
   if (device && device !== 'UTC') set.add(device)
   if (current !== 'UTC') set.add(current)
   return [...set].sort()
+}
+
+const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'CAD', 'AUD', 'JPY']
+
+function CurrencySection({ householdId, currency }: { householdId: string; currency: string }) {
+  const updateHousehold = useUpdateHousehold(householdId)
+  const options = CURRENCIES.includes(currency) ? CURRENCIES : [currency, ...CURRENCIES]
+  return (
+    <div className="mb-4">
+      <label className="block text-sm font-medium text-text mb-1" htmlFor="household-currency">
+        Currency for shared expenses
+      </label>
+      <select
+        id="household-currency"
+        value={currency}
+        disabled={updateHousehold.isPending}
+        onChange={(e) => updateHousehold.mutate({ currency: e.target.value })}
+        className="w-full h-10 px-3 rounded-xl bg-background border border-text/10 text-sm text-text"
+      >
+        {options.map((code) => (
+          <option key={code} value={code}>{code}</option>
+        ))}
+      </select>
+    </div>
+  )
 }
 
 function TimezoneSection({ householdId, timezone }: { householdId: string; timezone: string }) {

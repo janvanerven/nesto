@@ -46,7 +46,9 @@ async def update(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    return await update_household(db, household_id, user_id, name=body.name, timezone=body.timezone)
+    return await update_household(
+        db, household_id, user_id, name=body.name, timezone=body.timezone, currency=body.currency,
+    )
 
 
 @router.post("/{household_id}/invite", response_model=InviteResponse)

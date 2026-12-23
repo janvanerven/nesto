@@ -447,3 +447,12 @@ than its autonomy.
   release 4), note expiry on the Board, and persisting the AI rate limit across
   restarts. CalDAV connections still connect by host name after the address check, so
   DNS rebinding is narrowed, not closed.
+- **Release 4 (Calendar, search, inbox, undo): done.** Month and agenda views, Today,
+  event location, removing or changing a single occurrence of a series, household-wide
+  search, a notification inbox that works without push, and Undo on deletes.
+- **Release 5 (Chores, meals, expenses): done.** `VERSION` is 1.12.0. Repeating reminders
+  can rotate between people with a who-did-what count; a weekly meal plan that can put a
+  recipe's ingredients on a list; shared expenses with equal or exact splits, balances,
+  settle-up suggestions, paybacks, CSV export and a household currency.
+  Left out on purpose: per-type notification preferences, offline use of meals and
+  expenses, budgets, receipts, bank sync.

@@ -15,9 +15,11 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as NoticesRouteImport } from './routes/notices'
 import { Route as MoreRouteImport } from './routes/more'
+import { Route as MealsRouteImport } from './routes/meals'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ListsRouteImport } from './routes/lists'
 import { Route as InboxRouteImport } from './routes/inbox'
+import { Route as ExpensesRouteImport } from './routes/expenses'
 import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as ContactsRouteImport } from './routes/contacts'
 import { Route as CardsRouteImport } from './routes/cards'
@@ -66,6 +68,11 @@ const MoreRoute = MoreRouteImport.update({
   path: '/more',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MealsRoute = MealsRouteImport.update({
+  id: '/meals',
+  path: '/meals',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -79,6 +86,11 @@ const ListsRoute = ListsRouteImport.update({
 const InboxRoute = InboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExpensesRoute = ExpensesRouteImport.update({
+  id: '/expenses',
+  path: '/expenses',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocumentsRoute = DocumentsRouteImport.update({
@@ -175,9 +187,11 @@ export interface FileRoutesByFullPath {
   '/cards': typeof CardsRouteWithChildren
   '/contacts': typeof ContactsRouteWithChildren
   '/documents': typeof DocumentsRouteWithChildren
+  '/expenses': typeof ExpensesRoute
   '/inbox': typeof InboxRoute
   '/lists': typeof ListsRouteWithChildren
   '/login': typeof LoginRoute
+  '/meals': typeof MealsRoute
   '/more': typeof MoreRoute
   '/notices': typeof NoticesRoute
   '/onboarding': typeof OnboardingRoute
@@ -199,8 +213,10 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/calendar': typeof CalendarRoute
   '/callback': typeof CallbackRoute
+  '/expenses': typeof ExpensesRoute
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
+  '/meals': typeof MealsRoute
   '/more': typeof MoreRoute
   '/notices': typeof NoticesRoute
   '/onboarding': typeof OnboardingRoute
@@ -227,9 +243,11 @@ export interface FileRoutesById {
   '/cards': typeof CardsRouteWithChildren
   '/contacts': typeof ContactsRouteWithChildren
   '/documents': typeof DocumentsRouteWithChildren
+  '/expenses': typeof ExpensesRoute
   '/inbox': typeof InboxRoute
   '/lists': typeof ListsRouteWithChildren
   '/login': typeof LoginRoute
+  '/meals': typeof MealsRoute
   '/more': typeof MoreRoute
   '/notices': typeof NoticesRoute
   '/onboarding': typeof OnboardingRoute
@@ -257,9 +275,11 @@ export interface FileRouteTypes {
     | '/cards'
     | '/contacts'
     | '/documents'
+    | '/expenses'
     | '/inbox'
     | '/lists'
     | '/login'
+    | '/meals'
     | '/more'
     | '/notices'
     | '/onboarding'
@@ -281,8 +301,10 @@ export interface FileRouteTypes {
     | '/'
     | '/calendar'
     | '/callback'
+    | '/expenses'
     | '/inbox'
     | '/login'
+    | '/meals'
     | '/more'
     | '/notices'
     | '/onboarding'
@@ -308,9 +330,11 @@ export interface FileRouteTypes {
     | '/cards'
     | '/contacts'
     | '/documents'
+    | '/expenses'
     | '/inbox'
     | '/lists'
     | '/login'
+    | '/meals'
     | '/more'
     | '/notices'
     | '/onboarding'
@@ -337,9 +361,11 @@ export interface RootRouteChildren {
   CardsRoute: typeof CardsRouteWithChildren
   ContactsRoute: typeof ContactsRouteWithChildren
   DocumentsRoute: typeof DocumentsRouteWithChildren
+  ExpensesRoute: typeof ExpensesRoute
   InboxRoute: typeof InboxRoute
   ListsRoute: typeof ListsRouteWithChildren
   LoginRoute: typeof LoginRoute
+  MealsRoute: typeof MealsRoute
   MoreRoute: typeof MoreRoute
   NoticesRoute: typeof NoticesRoute
   OnboardingRoute: typeof OnboardingRoute
@@ -392,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MoreRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/meals': {
+      id: '/meals'
+      path: '/meals'
+      fullPath: '/meals'
+      preLoaderRoute: typeof MealsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -411,6 +444,13 @@ declare module '@tanstack/react-router' {
       path: '/inbox'
       fullPath: '/inbox'
       preLoaderRoute: typeof InboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/expenses': {
+      id: '/expenses'
+      path: '/expenses'
+      fullPath: '/expenses'
+      preLoaderRoute: typeof ExpensesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/documents': {
@@ -609,9 +649,11 @@ const rootRouteChildren: RootRouteChildren = {
   CardsRoute: CardsRouteWithChildren,
   ContactsRoute: ContactsRouteWithChildren,
   DocumentsRoute: DocumentsRouteWithChildren,
+  ExpensesRoute: ExpensesRoute,
   InboxRoute: InboxRoute,
   ListsRoute: ListsRouteWithChildren,
   LoginRoute: LoginRoute,
+  MealsRoute: MealsRoute,
   MoreRoute: MoreRoute,
   NoticesRoute: NoticesRoute,
   OnboardingRoute: OnboardingRoute,

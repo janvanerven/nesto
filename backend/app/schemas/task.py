@@ -1,7 +1,9 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+import json
+
+from pydantic import BaseModel, Field, field_validator
 from app.schemas.common import ClientId, UtcDatetime
 
 
@@ -16,6 +18,8 @@ class TaskCreate(BaseModel):
     recurrence_rule: Literal["daily", "weekly", "monthly", "yearly"] | None = None
     recurrence_interval: int = Field(default=1, ge=1, le=99)
     recurrence_end: date | None = None
+    # People who take turns (repeating reminders only); the first turn is assigned_to
+    rotation: list[str] | None = Field(default=None, max_length=20)
 
 
 class TaskUpdate(BaseModel):
@@ -29,6 +33,7 @@ class TaskUpdate(BaseModel):
     recurrence_rule: Literal["daily", "weekly", "monthly", "yearly"] | None = None
     recurrence_interval: int | None = Field(default=None, ge=1, le=99)
     recurrence_end: date | None = None
+    rotation: list[str] | None = Field(default=None, max_length=20)
 
 
 class TaskResponse(BaseModel):
@@ -51,6 +56,19 @@ class TaskResponse(BaseModel):
     previous_due_date: date | None = None
     # First date of the recurring series; the app needs it to predict the next one offline
     recurrence_anchor: date | None = None
+    rotation: list[str] = []
+
+    @field_validator("rotation", mode="before")
+    @classmethod
+    def _parse_rotation(cls, v):
+        if not v:
+            return []
+        if isinstance(v, str):
+            try:
+                return list(json.loads(v))
+            except ValueError:
+                return []
+        return v
     created_at: UtcDatetime
     updated_at: UtcDatetime
     comment_count: int = 0

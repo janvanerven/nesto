@@ -64,6 +64,11 @@ export function TaskCard({ task, members = [], commentCount = 0, onComplete, onD
                   {formatRecurrence(task.recurrence_rule, task.recurrence_interval)}
                 </span>
               )}
+              {(task.rotation?.length ?? 0) > 1 && (
+                <span className="text-xs text-secondary bg-secondary/10 px-1.5 py-0.5 rounded-full font-medium">
+                  Takes turns
+                </span>
+              )}
             </div>
           )}
         </div>

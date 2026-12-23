@@ -5,7 +5,9 @@ import { pendingOfflineChanges } from '@/offline/define'
 
 /** Topic named by the server -> query keys to refresh. */
 const TOPIC_KEYS: Record<string, string[]> = {
-  tasks: ['tasks'],
+  tasks: ['tasks', 'task-stats'],
+  meals: ['meals'],
+  expenses: ['expenses'],
   events: ['events'],
   lists: ['lists', 'list-items', 'recipes'],
   cards: ['cards'],

@@ -14,6 +14,8 @@ class Household(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     created_by: Mapped[str] = mapped_column(Text, ForeignKey("users.id"), nullable=False)
     timezone: Mapped[str] = mapped_column(Text, nullable=False, default="UTC", server_default="UTC")
+    # ISO 4217 code used to show shared expenses
+    currency: Mapped[str] = mapped_column(Text, nullable=False, default="EUR", server_default="EUR")
 
 
 class HouseholdMember(Base):

@@ -8,6 +8,8 @@ export interface Household {
   created_by: string
   /** IANA zone the household lives in; reminders and digests follow it. "UTC" means never set. */
   timezone: string
+  /** ISO 4217 code shared expenses are shown in. */
+  currency: string
   /** The signed-in user's role in this household. */
   role: 'owner' | 'member'
 }
@@ -168,7 +170,7 @@ export interface HouseholdMember {
 export function useUpdateHousehold(householdId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (update: { name?: string; timezone?: string }) =>
+    mutationFn: (update: { name?: string; timezone?: string; currency?: string }) =>
       apiFetch<Household>(`/households/${householdId}`, {
         method: 'PATCH',
         body: JSON.stringify(update),
