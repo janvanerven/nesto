@@ -19,6 +19,6 @@ export function parseAmount(text: string): number | null {
   } else {
     s = s.replace(/[.,]/g, '')
   }
-  const cents = Math.round(parseFloat(s) * 100)
+  const cents = Math.round(Number.parseFloat(s) * 100)
   return Number.isFinite(cents) && cents > 0 ? cents : null
 }

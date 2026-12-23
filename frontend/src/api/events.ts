@@ -142,7 +142,7 @@ const excludeOccurrence = defineOffline<{ householdId: string; eventId: string; 
     if (!current) return
     const excluded = new Set(current.excluded_dates ?? [])
     excluded.add(date)
-    placeEvent(qc, householdId, { ...current, excluded_dates: [...excluded].sort() })
+    placeEvent(qc, householdId, { ...current, excluded_dates: [...excluded].sort((a, b) => a.localeCompare(b)) })
   },
   touches: ({ householdId }) => [['events', householdId]],
 })

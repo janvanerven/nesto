@@ -32,6 +32,16 @@ _STATUS_MAP = {
 }
 
 
+def _read_file(path: str) -> bytes:
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def _write_file(path: str, data: bytes) -> None:
+    with open(path, "wb") as f:
+        f.write(data)
+
+
 class SekuraService:
     """Thin proxy to the Sekura document API.
 
@@ -451,8 +461,7 @@ class SekuraService:
             etag = re.sub(r"[^A-Za-z0-9_.-]", "-", str(meta.get("updated_at") or "none"))[:64]
             cache_path = os.path.join(cache_dir, f"{file_id}_{etag}.jpg")
             if os.path.exists(cache_path):
-                with open(cache_path, "rb") as f:
-                    return f.read()
+                return await asyncio.to_thread(_read_file, cache_path)
 
             size = meta.get("size", 0)
             if size > THUMBNAIL_FETCH_LIMIT:
@@ -486,8 +495,7 @@ class SekuraService:
                     except OSError:
                         pass
 
-            with open(cache_path, "wb") as f:
-                f.write(thumb_bytes)
+            await asyncio.to_thread(_write_file, cache_path, thumb_bytes)
 
             return thumb_bytes
 

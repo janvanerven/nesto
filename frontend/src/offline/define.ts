@@ -124,7 +124,7 @@ export function useOfflineMutation<V, R, Input>(def: OfflineDef<V, R>, toVariabl
       const queued = () => provisional
       if (!onlineManager.isOnline() || navigator.onLine === false) {
         sent.catch(() => {}) // reported by the global error toast when it is finally sent
-        return Promise.resolve(queued())
+        return queued()
       }
       return Promise.race([
         sent,
