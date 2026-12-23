@@ -1,9 +1,20 @@
 /// <reference lib="webworker" />
-import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
+import {
+  cleanupOutdatedCaches,
+  createHandlerBoundToURL,
+  getCacheKeyForURL,
+  precacheAndRoute,
+  PrecacheController,
+} from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { NetworkFirst } from 'workbox-strategies'
 
 declare const self: ServiceWorkerGlobalScope
+
+// Before the routes: a route that answers a request ends the event for later listeners
+self.addEventListener('fetch', (event) => {
+  if (event.request.mode === 'navigate') event.waitUntil(refreshPageHeaders().catch(() => undefined))
+})
 
 cleanupOutdatedCaches()
 precacheAndRoute(self.__WB_MANIFEST)
@@ -15,6 +26,25 @@ registerRoute(
     denylist: [/^\/api\//, /^\/config\.js$/],
   }),
 )
+
+/**
+ * The saved page keeps the headers it was saved with, the Content-Security-Policy
+ * among them, until a release changes index.html. A setting that changes the
+ * policy (CELESTE_URL) would not reach a device before that. So after each page
+ * load, look whether the server now sends another policy with the very same page,
+ * and if so save that one for the next load.
+ */
+async function refreshPageHeaders() {
+  const key = getCacheKeyForURL('/index.html')
+  if (!key) return
+  const cache = await caches.open(new PrecacheController().strategy.cacheName)
+  const [saved, fresh] = await Promise.all([cache.match(key), fetch('/index.html', { cache: 'no-cache' })])
+  if (!saved || !fresh.ok || fresh.redirected) return
+  const policy = 'content-security-policy'
+  if (fresh.headers.get(policy) === saved.headers.get(policy)) return
+  const [savedText, freshText] = await Promise.all([saved.text(), fresh.clone().text()])
+  if (savedText === freshText) await cache.put(key, fresh)
+}
 
 // Sign-in settings written at container start: fresh when online, last known offline
 registerRoute(
