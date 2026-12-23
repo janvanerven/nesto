@@ -206,25 +206,25 @@ async def test_save_sekura_connection_overwrites(db_session):
 async def test_get_sekura_connection_not_configured(client):
     resp = await client.get("/api/auth/me/sekura")
     assert resp.status_code == 200
-    assert resp.json() == {"configured": False, "key_scope": None}
+    assert resp.json()["configured"] is False
 
 
 @pytest.mark.asyncio
-async def test_save_sekura_connection_api(client):
+async def test_save_sekura_key_refused_when_server_has_no_sekura(client):
+    """Without SEKURA_URL the key cannot be checked, so it is not stored as "connected"."""
     from app.main import app as nesto_app
-    # No sekura service configured — save should succeed with readwrite default
     nesto_app.state.sekura = None  # type: ignore
-    resp = await client.post("/api/auth/me/sekura", json={"api_key": "sk_sekura_test"})
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["configured"] is True
+    resp = await client.post("/api/auth/me/sekura", json={"api_key": "anything at all"})
+    assert resp.status_code == 503
+    check = (await client.get("/api/auth/me/sekura")).json()
+    assert check["configured"] is False and check["available"] is False
 
 
 @pytest.mark.asyncio
-async def test_delete_sekura_connection_api(client):
+async def test_delete_sekura_connection_api(client, db_session):
     from app.main import app as nesto_app
     nesto_app.state.sekura = None  # type: ignore
-    await client.post("/api/auth/me/sekura", json={"api_key": "sk_sekura_test"})
+    await save_sekura_connection(db_session, USER_ID, "sk_sekura_test", "readwrite")
     resp = await client.delete("/api/auth/me/sekura")
     assert resp.status_code == 200
     check = await client.get("/api/auth/me/sekura")
@@ -545,52 +545,58 @@ async def test_thumbnail_cache_miss_generates_and_caches():
         assert "file-123" in cached_files[0]
 
 
+def _meta_response(status=200, updated_at="2027-01-01T10:00:00"):
+    resp = MagicMock()
+    resp.is_success = status == 200
+    resp.status_code = status
+    resp.json.return_value = {"mime_type": "image/jpeg", "size": 10, "updated_at": updated_at}
+    return resp
+
+
 @pytest.mark.asyncio
-async def test_thumbnail_cache_hit_skips_fetch():
-    """On cache hit, returns cached bytes without contacting Sekura."""
+async def test_thumbnail_cache_hit_checks_access_but_skips_download():
+    """A cached thumbnail is served only after Sekura confirms the caller may see the file."""
     import tempfile
 
     mock_client = AsyncMock(spec=httpx.AsyncClient)
-    mock_client.get = AsyncMock()
+    mock_client.get = AsyncMock(return_value=_meta_response())
 
     with tempfile.TemporaryDirectory() as cache_dir:
-        # Pre-populate cache
-        cache_file = os.path.join(cache_dir, "file-456_etag.jpg")
-        with open(cache_file, "wb") as f:
+        with open(os.path.join(cache_dir, "file-456_2027-01-01T10-00-00.jpg"), "wb") as f:
             f.write(b"fake-thumbnail-data")
 
         service = SekuraService(base_url="https://sekura.test", client=mock_client)
         thumb_bytes = await service.get_thumbnail("test-key", "file-456", cache_dir=cache_dir)
 
         assert thumb_bytes == b"fake-thumbnail-data"
-        mock_client.get.assert_not_called()
+        assert mock_client.get.call_count == 1  # metadata only, no download
+        assert mock_client.get.call_args.args[0].endswith("/files/file-456")
 
 
 @pytest.mark.asyncio
-async def test_thumbnail_returns_none_for_non_image():
-    """Returns None for non-image files without downloading."""
+async def test_cached_thumbnail_is_not_served_without_access():
+    """Deleted, unshared or someone else's file: the cache must not answer."""
     import tempfile
 
-    meta_response = MagicMock()
-    meta_response.is_success = True
-    meta_response.status_code = 200
-    meta_response.json.return_value = {
-        "id": "doc-1",
-        "name": "document.pdf",
-        "mime_type": "application/pdf",
-        "size": 1024,
-        "updated_at": "2026-01-01T00:00:00Z",
-    }
-
     mock_client = AsyncMock(spec=httpx.AsyncClient)
-    mock_client.get = AsyncMock(return_value=meta_response)
+    mock_client.get = AsyncMock(return_value=_meta_response(status=404))
 
     with tempfile.TemporaryDirectory() as cache_dir:
+        with open(os.path.join(cache_dir, "file-456_2027-01-01T10-00-00.jpg"), "wb") as f:
+            f.write(b"fake-thumbnail-data")
         service = SekuraService(base_url="https://sekura.test", client=mock_client)
-        thumb_bytes = await service.get_thumbnail("test-key", "doc-1", cache_dir=cache_dir)
-        assert thumb_bytes is None
-        # Only one call (metadata), no download
-        assert mock_client.get.call_count == 1
+        assert await service.get_thumbnail("other-key", "file-456", cache_dir=cache_dir) is None
+
+
+@pytest.mark.asyncio
+async def test_thumbnail_rejects_file_ids_that_are_not_ids():
+    import tempfile
+
+    mock_client = AsyncMock(spec=httpx.AsyncClient)
+    with tempfile.TemporaryDirectory() as cache_dir:
+        service = SekuraService(base_url="https://sekura.test", client=mock_client)
+        assert await service.get_thumbnail("k", "../../etc/passwd", cache_dir=cache_dir) is None
+        mock_client.get.assert_not_called()
 
 
 # ---------------------------------------------------------------------------

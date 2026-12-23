@@ -35,7 +35,7 @@ function MorePage() {
   const items = allItems.filter((item) => {
     if (item.to === '/documents') {
       if (connectionLoading) return false
-      return connection?.configured === true
+      return connection?.configured === true && connection.available !== false
     }
     return true
   })

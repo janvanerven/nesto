@@ -685,6 +685,15 @@ function SekuraSection() {
     return <div className="h-10 bg-background rounded-xl animate-pulse" />
   }
 
+  if (connection?.available === false && !connection.configured) {
+    return (
+      <p className="text-sm text-text-muted">
+        Not set up on this server. Add <span className="font-mono text-xs">SEKURA_URL</span> to the server's
+        configuration to use Documents.
+      </p>
+    )
+  }
+
   if (connection?.configured) {
     return (
       <div>

@@ -57,7 +57,7 @@ async def test_save_push_subscription():
     client, session, engine = await _make_client()
     try:
         r = await client.post("/api/auth/me/push-subscription", json={
-            "endpoint": "https://push.example.com/sub1",
+            "endpoint": "https://fcm.googleapis.com/fcm/send/sub1",
             "p256dh": "abc123",
             "auth": "def456",
         })
@@ -67,7 +67,7 @@ async def test_save_push_subscription():
         )
         sub = result.scalar_one_or_none()
         assert sub is not None
-        assert sub.endpoint == "https://push.example.com/sub1"
+        assert sub.endpoint == "https://fcm.googleapis.com/fcm/send/sub1"
     finally:
         await _teardown(client, session, engine)
 
@@ -75,7 +75,7 @@ async def test_save_push_subscription():
 async def test_save_push_subscription_upserts():
     client, session, engine = await _make_client()
     try:
-        payload = {"endpoint": "https://push.example.com/sub1", "p256dh": "aaa", "auth": "bbb"}
+        payload = {"endpoint": "https://fcm.googleapis.com/fcm/send/sub1", "p256dh": "aaa", "auth": "bbb"}
         await client.post("/api/auth/me/push-subscription", json=payload)
         updated = {**payload, "p256dh": "ccc", "auth": "ddd"}
         r = await client.post("/api/auth/me/push-subscription", json=updated)
@@ -106,7 +106,7 @@ async def test_save_push_subscription_rejects_non_https():
 async def test_delete_push_subscription():
     client, session, engine = await _make_client()
     try:
-        endpoint = "https://push.example.com/sub1"
+        endpoint = "https://fcm.googleapis.com/fcm/send/sub1"
         await client.post("/api/auth/me/push-subscription", json={
             "endpoint": endpoint, "p256dh": "abc", "auth": "def",
         })
@@ -123,7 +123,7 @@ async def test_delete_push_subscription():
 async def test_delete_nonexistent_subscription_is_idempotent():
     client, session, engine = await _make_client()
     try:
-        endpoint = "https://push.example.com/not-exist"
+        endpoint = "https://fcm.googleapis.com/fcm/send/not-exist"
         r = await client.delete(f"/api/auth/me/push-subscription?endpoint={quote(endpoint, safe='')}")
         assert r.status_code == 204
     finally:

@@ -77,13 +77,15 @@ async def test_digest(
 
 @router.get("/me/sekura", response_model=SekuraConnectionResponse)
 async def get_my_sekura(
+    request: Request,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
+    available = getattr(request.app.state, "sekura", None) is not None
     conn = await get_sekura_connection(db, user_id)
     if conn is None:
-        return SekuraConnectionResponse(configured=False)
-    return SekuraConnectionResponse(configured=True, key_scope=conn.key_scope)
+        return SekuraConnectionResponse(configured=False, available=available)
+    return SekuraConnectionResponse(configured=True, key_scope=conn.key_scope, available=available)
 
 
 @router.post("/me/sekura", response_model=SekuraConnectionResponse)
@@ -93,13 +95,14 @@ async def save_my_sekura(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    key_scope = "readwrite"
     sekura = getattr(request.app.state, "sekura", None)
-    if sekura is not None:
-        ok, error = await sekura.test_connection(body.api_key)
-        if not ok:
-            raise HTTPException(status_code=400, detail=f"Invalid Sekura API key: {error}")
-        key_scope = await sekura.detect_key_scope(body.api_key)
+    if sekura is None:
+        # Saving an unchecked key would show "Connected" for any text at all
+        raise HTTPException(status_code=503, detail="Document storage is not set up on this server")
+    ok, error = await sekura.test_connection(body.api_key)
+    if not ok:
+        raise HTTPException(status_code=400, detail=f"Invalid Sekura API key: {error}")
+    key_scope = await sekura.detect_key_scope(body.api_key)
 
     conn = await save_sekura_connection(db, user_id, body.api_key, key_scope)
     return SekuraConnectionResponse(configured=True, key_scope=conn.key_scope)

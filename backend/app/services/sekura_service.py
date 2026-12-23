@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import re
 from io import BytesIO
 
 import httpx
@@ -428,16 +429,13 @@ class SekuraService:
         thumbnail generation fails. Never raises — callers should return 404.
         """
         os.makedirs(cache_dir, exist_ok=True)
+        # file_id ends up in a file name
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", file_id):
+            return None
 
-        # Cache hit: file matching {file_id}_ prefix (underscore prevents prefix collisions)
-        prefix = f"{file_id}_"
-        for fname in os.listdir(cache_dir):
-            if fname.startswith(prefix):
-                cached_path = os.path.join(cache_dir, fname)
-                with open(cached_path, "rb") as f:
-                    return f.read()
-
-        # Cache miss: fetch metadata first to check mime type and size
+        # Always ask Sekura for the metadata first, with the caller's own key:
+        # that is the access check (a cached thumbnail must not outlive a
+        # delete or an unshare) and it tells us whether the file changed.
         try:
             meta_resp = await self.client.get(
                 self._url(f"/files/{file_id}"), headers=self._headers(api_key)
@@ -449,6 +447,12 @@ class SekuraService:
             mime = meta.get("mime_type", "")
             if not mime.startswith("image/"):
                 return None
+
+            etag = re.sub(r"[^A-Za-z0-9_.-]", "-", str(meta.get("updated_at") or "none"))[:64]
+            cache_path = os.path.join(cache_dir, f"{file_id}_{etag}.jpg")
+            if os.path.exists(cache_path):
+                with open(cache_path, "rb") as f:
+                    return f.read()
 
             size = meta.get("size", 0)
             if size > THUMBNAIL_FETCH_LIMIT:
@@ -482,9 +486,6 @@ class SekuraService:
                     except OSError:
                         pass
 
-            # Cache with etag-like key derived from updated_at
-            etag = meta.get("updated_at", "none").replace(":", "-").replace(" ", "_")
-            cache_path = os.path.join(cache_dir, f"{file_id}_{etag}.jpg")
             with open(cache_path, "wb") as f:
                 f.write(thumb_bytes)
 

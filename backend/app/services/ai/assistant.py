@@ -30,6 +30,7 @@ from app.schemas.contact import AddressCreate, AddressUpdate, PersonCreate, Pers
 from app.schemas.event import EventCreate
 from app.schemas.shopping_list import BulkItemsCreate, ShoppingListCreate
 from app.schemas.task import TaskCreate
+from app.services.ai import rate_limit
 from app.services.ai.openrouter import ChatResult, OpenRouterClient, ToolCall
 from app.services.ai.settings_service import get_key_and_model
 from app.services.household_service import list_household_members
@@ -706,6 +707,8 @@ async def run_assistant(
         try:
             async with asyncio.timeout(TURN_TIMEOUT_SECONDS):
                 for call_no in range(MAX_CALLS):
+                    if call_no:
+                        rate_limit.count_extra_call(household_id)
                     result = await client.chat(messages, model=model, tools=TOOLS, max_tokens=MAX_TOKENS)
                     text = (result.text or "").strip()
                     if not result.tool_calls:
