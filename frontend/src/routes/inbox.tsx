@@ -48,7 +48,7 @@ function InboxPage() {
           {[1, 2, 3].map((i) => <div key={i} className="h-16 bg-surface rounded-[var(--radius-card)] animate-pulse" />)}
         </div>
       ) : !inbox?.items.length ? (
-        <EmptyState title="Nothing new" place="terrace" cast="friends">
+        <EmptyState title="Nothing new" place="terrace" cast="beatrice-bruno">
           Reminders that are due, mentions and new notes on the Board show up here.
         </EmptyState>
       ) : (

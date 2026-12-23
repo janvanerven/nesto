@@ -96,7 +96,7 @@ export function FolderContents({ householdId, folderId }: FolderContentsProps) {
         debouncedSearch ? (
           <EmptyState title="No results found" plain>Try a different search term.</EmptyState>
         ) : (
-          <EmptyState title="This folder is empty" place="library">
+          <EmptyState title="This folder is empty" place="library" cast="bruno">
             {canWrite ? 'Tap + to upload a file or create a folder.' : 'Nothing here yet.'}
           </EmptyState>
         )

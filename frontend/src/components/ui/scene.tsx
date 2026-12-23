@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import bas from '@/assets/mascots/bas-figure.webp'
 import ilse from '@/assets/mascots/ilse-figure.webp'
-import friends from '@/assets/mascots/friends-figure.webp'
+import bruno from '@/assets/mascots/bruno-figure.webp'
+import beatriceBruno from '@/assets/mascots/beatrice-bruno-figure.webp'
 
 // Only the URL of each picture is bundled; the browser loads the one that is shown.
 const SCENES = import.meta.glob<string>('@/assets/scenery/*.webp', { eager: true, query: '?url', import: 'default' })
@@ -9,15 +10,17 @@ const SCENES = import.meta.glob<string>('@/assets/scenery/*.webp', { eager: true
 export type Place = 'terrace' | 'market' | 'park' | 'library'
 /**
  * Who stands in the scene. Bas (Beatrice's youngest) for first steps, Ilse for
- * numbers, "friends" (Olivia and Céleste over coffee) only for a cleared inbox.
+ * numbers, Bruno (the archivist, host of Sekura) for documents, and Beatrice
+ * with Bruno only for a cleared inbox.
  */
-export type Cast = 'bas' | 'ilse' | 'bas-ilse' | 'friends'
+export type Cast = 'bas' | 'ilse' | 'bas-ilse' | 'bruno' | 'beatrice-bruno'
 
 const FIGURES: Record<Cast, { src: string; height: string }[]> = {
   bas: [{ src: bas, height: '40%' }],
   ilse: [{ src: ilse, height: '52%' }],
   'bas-ilse': [{ src: ilse, height: '52%' }, { src: bas, height: '40%' }],
-  friends: [{ src: friends, height: '50%' }],
+  bruno: [{ src: bruno, height: '56%' }],
+  'beatrice-bruno': [{ src: beatriceBruno, height: '58%' }],
 }
 
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const
