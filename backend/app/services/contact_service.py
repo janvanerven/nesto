@@ -5,7 +5,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.contact import ContactAddress, Person
-from app.schemas.birthday import validate_birth_date
+from app.schemas.birthday import validate_birth_date, validate_deceased_on
 from app.schemas.contact import (
     AddressCreate,
     AddressResponse,
@@ -19,7 +19,7 @@ from app.services.birthday_service import compute_age
 
 _ADDRESS_UPDATABLE_FIELDS = {"label", "street", "postcode", "city", "country", "notes"}
 _PERSON_UPDATABLE_FIELDS = {
-    "name", "birth_month", "birth_day", "birth_year", "phone", "email", "notes", "address_id",
+    "name", "birth_month", "birth_day", "birth_year", "deceased_on", "phone", "email", "notes", "address_id",
 }
 # Columns that can never be cleared with an explicit null
 _NOT_NULLABLE = {
@@ -30,7 +30,7 @@ _NOT_NULLABLE = {
 def _person_to_response(person: Person) -> PersonResponse:
     age = None
     if person.birth_month is not None and person.birth_day is not None:
-        age = compute_age(person.birth_year, person.birth_month, person.birth_day)
+        age = compute_age(person.birth_year, person.birth_month, person.birth_day, person.deceased_on)
     return PersonResponse(
         id=person.id,
         household_id=person.household_id,
@@ -40,6 +40,7 @@ def _person_to_response(person: Person) -> PersonResponse:
         birth_day=person.birth_day,
         birth_year=person.birth_year,
         age=age,
+        deceased_on=person.deceased_on,
         phone=person.phone,
         email=person.email,
         notes=person.notes,
@@ -220,6 +221,10 @@ async def update_person(
             validate_birth_date(month, day, year)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
+    try:
+        validate_deceased_on(updates.get("deceased_on", person.deceased_on), month, day, year)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
 
     if updates.get("address_id") is not None:
         await _get_address_or_404(db, updates["address_id"], household_id)

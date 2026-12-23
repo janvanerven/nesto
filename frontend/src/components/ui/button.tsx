@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { type ButtonHTMLAttributes, forwardRef } from 'react'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
@@ -9,38 +8,38 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: Size
 }
 
+// One primary action per task; everything else is outlined or quiet.
 const variantStyles: Record<Variant, string> = {
-  primary: 'bg-gradient-to-r from-primary to-primary-light text-white shadow-md hover:shadow-lg',
-  secondary: 'bg-secondary text-white hover:bg-secondary-light shadow-sm',
-  ghost: 'bg-text/10 text-text hover:bg-text/15',
-  danger: 'bg-accent text-white hover:bg-accent-light shadow-sm',
+  primary: 'bg-primary text-on-primary border-transparent hover:bg-[color-mix(in_srgb,var(--color-primary)_86%,var(--color-text))]',
+  secondary: 'bg-surface text-text border-edge hover:bg-tint',
+  ghost: 'bg-transparent text-primary border-transparent hover:bg-tint',
+  danger: 'bg-surface text-error border-error hover:bg-error/10',
 }
 
 const sizeStyles: Record<Size, string> = {
-  sm: 'px-4 py-2 text-sm',
-  md: 'px-6 py-3 text-base',
-  lg: 'px-8 py-4 text-lg',
+  sm: 'min-h-[34px] px-3 text-sm',
+  md: 'min-h-[46px] px-4 text-[15px]',
+  lg: 'min-h-[52px] px-6 text-base',
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ variant = 'primary', size = 'md', className = '', children, ...props }, ref) => {
     return (
-      <motion.button
+      <button
         ref={ref}
-        whileTap={{ scale: 0.96 }}
         className={`
-          inline-flex items-center justify-center gap-2
-          font-semibold rounded-full
-          transition-colors duration-200
-          disabled:opacity-50 disabled:pointer-events-none
+          inline-flex items-center justify-center gap-2 whitespace-nowrap
+          font-bold rounded-[var(--radius-button)] border
+          transition-colors duration-150 active:translate-y-px
+          disabled:opacity-45 disabled:pointer-events-none
           ${variantStyles[variant]}
           ${sizeStyles[size]}
           ${className}
         `}
-        {...(props as any)}
+        {...props}
       >
         {children}
-      </motion.button>
+      </button>
     )
   },
 )

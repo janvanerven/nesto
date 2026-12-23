@@ -1,4 +1,4 @@
-import { BirthdayFormFields, MAX_DAYS } from '@/components/birthdays/birthday-form'
+import { BirthdayFormFields, MAX_DAYS, PassedAwayField } from '@/components/birthdays/birthday-form'
 import type { PersonCreate } from '@/api/contacts'
 
 type ContactExtras = Partial<Pick<PersonCreate, 'phone' | 'email' | 'notes'>>
@@ -11,12 +11,14 @@ export interface PersonDraft {
   day: number
   yearStr: string
   yearError: string | null
+  /** YYYY-MM-DD, or '' for the living. */
+  deceasedOn: string
   nameError: string | null
   /** Phone / email / notes from the prefill, carried through unchanged (the address sheet has no fields for them). */
   extras: ContactExtras
 }
 
-type NameAndBirthday = Pick<PersonCreate, 'name' | 'birth_month' | 'birth_day' | 'birth_year'> & ContactExtras
+type NameAndBirthday = Pick<PersonCreate, 'name' | 'birth_month' | 'birth_day' | 'birth_year' | 'deceased_on'> & ContactExtras
 
 export function draftFrom(v?: Partial<PersonCreate>): PersonDraft {
   const month = v?.birth_month && v.birth_month >= 1 && v.birth_month <= 12 ? v.birth_month : null
@@ -28,6 +30,7 @@ export function draftFrom(v?: Partial<PersonCreate>): PersonDraft {
     day: day ?? 1,
     yearStr: month && day && v?.birth_year != null ? String(v.birth_year) : '',
     yearError: null,
+    deceasedOn: v?.deceased_on ?? '',
     nameError: null,
     extras: {
       ...(v?.phone != null && { phone: v.phone }),
@@ -39,15 +42,16 @@ export function draftFrom(v?: Partial<PersonCreate>): PersonDraft {
 
 /** A row the user never filled in (no name, no birthday): safe to skip. */
 export function isBlankDraft(d: PersonDraft): boolean {
-  return !d.name.trim() && !d.hasBirthday
+  return !d.name.trim() && !d.hasBirthday && !d.deceasedOn
 }
 
 /** Validates the draft; returns the payload, or the draft with its errors set. */
 export function draftToPayload(d: PersonDraft): { data: NameAndBirthday } | { invalid: PersonDraft } {
   const name = d.name.trim()
   if (!name) return { invalid: { ...d, nameError: 'Name required' } }
+  const deceased_on = d.deceasedOn || null
   if (!d.hasBirthday) {
-    return { data: { ...d.extras, name, birth_month: null, birth_day: null, birth_year: null } }
+    return { data: { ...d.extras, name, birth_month: null, birth_day: null, birth_year: null, deceased_on } }
   }
   const yearText = d.yearStr.trim()
   const year = yearText ? Number.parseInt(yearText, 10) : null
@@ -55,7 +59,7 @@ export function draftToPayload(d: PersonDraft): { data: NameAndBirthday } | { in
   if (year !== null && (Number.isNaN(year) || year < 1900 || year > thisYear)) {
     return { invalid: { ...d, yearError: `Enter a year between 1900 and ${thisYear}` } }
   }
-  return { data: { ...d.extras, name, birth_month: d.month, birth_day: d.day, birth_year: year } }
+  return { data: { ...d.extras, name, birth_month: d.month, birth_day: d.day, birth_year: year, deceased_on } }
 }
 
 interface PersonDraftFieldsProps {
@@ -82,14 +86,15 @@ export function PersonDraftFields({ draft, update }: PersonDraftFieldsProps) {
         yearError={draft.yearError}
         showDate={draft.hasBirthday}
       />
-      {draft.nameError && <p role="alert" className="text-sm text-accent -mt-2">{draft.nameError}</p>}
+      {draft.nameError && <p role="alert" className="text-sm text-error -mt-2">{draft.nameError}</p>}
       <button
         type="button"
         onClick={() => update((d) => ({ ...d, hasBirthday: !d.hasBirthday, yearError: null }))}
         className="self-start text-sm font-semibold text-primary"
       >
-        {draft.hasBirthday ? 'Remove birthday' : `+ Birthday \u{1F382}`}
+        {draft.hasBirthday ? 'Remove birthday' : '+ Birthday'}
       </button>
+      <PassedAwayField value={draft.deceasedOn} onChange={set('deceasedOn')} />
     </>
   )
 }

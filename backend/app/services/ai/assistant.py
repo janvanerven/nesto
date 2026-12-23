@@ -67,6 +67,7 @@ _BIRTH_PROPS = {
 _PERSON_PROPS = {
     "name": {"type": "string"},
     **_BIRTH_PROPS,
+    "deceased_on": {"type": "string", "description": "YYYY-MM-DD the person passed away. Only if the user says so."},
     "phone": {"type": "string"},
     "email": {"type": "string"},
     "notes": {"type": "string"},

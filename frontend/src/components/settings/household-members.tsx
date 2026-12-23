@@ -36,7 +36,7 @@ export function MembersSection({ household, currentUserId }: { household: Househ
 
   return (
     <div className="mb-4">
-      <p className="text-sm font-medium text-text-muted mb-2">Members</p>
+      <p className="text-sm font-bold text-text mb-2">Members</p>
       <div className="space-y-1">
         {members.map((m) => {
           const isMe = m.id === currentUserId
@@ -56,10 +56,10 @@ export function MembersSection({ household, currentUserId }: { household: Househ
                   {isMe && <span className="text-text-muted font-normal"> (you)</span>}
                 </span>
                 {m.role === 'owner' && (
-                  <span className="text-xs font-medium text-primary bg-primary/10 rounded-full px-2 py-0.5">Owner</span>
+                  <span className="text-xs font-medium text-primary bg-primary/10 rounded-md px-2 py-0.5">Owner</span>
                 )}
                 {canManage && (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={`text-text-muted transition-transform ${openId === m.id ? 'rotate-180' : ''}`} aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className={`text-text-muted transition-transform ${openId === m.id ? 'rotate-180' : ''}`} aria-hidden="true">
                     <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 )}
@@ -101,7 +101,7 @@ function MemberActions({
     return (
       <div className="ml-11 mb-2">
         {confirm === 'leave' ? (
-          <div className="bg-accent/10 rounded-xl p-3">
+          <div className="bg-tint rounded-xl p-3">
             <p className="text-sm text-text mb-1 font-medium">Leave {household.name}?</p>
             <p className="text-xs text-text-muted mb-3">
               You lose access to everything in it. What you added stays for the others.
@@ -115,7 +115,7 @@ function MemberActions({
             </div>
           </div>
         ) : (
-          <button type="button" className="text-sm font-medium text-accent" onClick={() => setConfirm('leave')}>
+          <button type="button" className="text-sm font-medium text-error" onClick={() => setConfirm('leave')}>
             Leave household
           </button>
         )}
@@ -126,7 +126,7 @@ function MemberActions({
   return (
     <div className="ml-11 mb-2">
       {confirm === 'remove' && (
-        <div className="bg-accent/10 rounded-xl p-3">
+        <div className="bg-tint rounded-xl p-3">
           <p className="text-sm text-text mb-1 font-medium">Remove {name}?</p>
           <p className="text-xs text-text-muted mb-3">
             They lose access right away, including their calendar feed link. What they added stays.
@@ -153,7 +153,7 @@ function MemberActions({
       )}
       {confirm === null && (
         <div className="flex gap-4">
-          <button type="button" className="text-sm font-medium text-accent" onClick={() => setConfirm('remove')}>
+          <button type="button" className="text-sm font-medium text-error" onClick={() => setConfirm('remove')}>
             Remove
           </button>
           <button type="button" className="text-sm font-medium text-primary" onClick={() => setConfirm('owner')}>
@@ -181,7 +181,7 @@ export function InviteSection({ household, currentUserId }: { household: Househo
     <div>
       {invites.length > 0 && (
         <div className="mb-3">
-          <p className="text-sm font-medium text-text-muted mb-2">Open invites</p>
+          <p className="text-sm font-bold text-text mb-2">Open invites</p>
           <div className="space-y-2">
             {invites.map((invite) => (
               <InviteRow
@@ -260,7 +260,7 @@ function InviteRow({
             {canShare && <Button size="sm" onClick={share}>Share</Button>}
             <Button size="sm" variant={canShare ? 'ghost' : 'primary'} onClick={copy}>Copy link</Button>
             {canRevoke && (
-              <Button size="sm" variant="ghost" className="!text-accent" disabled={revoke.isPending} onClick={() => revoke.mutate(invite.code)}>
+              <Button size="sm" variant="ghost" className="!text-error" disabled={revoke.isPending} onClick={() => revoke.mutate(invite.code)}>
                 {revoke.isPending ? 'Revoking...' : 'Revoke'}
               </Button>
             )}

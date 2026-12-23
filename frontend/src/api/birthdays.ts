@@ -8,7 +8,10 @@ export interface Birthday {
   birth_month: number
   birth_day: number
   birth_year: number | null
+  /** Current age, or the age reached by someone who has passed away. */
   age: number | null
+  /** YYYY-MM-DD the person passed away; their days become days of remembrance. */
+  deceased_on: string | null
   created_by: string
   created_at: string
   updated_at: string
@@ -19,6 +22,7 @@ export interface BirthdayCreate {
   birth_month: number
   birth_day: number
   birth_year?: number | null
+  deceased_on?: string | null
 }
 
 export interface BirthdayUpdate {
@@ -26,6 +30,7 @@ export interface BirthdayUpdate {
   birth_month?: number
   birth_day?: number
   birth_year?: number | null
+  deceased_on?: string | null
 }
 
 export function useBirthdays(householdId: string) {

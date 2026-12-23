@@ -30,14 +30,14 @@ function BackHeader({ title, onBack, action }: { title: string; onBack: () => vo
     <div className="flex items-center gap-3 mt-2 mb-4">
       <button
         onClick={onBack}
-        className="p-1.5 -ml-1.5 rounded-full text-text-muted hover:bg-text/5 transition-colors"
+        className="p-1.5 -ml-1.5 rounded-full text-text-muted hover:bg-tint transition-colors"
         aria-label="Back to contacts"
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
           <path d="M15 18l-6-6 6-6" />
         </svg>
       </button>
-      <h1 className="text-2xl font-extrabold text-text flex-1 truncate">{title}</h1>
+      <h1 className="text-2xl font-bold text-text flex-1 truncate">{title}</h1>
       {action}
     </div>
   )
@@ -129,7 +129,7 @@ function AddressDetailContent({ householdId, addressId }: { householdId: string;
       />
 
       <Card className="mb-3">
-        <p className="text-xs font-extrabold uppercase tracking-wide text-text-muted">Address</p>
+        <p className="text-xs font-bold uppercase tracking-wide text-text-muted">Address</p>
         <div className="mt-1 text-text">
           {address.street && <p>{address.street}</p>}
           {postcodeCity && <p>{postcodeCity}</p>}
@@ -143,20 +143,20 @@ function AddressDetailContent({ householdId, addressId }: { householdId: string;
             href={mapUrl(address)}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-4 py-2 text-sm font-semibold rounded-[var(--radius-button)] bg-text/10 text-text hover:bg-text/15 transition-colors"
+            className="px-4 py-2 text-sm font-semibold rounded-[var(--radius-button)] bg-line text-text hover:bg-line transition-colors"
           >
             Map
           </a>
         </div>
         {address.notes && (
-          <p className="mt-3 rounded-xl bg-accent/10 px-3 py-2 text-sm text-text whitespace-pre-wrap">
-            {'\u{1F4DD}'} {address.notes}
+          <p className="mt-3 rounded-xl bg-tint px-3 py-2 text-sm text-text whitespace-pre-wrap">
+            {address.notes}
           </p>
         )}
       </Card>
 
       <Card>
-        <p className="text-xs font-extrabold uppercase tracking-wide text-text-muted mb-3">Living here</p>
+        <p className="text-xs font-bold uppercase tracking-wide text-text-muted mb-3">Living here</p>
         {address.people.length ? (
           address.people.map((p) => (
             <PersonRow key={p.id} person={p} onEdit={() => setPersonSheet({ open: true, person: p })} />

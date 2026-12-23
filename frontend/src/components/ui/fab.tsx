@@ -1,27 +1,28 @@
-import { motion, type HTMLMotionProps } from 'framer-motion'
+import type { ButtonHTMLAttributes } from 'react'
+import { Plus } from 'lucide-react'
 
-interface FabProps extends HTMLMotionProps<'button'> {
+interface FabProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  /** Kept for callers; the button no longer pulses (empty states carry the invitation). */
   pulse?: boolean
 }
 
-export function Fab({ pulse = false, children, ...props }: FabProps) {
+/** The page's one primary action, floating above the bottom nav. */
+export function Fab({ pulse: _pulse, children: _children, ...props }: Readonly<FabProps>) {
   return (
-    <motion.button
-      whileTap={{ scale: 0.9 }}
+    <button
       aria-label="Add"
-      className={`
-        fixed bottom-20 right-4
-        w-14 h-14 rounded-full
-        bg-gradient-to-r from-primary to-primary-light
-        text-white text-2xl font-bold
+      className="
+        fixed bottom-20 right-4 z-50
+        w-14 h-14 rounded-[var(--radius-card)]
+        bg-primary text-on-primary
         shadow-[var(--shadow-fab)]
         flex items-center justify-center
-        z-50
-        ${pulse ? 'animate-pulse' : ''}
-      `}
+        transition-colors active:translate-y-px
+        hover:bg-[color-mix(in_srgb,var(--color-primary)_86%,var(--color-text))]
+      "
       {...props}
     >
-      {children}
-    </motion.button>
+      <Plus size={24} strokeWidth={1.75} aria-hidden="true" />
+    </button>
   )
 }

@@ -1,7 +1,6 @@
 import { createFileRoute, Navigate, Link } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { useMemo, useState } from 'react'
-import { motion } from 'framer-motion'
 import { useHouseholds, useHouseholdMembers } from '@/api/households'
 import { useCurrentUser } from '@/api/user'
 import { useTasks, useCreateTask, useCompleteTask } from '@/api/tasks'
@@ -10,10 +9,11 @@ import { useInbox } from '@/api/inbox'
 import { CreateReminderSheet } from '@/components/tasks/create-task-sheet'
 import { useEvents } from '@/api/events'
 import { useShoppingLists } from '@/api/lists'
-import { useBirthdays } from '@/api/birthdays'
+import { useBirthdays, type Birthday } from '@/api/birthdays'
 import { useAiSettings } from '@/api/assistant'
 import { AssistantBox } from '@/components/assistant/assistant-box'
-import { Avatar, Card, PriorityDot } from '@/components/ui'
+import { Bell, Cake, Flame, Search } from 'lucide-react'
+import { Avatar, Card, EmptyState, Mascot, PriorityDot } from '@/components/ui'
 import { birthdayInYear, expandRecurrences } from '@/utils/recurrence'
 import { formatDateISO } from '@/utils/dates'
 
@@ -50,33 +50,30 @@ function DashboardPage() {
   return (
     <div className="pb-4">
       {/* Header */}
-      <div className="flex items-center justify-between mt-2 mb-6">
-        <div>
-          <h1 className="text-2xl font-extrabold text-text">
+      <div className="flex items-center justify-between gap-3 mt-2 mb-6">
+        <Mascot who="beatrice" size={48} />
+        <div className="flex-1 min-w-0">
+          <p className="eyebrow truncate">{household.name}</p>
+          <h1 className="text-xl font-bold text-text mt-0.5 leading-tight">
             {getGreeting()}, {user?.first_name || user?.display_name?.split(' ')[0] || 'there'}
           </h1>
-          <p className="text-xl font-semibold text-text mt-1">{household.name}</p>
         </div>
         <div className="flex items-center gap-1">
           <Link
             to="/search"
             aria-label="Search"
-            className="w-10 h-10 rounded-full flex items-center justify-center text-text-muted hover:bg-text/5"
+            className="w-10 h-10 rounded-lg flex items-center justify-center text-text-muted hover:bg-tint"
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />
-            </svg>
+            <Search size={20} strokeWidth={1.75} aria-hidden="true" />
           </Link>
           <Link
             to="/inbox"
             aria-label={unread ? `Inbox, ${unread} unread` : 'Inbox'}
-            className="relative w-10 h-10 rounded-full flex items-center justify-center text-text-muted hover:bg-text/5"
+            className="relative w-10 h-10 rounded-lg flex items-center justify-center text-text-muted hover:bg-tint"
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" />
-            </svg>
+            <Bell size={20} strokeWidth={1.75} aria-hidden="true" />
             {!!unread && (
-              <span className="absolute top-1 right-1 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-accent text-white text-[0.65rem] font-bold flex items-center justify-center">
+              <span className="absolute top-1 right-1 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-primary text-on-primary text-[0.65rem] font-bold flex items-center justify-center">
                 {unread > 9 ? '9+' : unread}
               </span>
             )}
@@ -92,8 +89,22 @@ function DashboardPage() {
         <RemindersSummary householdId={household.id} />
         <UpcomingSummary householdId={household.id} />
         <ListsSummary householdId={household.id} />
+        <QuietHouse householdId={household.id} />
       </div>
     </div>
+  )
+}
+
+/** Nothing to do and nothing to buy: a scene instead of a page of empty boxes. */
+function QuietHouse({ householdId }: { householdId: string }) {
+  const { data: tasks } = useTasks(householdId)
+  const { data: lists } = useShoppingLists(householdId, 'active')
+  if (!tasks || !lists) return null
+  if (lists.length > 0 || tasks.some((t) => t.status !== 'done')) return null
+  return (
+    <EmptyState title="All quiet at home" place="terrace" cast="bas">
+      Nothing to do and nothing to buy. Add a reminder or a list when something comes up.
+    </EmptyState>
   )
 }
 
@@ -115,7 +126,7 @@ function PinnedNotes({ householdId }: { householdId: string }) {
         const author = members.find((m) => m.id === notice.author_id)
         return (
           <Link key={notice.id} to="/notices" className="block">
-            <Card className="ring-2 ring-primary/30">
+            <Card className="border-l-4 border-l-accent">
               <p className="text-xs font-semibold text-primary mb-1">
                 Pinned{author ? ` · ${author.first_name || author.display_name}` : ''}
               </p>
@@ -167,7 +178,7 @@ function RemindersSummary({ householdId }: { householdId: string }) {
           <p className="text-sm text-text-muted mb-2">
             <span className="font-semibold text-text">{pending.length}</span> open
             {overdue.length > 0 && (
-              <span className="text-accent"> · {overdue.length} overdue</span>
+              <span className="text-error"> · {overdue.length} overdue</span>
             )}
           </p>
           <div>
@@ -187,7 +198,7 @@ function RemindersSummary({ householdId }: { householdId: string }) {
                     <PriorityDot priority={task.priority} />
                     <p className="flex-1 text-sm font-medium text-text truncate">{task.title}</p>
                     {task.due_date && (
-                      <p className={`text-xs shrink-0 ${late ? 'text-accent font-semibold' : 'text-text-muted'}`}>
+                      <p className={`text-xs shrink-0 ${late ? 'text-error font-semibold' : 'text-text-muted'}`}>
                         {formatDueShort(task.due_date)}
                       </p>
                     )}
@@ -213,6 +224,27 @@ function RemindersSummary({ householdId }: { householdId: string }) {
   )
 }
 
+type UpcomingItem = { date: Date; label: string; allDay: boolean; key: string; icon?: 'birthday' | 'memory' }
+
+/** The next birthday (or day of remembrance) of each person, if it falls before `end`. */
+function upcomingBirthdays(birthdays: Birthday[], today: Date, end: Date): UpcomingItem[] {
+  const items: UpcomingItem[] = []
+  for (const b of birthdays) {
+    const date = [today.getFullYear(), today.getFullYear() + 1]
+      .map((year) => birthdayInYear(b.birth_month, b.birth_day, year))
+      .find((d) => d >= today && d < end)
+    if (!date) continue
+    items.push({
+      date,
+      label: b.deceased_on ? `In memory of ${b.person_name}` : `${b.person_name}'s Birthday`,
+      icon: b.deceased_on ? 'memory' : 'birthday',
+      allDay: true,
+      key: `birthday-${b.id}`,
+    })
+  }
+  return items
+}
+
 function UpcomingSummary({ householdId }: { householdId: string }) {
   const today = useMemo(() => {
     const t = new Date()
@@ -232,8 +264,7 @@ function UpcomingSummary({ householdId }: { householdId: string }) {
   const isLoading = loadingEvents || loadingBirthdays
 
   const items = useMemo(() => {
-    type Item = { date: Date; label: string; allDay: boolean; key: string }
-    const result: Item[] = []
+    const result: UpcomingItem[] = []
 
     if (events) {
       for (const occ of expandRecurrences(events, today, end)) {
@@ -246,22 +277,7 @@ function UpcomingSummary({ householdId }: { householdId: string }) {
       }
     }
 
-    if (birthdays) {
-      for (const b of birthdays) {
-        for (const year of [today.getFullYear(), today.getFullYear() + 1]) {
-          const date = birthdayInYear(b.birth_month, b.birth_day, year)
-          if (date >= today && date < end) {
-            result.push({
-              date,
-              label: `🎂 ${b.person_name}'s Birthday`,
-              allDay: true,
-              key: `birthday-${b.id}`,
-            })
-            break
-          }
-        }
-      }
-    }
+    result.push(...upcomingBirthdays(birthdays ?? [], today, end))
 
     return result.sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, 5)
   }, [events, birthdays, today, end])
@@ -289,6 +305,8 @@ function UpcomingSummary({ householdId }: { householdId: string }) {
                     ? formatOccurrenceDateOnly(item.date)
                     : formatOccurrenceDate(item.date)}
                 </span>
+                {item.icon === 'birthday' && <Cake size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-accent" />}
+                {item.icon === 'memory' && <Flame size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-text-muted" />}
                 <p className="flex-1 text-sm font-medium text-text truncate">{item.label}</p>
               </Link>
             ))}

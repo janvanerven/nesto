@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { BottomSheet, Button, Input } from '@/components/ui'
+import { BottomSheet, Button, Input, SheetTitle } from '@/components/ui'
 import { useAddItemsBulk, useExtractRecipe } from '@/api/lists'
 import type { RecipeExtract } from '@/api/lists'
 import { useScrollLock } from '@/utils/use-scroll-lock'
@@ -81,7 +81,7 @@ export function AddRecipeSheet({ open, onClose, householdId, listId, aiEnabled, 
 
   return (
     <BottomSheet open={open} onClose={handleClose}>
-      <h2 className="text-xl font-bold text-text mb-4">Add recipe</h2>
+      <SheetTitle>Add recipe</SheetTitle>
 
       {!aiEnabled ? (
         <div className="flex flex-col gap-4 pb-4">
@@ -105,7 +105,7 @@ export function AddRecipeSheet({ open, onClose, householdId, listId, aiEnabled, 
             disabled={extract.isPending}
           />
           {extract.isError && (
-            <p className="text-sm text-accent">{extract.error.message}</p>
+            <p className="text-sm text-error">{extract.error.message}</p>
           )}
           <Button type="submit" disabled={!url.trim() || extract.isPending}>
             {extract.isPending ? 'Reading recipe…' : 'Find ingredients'}
@@ -140,7 +140,7 @@ export function AddRecipeSheet({ open, onClose, householdId, listId, aiEnabled, 
             </ul>
           )}
           {addBulk.isError && (
-            <p className="text-sm text-accent">Could not add items. Try again.</p>
+            <p className="text-sm text-error">Could not add items. Try again.</p>
           )}
           <div className="flex gap-3">
             <Button

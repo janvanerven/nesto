@@ -3,7 +3,7 @@ import { useAuth } from 'react-oidc-context'
 import { useEffect, useRef, useState } from 'react'
 import { useHouseholds } from '@/api/households'
 import { useSearch, type SearchHit } from '@/api/search'
-import { Card } from '@/components/ui'
+import { Card, EmptyState } from '@/components/ui'
 
 export const Route = createFileRoute('/search')({
   component: SearchPage,
@@ -45,7 +45,7 @@ function SearchPage() {
 
   return (
     <div className="pb-4">
-      <h1 className="text-2xl font-extrabold text-text mt-2 mb-4">Search</h1>
+      <h1 className="text-2xl font-bold text-text mt-2 mb-4">Search</h1>
       <input
         ref={input}
         type="search"
@@ -53,7 +53,7 @@ function SearchPage() {
         onChange={(e) => setText(e.target.value)}
         placeholder="Reminders, events, lists, people..."
         aria-label="Search"
-        className="w-full px-4 py-3 mb-4 rounded-[var(--radius-input)] border-2 border-text/10 bg-surface text-text text-base placeholder:text-text-muted/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+        className="w-full px-4 py-3 mb-4 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base placeholder:text-text-muted/50"
       />
 
       {!ready ? (
@@ -66,9 +66,7 @@ function SearchPage() {
       ) : !hits ? (
         <div className="h-16 bg-surface rounded-[var(--radius-card)] animate-pulse" />
       ) : hits.length === 0 ? (
-        <Card className="text-center py-8">
-          <p className="font-semibold text-text">Nothing found for “{term.trim()}”</p>
-        </Card>
+        <EmptyState title={`Nothing found for “${term.trim()}”`} plain>Try another word, or fewer letters.</EmptyState>
       ) : (
         <div className={`space-y-5 transition-opacity ${isFetching ? 'opacity-60' : ''}`}>
           {[...groups.entries()].map(([kind, rows]) => (

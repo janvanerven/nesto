@@ -10,6 +10,7 @@ export interface Person {
   birth_day: number | null
   birth_year: number | null
   age: number | null
+  deceased_on: string | null
   phone: string
   email: string
   notes: string
@@ -42,6 +43,7 @@ export interface PersonCreate {
   birth_month?: number | null
   birth_day?: number | null
   birth_year?: number | null
+  deceased_on?: string | null
   phone?: string
   email?: string
   notes?: string
@@ -53,6 +55,7 @@ export interface PersonUpdate {
   birth_month?: number | null
   birth_day?: number | null
   birth_year?: number | null
+  deceased_on?: string | null
   phone?: string
   email?: string
   notes?: string

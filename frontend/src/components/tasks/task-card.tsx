@@ -27,15 +27,15 @@ export function TaskCard({ task, members = [], commentCount = 0, onComplete, onD
         <button
           onClick={() => onComplete(task.id)}
           className={`
-            w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-all
+            w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors
             ${isDone
-              ? 'bg-success border-success text-white'
-              : 'border-text/20 hover:border-success hover:bg-success/10'
+              ? 'bg-primary border-primary text-on-primary'
+              : 'border-text/20 hover:border-primary hover:bg-primary/10'
             }
           `}
           aria-label={isDone ? 'Mark as not done' : 'Mark as done'}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
             <path d="M20 6L9 17l-5-5" />
           </svg>
         </button>
@@ -53,19 +53,19 @@ export function TaskCard({ task, members = [], commentCount = 0, onComplete, onD
           </div>
           {task.due_date && (
             <div className="flex items-center gap-2 mt-1 ml-4">
-              <p className={`text-xs ${overdue ? 'text-accent font-semibold' : 'text-text-muted'}`}>
+              <p className={`text-xs ${overdue ? 'text-error font-semibold' : 'text-text-muted'}`}>
                 {formatDueDate(task.due_date)}
               </p>
               {task.recurrence_rule && (
-                <span className="inline-flex items-center gap-1 text-xs text-text-muted bg-text/5 px-1.5 py-0.5 rounded-full">
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <span className="inline-flex items-center gap-1 text-xs text-text-muted bg-tint px-1.5 py-0.5 rounded-md">
+                  <svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M17 2l4 4-4 4" /><path d="M3 11v-1a4 4 0 014-4h14" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v1a4 4 0 01-4 4H3" />
                   </svg>
                   {formatRecurrence(task.recurrence_rule, task.recurrence_interval)}
                 </span>
               )}
               {(task.rotation?.length ?? 0) > 1 && (
-                <span className="text-xs text-secondary bg-secondary/10 px-1.5 py-0.5 rounded-full font-medium">
+                <span className="text-xs text-primary bg-primary/10 px-1.5 py-0.5 rounded-md font-medium">
                   Takes turns
                 </span>
               )}
@@ -94,12 +94,12 @@ export function TaskCard({ task, members = [], commentCount = 0, onComplete, onD
               setConfirmDelete(true)
             }
           }}
-          className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all ${
-            confirmDelete ? 'text-accent bg-accent/10' : 'text-text-muted hover:text-accent hover:bg-accent/10'
+          className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+            confirmDelete ? 'text-error bg-tint' : 'text-text-muted hover:text-error hover:bg-error/10'
           }`}
           aria-label="Delete"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 6h18" /><path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" /><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
           </svg>
         </button>

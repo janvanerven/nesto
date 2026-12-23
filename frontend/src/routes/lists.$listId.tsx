@@ -22,7 +22,7 @@ import { EditListSheet } from '@/components/lists/edit-list-sheet'
 import { SuggestionsSheet } from '@/components/lists/suggestions-sheet'
 import { AddRecipeSheet } from '@/components/lists/add-recipe-sheet'
 import { RecipeGroup } from '@/components/lists/recipe-group'
-import { Avatar, Button, Card } from '@/components/ui'
+import { Avatar, Button, Card, EmptyState } from '@/components/ui'
 
 export const Route = createFileRoute('/lists/$listId')({
   component: ListDetailPage,
@@ -103,14 +103,14 @@ function ListDetailContent({
         <div className="flex items-center gap-3 mt-2 mb-4">
           <button
             onClick={() => navigate({ to: '/lists' })}
-            className="p-1.5 -ml-1.5 rounded-full text-text-muted hover:bg-text/5 transition-colors"
+            className="p-1.5 -ml-1.5 rounded-full text-text-muted hover:bg-tint transition-colors"
             aria-label="Back to lists"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
               <path d="M15 18l-6-6 6-6" />
             </svg>
           </button>
-          <h1 className="text-2xl font-extrabold text-text">List not found</h1>
+          <h1 className="text-2xl font-bold text-text">List not found</h1>
         </div>
         <Card className="text-center py-8">
           <p className="font-semibold text-text">This list no longer exists</p>
@@ -180,14 +180,14 @@ function ListDetailContent({
               }
               aria-label={item.checked ? 'Uncheck item' : 'Check item'}
               className={`
-                w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-all
+                w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors
                 ${item.checked
-                  ? 'bg-success border-success text-white'
-                  : 'border-text/20 hover:border-success hover:bg-success/10'
+                  ? 'bg-primary border-primary text-on-primary'
+                  : 'border-text/20 hover:border-primary hover:bg-primary/10'
                 }
               `}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M20 6L9 17l-5-5" />
               </svg>
             </button>
@@ -221,11 +221,11 @@ function ListDetailContent({
                 }
               }}
               aria-label="Delete item"
-              className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all ${
-                confirmDeleteItem === item.id ? 'text-accent bg-accent/10' : 'text-text-muted hover:text-accent hover:bg-accent/10'
+              className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                confirmDeleteItem === item.id ? 'text-error bg-tint' : 'text-text-muted hover:text-error hover:bg-error/10'
               }`}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3 6h18" /><path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" /><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
               </svg>
             </button>
@@ -246,22 +246,22 @@ function ListDetailContent({
       <div className="flex items-center gap-3 mt-2 mb-4">
         <button
           onClick={() => navigate({ to: '/lists' })}
-          className="p-1.5 -ml-1.5 rounded-full text-text-muted hover:bg-text/5 transition-colors"
+          className="p-1.5 -ml-1.5 rounded-full text-text-muted hover:bg-tint transition-colors"
           aria-label="Back to lists"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </button>
-        <h1 className="text-2xl font-extrabold text-text flex-1 truncate">
+        <h1 className="text-2xl font-bold text-text flex-1 truncate">
           {list?.name || 'Untitled list'}
         </h1>
         <button
           onClick={() => setShowEdit(true)}
-          className="p-1.5 -mr-1.5 rounded-full text-text-muted hover:bg-text/5 transition-colors"
+          className="p-1.5 -mr-1.5 rounded-full text-text-muted hover:bg-tint transition-colors"
           aria-label="Edit list"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
             <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
             <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
           </svg>
@@ -279,9 +279,9 @@ function ListDetailContent({
               {Math.round((items.filter((i) => i.checked).length / items.length) * 100)}%
             </span>
           </div>
-          <div className="w-full h-2 bg-text/10 rounded-full overflow-hidden">
+          <div className="w-full h-2 bg-line rounded-full overflow-hidden">
             <div
-              className="h-full bg-success rounded-full transition-all duration-300"
+              className="h-full bg-primary rounded-full transition-colors duration-300"
               style={{ width: `${(items.filter((i) => i.checked).length / items.length) * 100}%` }}
             />
           </div>
@@ -310,11 +310,7 @@ function ListDetailContent({
           ))}
         </div>
       ) : !items?.length ? (
-        <Card className="text-center py-8">
-          <p className="text-4xl mb-3">&#128722;</p>
-          <p className="font-semibold text-text">No items yet</p>
-          <p className="text-sm text-text-muted mt-1">Add items using the form below.</p>
-        </Card>
+        <EmptyState title="Nothing on this list yet" place="market">Add the first item below.</EmptyState>
       ) : (
         <>
           {ungrouped.length > 0 && (
@@ -349,12 +345,12 @@ function ListDetailContent({
             value={newItemName}
             onChange={(e) => setNewItemName(e.target.value)}
             placeholder="Add item..."
-            className="flex-1 px-4 py-2.5 rounded-xl border-2 border-text/10 bg-surface text-text placeholder:text-text-muted/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all duration-200 text-base"
+            className="flex-1 px-4 py-2.5 rounded-xl border border-edge bg-surface text-text placeholder:text-text-muted/50 transition-colors duration-200 text-base"
           />
           <button
             type="submit"
             disabled={!newItemName.trim() || createItemMutation.isPending}
-            className="px-4 py-2.5 rounded-xl bg-primary text-white font-medium text-sm disabled:opacity-50 transition-all"
+            className="px-4 py-2.5 rounded-xl bg-primary text-on-primary font-medium text-sm disabled:opacity-50 transition-colors"
           >
             Add
           </button>

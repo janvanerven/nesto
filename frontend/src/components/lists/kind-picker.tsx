@@ -17,7 +17,7 @@ interface KindPickerProps {
 export function KindPicker({ value, onChange }: KindPickerProps) {
   return (
     <div>
-      <label className="text-sm font-medium text-text-muted mb-2 block">Type</label>
+      <label className="text-sm font-bold text-text mb-2 block">Type</label>
       <div className="flex flex-wrap gap-2">
         {KINDS.map((kind) => (
           <button
@@ -26,8 +26,8 @@ export function KindPicker({ value, onChange }: KindPickerProps) {
             onClick={() => onChange(kind)}
             aria-pressed={value === kind}
             className={`
-              px-3.5 py-2 rounded-xl text-sm font-medium transition-all
-              ${value === kind ? 'bg-primary text-white shadow-md' : 'bg-text/5 text-text-muted'}
+              px-3.5 py-2 rounded-xl text-sm font-medium transition-colors
+              ${value === kind ? 'bg-primary text-on-primary' : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'}
             `}
           >
             {KIND_LABELS[kind]}

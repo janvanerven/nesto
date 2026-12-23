@@ -176,6 +176,12 @@ export function birthdayInYear(month: number, day: number, year: number): Date {
   return new Date(year, month - 1, Math.min(day, daysInMonth(year, month)))
 }
 
+/** Yearly day of remembrance: the anniversary of a passing (not the day itself). */
+export function isPassingAnniversaryOn(deceasedOn: string, date: Date): boolean {
+  const [y, m, d] = deceasedOn.split('-').map(Number)
+  return date.getFullYear() > y && isBirthdayOn(m, d, date)
+}
+
 export function isBirthdayOn(month: number, day: number, date: Date): boolean {
   const celebrated = birthdayInYear(month, day, date.getFullYear())
   return celebrated.getMonth() === date.getMonth() && celebrated.getDate() === date.getDate()

@@ -1,8 +1,8 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.schemas.birthday import validate_birth_date
+from app.schemas.birthday import validate_birth_date, validate_deceased_on
 from app.schemas.common import UtcDatetime
 
 _EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
@@ -12,6 +12,7 @@ class PersonBase(BaseModel):
     birth_month: int | None = Field(default=None, ge=1, le=12)
     birth_day: int | None = Field(default=None, ge=1, le=31)
     birth_year: int | None = Field(default=None, ge=1900)
+    deceased_on: date | None = None
 
 
 class PersonAddressBase(PersonBase):
@@ -37,6 +38,7 @@ class PersonCreate(PersonAddressBase):
             raise ValueError("birth_year requires birth_month and birth_day")
         if self.birth_month is not None:
             validate_birth_date(self.birth_month, self.birth_day, self.birth_year)
+        validate_deceased_on(self.deceased_on, self.birth_month, self.birth_day, self.birth_year)
         return self
 
 
@@ -57,6 +59,7 @@ class PersonResponse(BaseModel):
     birth_day: int | None
     birth_year: int | None
     age: int | None
+    deceased_on: date | None = None
     phone: str
     email: str
     notes: str

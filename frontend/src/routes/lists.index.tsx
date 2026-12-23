@@ -6,7 +6,7 @@ import { useHouseholds } from '@/api/households'
 import { useShoppingLists, useCreateShoppingList } from '@/api/lists'
 import { ListCard } from '@/components/lists/list-card'
 import { CreateListSheet } from '@/components/lists/create-list-sheet'
-import { Fab, Card } from '@/components/ui'
+import { Fab, EmptyState, Tabs } from '@/components/ui'
 
 export const Route = createFileRoute('/lists/')({
   component: ListsPage,
@@ -58,26 +58,9 @@ function ListsContent({
 
   return (
     <div className="pb-4">
-      <h1 className="text-2xl font-extrabold text-text mt-2 mb-4">Lists</h1>
+      <h1 className="text-2xl font-bold text-text mt-2 mb-4">Lists</h1>
 
-      {/* Filter tabs */}
-      <div className="flex gap-2 mb-4">
-        {filters.map((f) => (
-          <button
-            key={f.key}
-            onClick={() => setFilter(f.key)}
-            className={`
-              px-4 py-2 rounded-full text-sm font-medium transition-all
-              ${filter === f.key
-                ? 'bg-primary text-white'
-                : 'bg-text/5 text-text-muted hover:bg-text/10'
-              }
-            `}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+      <Tabs options={filters} value={filter} onChange={setFilter} className="mb-4" />
 
       {/* List of lists */}
       {isLoading ? (
@@ -87,15 +70,7 @@ function ListsContent({
           ))}
         </div>
       ) : !lists?.length ? (
-        <Card className="text-center py-8">
-          <p className="text-4xl mb-3">&#128203;</p>
-          <p className="font-semibold text-text">
-            {filter === 'archived' ? 'No archived lists' : 'No lists yet'}
-          </p>
-          <p className="text-sm text-text-muted mt-1">
-            {filter === 'archived' ? 'Completed lists will appear here.' : 'Tap + to create your first list.'}
-          </p>
-        </Card>
+        <NoLists archived={filter === 'archived'} />
       ) : (
         <motion.div className="space-y-3">
           <AnimatePresence>
@@ -134,5 +109,16 @@ function ListsContent({
         isPending={createMutation.isPending}
       />
     </div>
+  )
+}
+
+function NoLists({ archived }: Readonly<{ archived: boolean }>) {
+  if (archived) {
+    return <EmptyState title="No archived lists" place="library">Completed lists are kept here.</EmptyState>
+  }
+  return (
+    <EmptyState title="No lists yet" place="market">
+      Groceries, a wish list, what to pack. Tap + to start one.
+    </EmptyState>
   )
 }

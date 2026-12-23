@@ -15,7 +15,7 @@ class CalendarConnectionCreate(BaseModel):
     calendar_url: str = Field(min_length=1, max_length=2000)
     username: str = Field(min_length=1, max_length=500)
     password: str = Field(min_length=1, max_length=500)
-    color: str = Field(default="#6C5CE7", max_length=7)
+    color: str = Field(default="#516641", max_length=7)
 
     @field_validator("server_url", "calendar_url")
     @classmethod
@@ -28,7 +28,7 @@ class CalendarConnectionCreate(BaseModel):
     @classmethod
     def validate_color(cls, v: str) -> str:
         if not _HEX_COLOR_RE.match(v):
-            raise ValueError("Color must be a valid hex color like #6C5CE7")
+            raise ValueError("Color must be a valid hex color like #516641")
         return v
 
 
@@ -42,7 +42,7 @@ class CalendarConnectionUpdate(BaseModel):
     @classmethod
     def validate_color(cls, v: str | None) -> str | None:
         if v is not None and not _HEX_COLOR_RE.match(v):
-            raise ValueError("Color must be a valid hex color like #6C5CE7")
+            raise ValueError("Color must be a valid hex color like #516641")
         return v
 
 

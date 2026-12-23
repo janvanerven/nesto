@@ -56,7 +56,7 @@ export function EventCard({ occurrence, members, commentCount = 0, onClick, onCo
             <p className="text-sm text-text-muted mt-0.5 truncate">{event.location}</p>
           )}
           {isRecurring && (
-            <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full bg-secondary/10 text-secondary text-xs font-medium">
+            <span className="inline-block mt-1.5 px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium">
               {intervalLabel}
             </span>
           )}

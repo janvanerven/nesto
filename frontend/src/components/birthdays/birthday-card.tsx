@@ -2,6 +2,8 @@ import { Link } from '@tanstack/react-router'
 import { Card } from '@/components/ui'
 import type { Birthday } from '@/api/birthdays'
 import type { Person } from '@/api/contacts'
+import { lifeSpan } from '@/utils/contacts'
+import { Cake, Flame } from 'lucide-react'
 
 interface BirthdayCardProps {
   birthday: Birthday
@@ -17,7 +19,7 @@ const MONTH_NAMES = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ]
 
-export function BirthdayCard({ birthday, onClick, contact, onOpenPerson }: BirthdayCardProps) {
+export function BirthdayCard({ birthday, onClick, contact, onOpenPerson }: Readonly<BirthdayCardProps>) {
   const dateLabel = `${MONTH_NAMES[birthday.birth_month - 1]} ${birthday.birth_day}`
 
   // age from API is current age. On the birthday itself, it's the age they just turned.
@@ -29,6 +31,26 @@ export function BirthdayCard({ birthday, onClick, contact, onOpenPerson }: Birth
     ? (isBirthdayToday ? `Turns ${birthday.age} today!` : `Turns ${birthday.age + 1}`)
     : null
 
+  if (birthday.deceased_on) {
+    const span = lifeSpan(birthday)
+    return (
+      <Card interactive onClick={onClick}>
+        <div className="flex items-center gap-3">
+          <span className="mark" style={{ color: 'var(--color-text-muted)' }}><Flame size={20} strokeWidth={1.75} aria-hidden="true" /></span>
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold text-text truncate">{birthday.person_name}</p>
+            <p className="text-sm text-text-muted mt-0.5">
+              {span}
+              {birthday.age !== null && ` · reached ${birthday.age}`}
+            </p>
+            <p className="text-sm text-text-muted">Birthday {dateLabel}</p>
+            {contact && <OpenContactLink contact={contact} onOpenPerson={onOpenPerson} />}
+          </div>
+        </div>
+      </Card>
+    )
+  }
+
   return (
     <Card
       interactive
@@ -37,13 +59,13 @@ export function BirthdayCard({ birthday, onClick, contact, onOpenPerson }: Birth
       style={{ borderLeftColor: 'var(--color-birthday)' }}
     >
       <div className="flex items-center gap-3">
-        <span className="text-2xl shrink-0">{'\u{1F382}'}</span>
+        <span className="mark" style={{ color: 'var(--color-birthday)' }}><Cake size={20} strokeWidth={1.75} aria-hidden="true" /></span>
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-text truncate">{birthday.person_name}</p>
           <p className="text-sm text-text-muted mt-0.5">{dateLabel}</p>
           {turnsLabel && (
             <span
-              className="inline-block mt-1.5 px-2 py-0.5 rounded-full text-xs font-medium"
+              className="inline-block mt-1.5 px-2 py-0.5 rounded-md text-xs font-medium"
               style={{ backgroundColor: 'color-mix(in srgb, var(--color-birthday) 15%, transparent)', color: 'var(--color-birthday)' }}
             >
               {turnsLabel}
@@ -53,7 +75,7 @@ export function BirthdayCard({ birthday, onClick, contact, onOpenPerson }: Birth
         </div>
         {birthday.age !== null && (
           <span
-            className="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold"
+            className="shrink-0 px-2.5 py-1 rounded-md text-xs font-bold"
             style={{ backgroundColor: 'color-mix(in srgb, var(--color-birthday) 15%, transparent)', color: 'var(--color-birthday)' }}
           >
             {birthday.age}

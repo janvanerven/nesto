@@ -17,6 +17,7 @@ import { CreateBirthdaySheet } from '@/components/birthdays/create-birthday-shee
 import { CreateReminderSheet } from '@/components/tasks/create-task-sheet'
 import { CreateEventSheet } from '@/components/calendar/create-event-sheet'
 import { ContactEditSheet, isContactProposal, useContactProposal } from './contact-proposal'
+import { Check } from 'lucide-react'
 
 type Status = 'idle' | 'saving' | 'saved' | 'error'
 type Payload = Record<string, unknown>
@@ -24,9 +25,9 @@ type Payload = Record<string, unknown>
 const TYPE_META: Record<ProposalType, { label: string; accent: string; chip: string }> = {
   birthday: { label: 'New birthday', accent: 'bg-birthday', chip: 'bg-birthday/15 text-birthday' },
   task: { label: 'New reminder', accent: 'bg-primary', chip: 'bg-primary/15 text-primary' },
-  event: { label: 'New event', accent: 'bg-secondary', chip: 'bg-secondary/15 text-secondary' },
-  list_items: { label: 'Add to list', accent: 'bg-success', chip: 'bg-success/15 text-success' },
-  grocery_list: { label: 'New grocery list', accent: 'bg-success', chip: 'bg-success/15 text-success' },
+  event: { label: 'New event', accent: 'bg-primary', chip: 'bg-primary/15 text-primary' },
+  list_items: { label: 'Add to list', accent: 'bg-primary', chip: 'bg-primary/15 text-primary' },
+  grocery_list: { label: 'New grocery list', accent: 'bg-primary', chip: 'bg-primary/15 text-primary' },
   address: { label: 'New address', accent: 'bg-birthday', chip: 'bg-birthday/15 text-birthday' },
   person: { label: 'New contact', accent: 'bg-birthday', chip: 'bg-birthday/15 text-birthday' },
   person_update: { label: 'Update contact', accent: 'bg-birthday', chip: 'bg-birthday/15 text-birthday' },
@@ -119,7 +120,7 @@ export function ProposalCard({ proposal, householdId, onSaved, onDismiss, hasOth
       <Card className="relative overflow-hidden">
         <span className={`absolute left-0 top-0 bottom-0 w-1.5 ${meta.accent}`} aria-hidden />
         <div className="pl-1.5">
-          <span className={`inline-block text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full ${meta.chip}`}>
+          <span className={`inline-block text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md ${meta.chip}`}>
             {meta.label}
           </span>
           <p className="mt-2 text-base font-semibold text-text leading-snug">{proposal.summary}</p>
@@ -127,7 +128,7 @@ export function ProposalCard({ proposal, householdId, onSaved, onDismiss, hasOth
           {listItems.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {listItems.map((item, i) => (
-                <span key={i} className="text-xs font-medium text-text bg-text/5 rounded-full px-2.5 py-1">
+                <span key={i} className="text-xs font-medium text-text bg-tint rounded-md px-2.5 py-1">
                   {item.name}
                   {item.quantity ? <span className="text-text-muted"> · {item.quantity}</span> : null}
                 </span>
@@ -137,12 +138,12 @@ export function ProposalCard({ proposal, householdId, onSaved, onDismiss, hasOth
 
           {status === 'saved' ? (
             <div className="mt-3 flex items-center justify-between gap-3">
-              <span className="text-sm font-bold text-success">✓ Saved</span>
+              <span className="inline-flex items-center gap-1 text-sm font-bold text-primary"><Check size={16} strokeWidth={1.75} aria-hidden="true" /> Saved</span>
               <SavedLink type={proposal.type} listId={listId} savedId={savedId} />
             </div>
           ) : (
             <>
-              {error && <p className="mt-2 text-sm font-medium text-accent" role="alert">{error}</p>}
+              {error && <p className="mt-2 text-sm font-medium text-error" role="alert">{error}</p>}
               <div className="mt-3 flex items-center gap-2">
                 <Button size="sm" onClick={() => save(payload)} disabled={status === 'saving'}>
                   {status === 'saving' ? 'Saving...' : status === 'error' ? 'Retry' : 'Save'}

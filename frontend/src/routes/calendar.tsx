@@ -9,7 +9,7 @@ import type { CalendarEvent } from '@/api/events'
 import { CommentsSheet } from '@/components/comments/comments-sheet'
 import { useExternalEvents } from '@/api/calendar-sync'
 import type { ExternalEventOccurrence } from '@/api/calendar-sync'
-import { expandRecurrences, isBirthdayOn } from '@/utils/recurrence'
+import { expandRecurrences, isBirthdayOn, isPassingAnniversaryOn } from '@/utils/recurrence'
 import type { EventOccurrence } from '@/utils/recurrence'
 import { MonthGrid, monthGridStart } from '@/components/calendar/month-grid'
 import { WeekStrip } from '@/components/calendar/week-strip'
@@ -21,7 +21,7 @@ import { useBirthdays, useUpdateBirthday, useDeleteBirthday } from '@/api/birthd
 import type { Birthday } from '@/api/birthdays'
 import { CalendarBirthdayCard } from '@/components/calendar/birthday-card'
 import { EditBirthdaySheet } from '@/components/birthdays/edit-birthday-sheet'
-import { Fab, Card } from '@/components/ui'
+import { Fab, Card, EmptyState, Tabs } from '@/components/ui'
 
 export const Route = createFileRoute('/calendar')({
   component: CalendarPage,
@@ -29,6 +29,12 @@ export const Route = createFileRoute('/calendar')({
   validateSearch: (search: Record<string, unknown>): { date?: string } =>
     typeof search.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.date) ? { date: search.date } : {},
 })
+
+function itemKey(item: DayItem): string {
+  if (item.type === 'native') return `${item.occurrence.event.id}-${item.occurrence.occurrenceStart.toISOString()}`
+  if (item.type === 'birthday') return `birthday-${item.birthday.id}${item.passing ? '-passing' : ''}`
+  return `ext-${item.occurrence.id}`
+}
 
 function CalendarPage() {
   const auth = useAuth()
@@ -60,7 +66,7 @@ const AGENDA_DAYS = 30
 type DayItem =
   | { type: 'native'; occurrence: EventOccurrence }
   | { type: 'external'; occurrence: ExternalEventOccurrence; occurrenceStart: Date; occurrenceEnd: Date }
-  | { type: 'birthday'; birthday: Birthday }
+  | { type: 'birthday'; birthday: Birthday; passing?: boolean }
 
 function addDays(d: Date, n: number): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
@@ -154,7 +160,12 @@ function CalendarContent({ householdId }: { householdId: string }) {
         }))
       const birthdays: DayItem[] = allBirthdays
         .filter((b) => isBirthdayOn(b.birth_month, b.birth_day, date))
-        .map((birthday) => ({ type: 'birthday' as const, birthday }))
+        .map((birthday): DayItem => ({ type: 'birthday', birthday }))
+        .concat(
+          allBirthdays
+            .filter((b) => b.deceased_on && isPassingAnniversaryOn(b.deceased_on, date))
+            .map((birthday): DayItem => ({ type: 'birthday', birthday, passing: true })),
+        )
 
       const allDay = (i: DayItem) =>
         i.type === 'birthday' ? 0 : i.type === 'native' ? (i.occurrence.event.all_day ? 0 : 1) : (i.occurrence.all_day ? 0 : 1)
@@ -184,7 +195,7 @@ function CalendarContent({ householdId }: { householdId: string }) {
     const birthdayOccs: typeof externalOccs = []
     for (let d = viewStart; d < viewEnd; d = addDays(d, 1)) {
       for (const b of allBirthdays) {
-        if (isBirthdayOn(b.birth_month, b.birth_day, d)) {
+        if (isBirthdayOn(b.birth_month, b.birth_day, d) || (b.deceased_on && isPassingAnniversaryOn(b.deceased_on, d))) {
           birthdayOccs.push({ event: { id: `birthday-${b.id}`, all_day: true } as any, occurrenceStart: d, occurrenceEnd: d })
         }
       }
@@ -218,11 +229,7 @@ function CalendarContent({ householdId }: { householdId: string }) {
   }
 
   function renderItem(item: DayItem, date: Date, i: number) {
-    const key = item.type === 'native'
-      ? `${item.occurrence.event.id}-${item.occurrence.occurrenceStart.toISOString()}`
-      : item.type === 'birthday'
-      ? `birthday-${item.birthday.id}`
-      : `ext-${item.occurrence.id}`
+    const key = itemKey(item)
     return (
       <motion.div
         key={key}
@@ -240,7 +247,7 @@ function CalendarContent({ householdId }: { householdId: string }) {
             onComments={() => setCommentingEvent(item.occurrence.event)}
           />
         ) : item.type === 'birthday' ? (
-          <CalendarBirthdayCard birthday={item.birthday} date={date} onClick={() => setEditBirthday(item.birthday)} />
+          <CalendarBirthdayCard birthday={item.birthday} date={date} passing={item.passing} onClick={() => setEditBirthday(item.birthday)} />
         ) : (
           <ExternalEventCard
             occurrence={item.occurrence}
@@ -258,30 +265,17 @@ function CalendarContent({ householdId }: { householdId: string }) {
   return (
     <div className="pb-4">
       <div className="flex items-center justify-between mt-2 mb-3">
-        <h1 className="text-2xl font-extrabold text-text">Calendar</h1>
+        <h1 className="text-2xl font-bold text-text">Calendar</h1>
         <button
           onClick={() => selectDate(today)}
           disabled={onToday}
-          className="px-3 py-1.5 rounded-full text-sm font-semibold text-primary bg-primary/10 disabled:opacity-40"
+          className="px-3 py-1.5 rounded-md text-sm font-semibold text-primary bg-primary/10 disabled:opacity-40"
         >
           Today
         </button>
       </div>
 
-      <div className="flex gap-1 p-1 mb-4 rounded-full bg-text/5" role="tablist" aria-label="Calendar view">
-        {VIEWS.map((v) => (
-          <button
-            key={v.key}
-            role="tab"
-            aria-selected={view === v.key}
-            onClick={() => setView(v.key)}
-            className={`flex-1 py-1.5 rounded-full text-sm font-semibold transition-colors
-              ${view === v.key ? 'bg-surface text-text shadow-sm' : 'text-text-muted'}`}
-          >
-            {v.label}
-          </button>
-        ))}
-      </div>
+      <Tabs options={VIEWS} value={view} onChange={setView} fill className="mb-4" />
 
       {view === 'week' && (
         <Card className="mb-4">
@@ -311,12 +305,9 @@ function CalendarContent({ householdId }: { householdId: string }) {
         isLoading ? (
           <div className="h-20 bg-surface rounded-[var(--radius-card)] animate-pulse" />
         ) : agenda.length === 0 ? (
-          <Card className="text-center py-8">
-            <p className="font-semibold text-text">Nothing planned</p>
-            <p className="text-sm text-text-muted mt-1">
-              No events in the {AGENDA_DAYS} days from {selectedLabel.toLowerCase()}.
-            </p>
-          </Card>
+          <EmptyState title="Nothing planned" place="park">
+            No events in the {AGENDA_DAYS} days from {selectedLabel.toLowerCase()}.
+          </EmptyState>
         ) : (
           <div className="space-y-5">
             {agenda.map(({ date, items }) => (
@@ -339,14 +330,7 @@ function CalendarContent({ householdId }: { householdId: string }) {
               ))}
             </div>
           ) : dayItems.length === 0 ? (
-            <Card className="text-center py-8">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="mx-auto mb-3 text-text-muted/40">
-                <rect x="3" y="4" width="18" height="18" rx="2" />
-                <path d="M16 2v4" /><path d="M8 2v4" /><path d="M3 10h18" />
-              </svg>
-              <p className="font-semibold text-text">No events</p>
-              <p className="text-sm text-text-muted mt-1">Tap + to add an event.</p>
-            </Card>
+            <EmptyState title="A free day" place="park">Nothing planned. Tap + to add an event.</EmptyState>
           ) : (
             <motion.div className="space-y-3">
               <AnimatePresence>{dayItems.map((item, i) => renderItem(item, selectedDate, i))}</AnimatePresence>

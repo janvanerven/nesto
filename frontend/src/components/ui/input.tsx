@@ -14,26 +14,26 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="flex flex-col gap-1.5">
         {label && (
-          <label htmlFor={inputId} className="text-sm font-medium text-text-muted">
+          <label htmlFor={inputId} className="text-sm font-bold text-text">
             {label}
           </label>
         )}
         <input
           ref={ref}
           id={inputId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${inputId}-error` : undefined}
           className={`
-            h-12 px-4 rounded-[var(--radius-input)]
-            border-2 border-text/10
+            h-[46px] px-3 rounded-[var(--radius-input)]
+            border ${error ? 'border-error' : 'border-edge'}
             bg-surface text-text text-base
-            placeholder:text-text-muted/50
-            focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20
-            transition-all duration-200
-            ${error ? 'border-accent focus:border-accent focus:ring-accent/20' : ''}
+            placeholder:text-text-muted
+            transition-colors duration-150
             ${className}
           `}
           {...props}
         />
-        {error && <p className="text-sm text-accent">{error}</p>}
+        {error && <p id={`${inputId}-error`} className="text-[13px] text-error">{error}</p>}
       </div>
     )
   },

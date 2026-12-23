@@ -13,6 +13,7 @@ import { findPerson, formatBirthday, suggestLabel } from '@/utils/contacts'
 import { useScrollLock } from '@/utils/use-scroll-lock'
 import { draftFrom, draftToPayload, isBlankDraft, PersonDraftFields, type PersonDraft } from './person-draft'
 import { errorText, FormError, NotesField, SheetHeader } from './sheet-parts'
+import { Cake } from 'lucide-react'
 
 interface AddressFormSheetProps {
   open: boolean
@@ -145,7 +146,7 @@ export function AddressFormSheet({
         ))}
         <NotesField value={fields.notes} onChange={(v) => setFields((f) => ({ ...f, notes: v }))} />
 
-        <p className="text-xs font-extrabold uppercase tracking-wide text-text-muted pt-2">People</p>
+        <p className="text-xs font-bold uppercase tracking-wide text-text-muted pt-2">People</p>
         {address
           ? address.people.map((p) => (
               <button
@@ -153,21 +154,21 @@ export function AddressFormSheet({
                 type="button"
                 onClick={() => onEditPerson?.(p)}
                 disabled={!onEditPerson}
-                className="text-left rounded-xl bg-text/5 px-4 py-3 font-semibold text-text disabled:cursor-default"
+                className="text-left rounded-xl bg-tint px-4 py-3 font-semibold text-text disabled:cursor-default"
               >
                 {p.name}
                 {p.birth_month !== null && (
-                  <span className="text-sm font-normal text-text-muted"> {'\u{1F382}'} {formatBirthday(p, true)}</span>
+                  <span className="text-sm font-normal text-text-muted"> <Cake size={14} strokeWidth={1.75} aria-hidden="true" className="inline -mt-0.5" /> {formatBirthday(p, true)}</span>
                 )}
               </button>
             ))
           : people.map((p) => (
-              <div key={p.key} className="flex flex-col gap-3 rounded-2xl border-2 border-text/10 p-4">
+              <div key={p.key} className="flex flex-col gap-3 rounded-2xl border border-edge p-4">
                 <PersonDraftFields draft={p} update={updatePerson(p.key)} />
                 <button
                   type="button"
                   onClick={() => setPeople((ps) => ps.filter((x) => x.key !== p.key))}
-                  className="self-start text-sm font-semibold text-accent"
+                  className="self-start text-sm font-semibold text-error"
                 >
                   Remove
                 </button>
@@ -175,7 +176,7 @@ export function AddressFormSheet({
             ))}
 
         {movingIn.length > 0 && (
-          <p className="rounded-xl bg-text/5 px-4 py-3 text-sm text-text-muted">
+          <p className="rounded-xl bg-tint px-4 py-3 text-sm text-text-muted">
             Moving in: <span className="font-semibold text-text">{movingIn.join(', ')}</span>
           </p>
         )}

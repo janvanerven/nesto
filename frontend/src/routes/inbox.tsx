@@ -1,7 +1,7 @@
 import { createFileRoute, Navigate, useNavigate } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { useInbox, useMarkInboxRead, type InboxItem } from '@/api/inbox'
-import { Card } from '@/components/ui'
+import { Card, EmptyState } from '@/components/ui'
 
 export const Route = createFileRoute('/inbox')({
   component: InboxPage,
@@ -35,7 +35,7 @@ function InboxPage() {
   return (
     <div className="pb-4">
       <div className="flex items-center justify-between mt-2 mb-4">
-        <h1 className="text-2xl font-extrabold text-text">Inbox</h1>
+        <h1 className="text-2xl font-bold text-text">Inbox</h1>
         {!!inbox?.unread && (
           <button onClick={() => markRead.mutate(undefined)} className="text-sm font-semibold text-primary">
             Mark all read
@@ -48,12 +48,9 @@ function InboxPage() {
           {[1, 2, 3].map((i) => <div key={i} className="h-16 bg-surface rounded-[var(--radius-card)] animate-pulse" />)}
         </div>
       ) : !inbox?.items.length ? (
-        <Card className="text-center py-8">
-          <p className="font-semibold text-text">Nothing yet</p>
-          <p className="text-sm text-text-muted mt-1">
-            Reminders that are due, mentions and new notes on the Board show up here.
-          </p>
-        </Card>
+        <EmptyState title="Nothing new" place="terrace" cast="friends">
+          Reminders that are due, mentions and new notes on the Board show up here.
+        </EmptyState>
       ) : (
         <ul className="space-y-2">
           {inbox.items.map((item) => (

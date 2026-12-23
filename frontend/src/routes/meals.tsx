@@ -5,7 +5,7 @@ import { useHouseholds } from '@/api/households'
 import { useDeleteMeal, useMeals, useSaveMeal, type Meal, type MealInput, type MealSlot } from '@/api/meals'
 import { useShoppingLists } from '@/api/lists'
 import { useAiSettings } from '@/api/assistant'
-import { BottomSheet, Button, Card, Input } from '@/components/ui'
+import { BottomSheet, Button, Card, EmptyState, Input } from '@/components/ui'
 import { AddRecipeSheet } from '@/components/lists/add-recipe-sheet'
 import { addDaysISO, formatDateISO, mondayOf } from '@/utils/dates'
 
@@ -53,11 +53,11 @@ function MealsContent({ householdId }: { householdId: string }) {
   return (
     <div className="pb-4">
       <div className="flex items-center justify-between mt-2 mb-4">
-        <h1 className="text-2xl font-extrabold text-text">Meals</h1>
+        <h1 className="text-2xl font-bold text-text">Meals</h1>
         {weekStart !== formatDateISO(mondayOf(new Date())) && (
           <button
             onClick={() => setWeekStart(formatDateISO(mondayOf(new Date())))}
-            className="px-3 py-1.5 rounded-full text-sm font-semibold bg-primary/10 text-primary"
+            className="px-3 py-1.5 rounded-md text-sm font-semibold bg-primary/10 text-primary"
           >
             This week
           </button>
@@ -65,16 +65,16 @@ function MealsContent({ householdId }: { householdId: string }) {
       </div>
 
       <div className="flex items-center justify-between mb-4">
-        <button aria-label="Previous week" onClick={() => setWeekStart(addDaysISO(weekStart, -7))} className="w-10 h-10 rounded-full bg-text/5 text-text text-lg">‹</button>
+        <button aria-label="Previous week" onClick={() => setWeekStart(addDaysISO(weekStart, -7))} className="w-10 h-10 rounded-full bg-tint text-text text-lg">‹</button>
         <p className="font-semibold text-text">
           {label(days[0], { day: 'numeric', month: 'short' })} – {label(days[6], { day: 'numeric', month: 'short' })}
         </p>
-        <button aria-label="Next week" onClick={() => setWeekStart(addDaysISO(weekStart, 7))} className="w-10 h-10 rounded-full bg-text/5 text-text text-lg">›</button>
+        <button aria-label="Next week" onClick={() => setWeekStart(addDaysISO(weekStart, 7))} className="w-10 h-10 rounded-full bg-tint text-text text-lg">›</button>
       </div>
 
       <div className={`space-y-3 ${isLoading ? 'opacity-60' : ''}`}>
         {days.map((day) => (
-          <Card key={day} className={day === today ? 'border-2 border-primary/40' : ''}>
+          <Card key={day} className={day === today ? 'border-primary' : ''}>
             <div className="flex items-center justify-between mb-1">
               <p className="font-bold text-text">
                 {label(day, { weekday: 'long' })}
@@ -103,7 +103,7 @@ function MealsContent({ householdId }: { householdId: string }) {
                       <div className="flex flex-col items-end gap-1 shrink-0 text-sm">
                         <a href={meal.recipe_url} target="_blank" rel="noopener noreferrer" className="text-primary font-medium">Recipe</a>
                         {canShop && (
-                          <button onClick={() => setShopFor(meal)} className="text-secondary font-medium">Shop for it</button>
+                          <button onClick={() => setShopFor(meal)} className="text-primary font-medium">Shop for it</button>
                         )}
                       </div>
                     )}
@@ -114,6 +114,12 @@ function MealsContent({ householdId }: { householdId: string }) {
           </Card>
         ))}
       </div>
+
+      {!isLoading && meals.length === 0 && (
+        <EmptyState title="Nothing on the menu this week" place="market">
+          One small job first: pick a day and tap + Add.
+        </EmptyState>
+      )}
 
       <MealSheet
         draft={draft}
@@ -172,7 +178,7 @@ function MealForm({ draft, onSave, onDelete, isPending }: {
             type="button"
             aria-pressed={slot === s.value}
             onClick={() => setSlot(s.value)}
-            className={`flex-1 py-2 rounded-xl text-sm font-medium transition-all ${slot === s.value ? 'bg-primary text-white' : 'bg-text/5 text-text-muted'}`}
+            className={`flex-1 py-2 rounded-xl text-sm font-medium transition-colors ${slot === s.value ? 'bg-primary text-on-primary' : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'}`}
           >
             {s.label}
           </button>
@@ -230,7 +236,7 @@ function ShopForMeal({ householdId, meal, onClose }: { householdId: string; meal
         ) : (
           <div className="space-y-2">
             {choices.map((list) => (
-              <button key={list.id} onClick={() => setListId(list.id)} className="w-full text-left px-4 py-3 rounded-xl bg-text/5 font-medium text-text">
+              <button key={list.id} onClick={() => setListId(list.id)} className="w-full text-left px-4 py-3 rounded-xl bg-tint font-medium text-text">
                 {list.name}
               </button>
             ))}

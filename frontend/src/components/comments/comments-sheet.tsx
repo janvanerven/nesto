@@ -190,7 +190,7 @@ export function CommentsSheet({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 bg-black/40 z-50"
+            className="fixed inset-0 bg-[#10182066] z-50"
             onClick={onClose}
           />
 
@@ -216,7 +216,7 @@ export function CommentsSheet({
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2.5"
+                  strokeWidth="1.75"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   className="w-5 h-5"
@@ -237,7 +237,7 @@ export function CommentsSheet({
 
               {/* Comment count badge */}
               {comments.length > 0 && (
-                <span className="flex-shrink-0 px-2 py-0.5 rounded-full bg-primary/12 text-primary text-xs font-semibold">
+                <span className="flex-shrink-0 px-2 py-0.5 rounded-md bg-primary/12 text-primary text-xs font-semibold">
                   {comments.length}
                 </span>
               )}
@@ -267,7 +267,7 @@ export function CommentsSheet({
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth="1.5"
+                      strokeWidth="1.75"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       className="w-5 h-5 text-text-muted"
@@ -320,8 +320,8 @@ export function CommentsSheet({
                             className={`
                               relative px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed break-words
                               ${isOwn
-                                ? 'bg-primary text-white rounded-tr-sm'
-                                : 'bg-surface text-text rounded-tl-sm shadow-[var(--shadow-card)]'
+                                ? 'bg-primary text-on-primary rounded-tr-sm'
+                                : 'bg-surface text-text rounded-tl-sm border border-line'
                               }
                             `}
                           >
@@ -337,10 +337,10 @@ export function CommentsSheet({
                                 className="
                                   absolute -top-2 -right-2
                                   w-6 h-6 rounded-full
-                                  bg-surface shadow-md border border-text/8
+                                  bg-surface border border-text/8
                                   flex items-center justify-center
-                                  text-text-muted hover:text-accent
-                                  transition-all duration-150
+                                  text-text-muted hover:text-error
+                                  transition-colors duration-150
                                   opacity-0 group-hover:opacity-100 focus:opacity-100
                                   scale-90 group-hover:scale-100 focus:scale-100
                                 "
@@ -349,7 +349,7 @@ export function CommentsSheet({
                                   viewBox="0 0 24 24"
                                   fill="none"
                                   stroke="currentColor"
-                                  strokeWidth="2"
+                                  strokeWidth="1.75"
                                   strokeLinecap="round"
                                   strokeLinejoin="round"
                                   className="w-3 h-3"
@@ -453,10 +453,10 @@ export function CommentsSheet({
                     aria-label="Comment text"
                     className="
                       w-full px-4 py-2.5 rounded-[var(--radius-input)]
-                      border-2 border-text/10 bg-surface text-text text-sm
+                      border border-edge bg-surface text-text text-sm
                       placeholder:text-text-muted/50
-                      focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20
-                      transition-all duration-200
+                     
+                      transition-colors duration-200
                       resize-none overflow-hidden min-h-[2.75rem] max-h-36
                       leading-relaxed
                     "
@@ -480,13 +480,13 @@ export function CommentsSheet({
                   disabled={!text.trim() || createComment.isPending}
                   aria-label="Send comment"
                   className="
-                    flex-shrink-0 w-10 h-10 rounded-full
-                    bg-gradient-to-br from-primary to-primary-light
-                    text-white
+                    flex-shrink-0 w-10 h-10 rounded-lg
+                    bg-primary
+                    text-on-primary
                     flex items-center justify-center
-                    shadow-md hover:shadow-lg
+                   
                     disabled:opacity-40 disabled:pointer-events-none
-                    transition-all duration-200
+                    transition-colors duration-200
                     active:scale-95
                   "
                 >
@@ -494,14 +494,14 @@ export function CommentsSheet({
                     <motion.div
                       animate={{ rotate: 360 }}
                       transition={{ duration: 0.8, repeat: Infinity, ease: 'linear' }}
-                      className="w-4 h-4 border-2 border-white border-t-transparent rounded-full"
+                      className="w-4 h-4 border-2 border-on-primary border-t-transparent rounded-full"
                     />
                   ) : (
                     <svg
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth="2.5"
+                      strokeWidth="1.75"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       className="w-4 h-4 translate-x-[1px]"

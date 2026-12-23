@@ -54,6 +54,13 @@ export function formatBirthday(
   return withYear && p.birth_year !== null ? `${base} ${p.birth_year}` : base
 }
 
+/** "1940 – 2020", or "† 2020" when the birth year is unknown; null for the living. */
+export function lifeSpan(p: { birth_year: number | null; deceased_on?: string | null }): string | null {
+  if (!p.deceased_on) return null
+  const year = p.deceased_on.slice(0, 4)
+  return p.birth_year !== null ? `${p.birth_year} – ${year}` : `† ${year}`
+}
+
 export function findPerson(contacts: ContactsData, id: string): Person | undefined {
   return [...contacts.addresses.flatMap((a) => a.people), ...contacts.people_without_address].find((p) => p.id === id)
 }

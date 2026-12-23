@@ -6,7 +6,7 @@ import {
   downloadExpensesCsv, useDeleteExpense, useExpenses, useSaveExpense,
   type Expense, type ExpenseInput,
 } from '@/api/expenses'
-import { Avatar, BottomSheet, Button, Card, Fab, Input } from '@/components/ui'
+import { Avatar, BottomSheet, Button, Card, Fab, Input, EmptyState } from '@/components/ui'
 import { useToastStore } from '@/stores/toast-store'
 import { formatDateISO } from '@/utils/dates'
 import { formatMoney, parseAmount } from '@/utils/money'
@@ -42,17 +42,17 @@ function ExpensesContent({ householdId, me }: { householdId: string; me: string 
   const allSquare = !!data && data.settle.length === 0
 
   if (isLoading || !data) {
-    return <div className="pb-4"><h1 className="text-2xl font-extrabold text-text mt-2 mb-4">Expenses</h1><p className="text-text-muted">Loading…</p></div>
+    return <div className="pb-4"><h1 className="text-2xl font-bold text-text mt-2 mb-4">Expenses</h1><p className="text-text-muted">Loading…</p></div>
   }
 
   return (
     <div className="pb-24">
       <div className="flex items-center justify-between mt-2 mb-4">
-        <h1 className="text-2xl font-extrabold text-text">Expenses</h1>
+        <h1 className="text-2xl font-bold text-text">Expenses</h1>
         {data.expenses.length > 0 && (
           <button
             onClick={() => downloadExpensesCsv(householdId).catch((e: Error) => showToast(e.message, 'error'))}
-            className="px-3 py-1.5 rounded-full text-sm font-semibold bg-text/5 text-text-muted"
+            className="px-3 py-1.5 rounded-md text-sm font-semibold bg-surface text-text outline outline-1 -outline-offset-1 outline-edge"
           >
             Export
           </button>
@@ -64,7 +64,7 @@ function ExpensesContent({ householdId, me }: { householdId: string; me: string 
           {mine > 0 ? 'You are owed' : mine < 0 ? 'You owe' : 'You are all square'}
         </p>
         {mine !== 0 && (
-          <p className={`text-3xl font-extrabold ${mine > 0 ? 'text-secondary' : 'text-accent'}`}>{money(Math.abs(mine))}</p>
+          <p className={`text-3xl font-bold ${mine > 0 ? 'text-primary' : 'text-error'}`}>{money(Math.abs(mine))}</p>
         )}
         {members.length > 1 && (
           <ul className="mt-3 space-y-2">
@@ -74,7 +74,7 @@ function ExpensesContent({ householdId, me }: { householdId: string; me: string 
                 <li key={b.user_id} className="flex items-center gap-2 text-sm">
                   <Avatar name={member?.display_name ?? '?'} src={member?.avatar_url} size="sm" />
                   <span className="flex-1 text-text">{nameOf(b.user_id)}</span>
-                  <span className={b.balance_cents > 0 ? 'text-secondary font-semibold' : b.balance_cents < 0 ? 'text-accent font-semibold' : 'text-text-muted'}>
+                  <span className={b.balance_cents > 0 ? 'text-primary font-semibold' : b.balance_cents < 0 ? 'text-error font-semibold' : 'text-text-muted'}>
                     {b.balance_cents > 0 ? `is owed ${money(b.balance_cents)}` : b.balance_cents < 0 ? `owes ${money(-b.balance_cents)}` : 'square'}
                   </span>
                 </li>
@@ -113,7 +113,9 @@ function ExpensesContent({ householdId, me }: { householdId: string; me: string 
 
       <h2 className="text-lg font-bold text-text mb-2">Recent</h2>
       {data.expenses.length === 0 ? (
-        <Card><p className="text-text-muted text-sm">Nothing yet. Add what someone paid for and Nesto keeps track of who owes whom.</p></Card>
+        <EmptyState title="Nothing to count yet" place="market" cast="ilse">
+          Add what someone paid for and Ilse keeps track of who owes whom.
+        </EmptyState>
       ) : (
         <div className="space-y-2">
           {data.expenses.map((e) => {
@@ -211,7 +213,7 @@ function ExpenseForm({ editing, members, me, currency, isPending, onSave, onDele
   const name = (m: HouseholdMember) => (m.id === me ? 'You' : m.first_name || m.display_name.split(' ')[0])
   const people = (selected: (id: string) => boolean, onPick: (id: string) => void, labelText: string) => (
     <div>
-      <label className="text-sm font-medium text-text-muted mb-2 block">{labelText}</label>
+      <label className="text-sm font-bold text-text mb-2 block">{labelText}</label>
       <div className="flex gap-3 overflow-x-auto py-1">
         {members.map((m) => (
           <button
@@ -219,7 +221,7 @@ function ExpenseForm({ editing, members, me, currency, isPending, onSave, onDele
             type="button"
             aria-pressed={selected(m.id)}
             onClick={() => onPick(m.id)}
-            className={`flex flex-col items-center gap-1 min-w-[3.5rem] transition-all ${selected(m.id) ? 'opacity-100 scale-105' : 'opacity-40'}`}
+            className={`flex flex-col items-center gap-1 min-w-[3.5rem] transition-colors ${selected(m.id) ? 'opacity-100 scale-105' : 'opacity-40'}`}
           >
             <Avatar name={m.display_name} src={m.avatar_url} size="sm" ring={selected(m.id)} />
             <span className="text-xs text-text-muted truncate max-w-[4rem]">{name(m)}</span>
@@ -275,7 +277,7 @@ function ExpenseForm({ editing, members, me, currency, isPending, onSave, onDele
                       placeholder="0.00"
                       value={exactShares[m.id] ?? ''}
                       onChange={(e) => setExactShares({ ...exactShares, [m.id]: e.target.value })}
-                      className="w-28 h-10 px-3 rounded-xl border-2 border-text/10 bg-surface text-text text-base text-right focus:outline-none focus:border-primary"
+                      className="w-28 h-10 px-3 rounded-xl border border-edge bg-surface text-text text-base text-right"
                     />
                   </div>
                 ))}
@@ -284,7 +286,7 @@ function ExpenseForm({ editing, members, me, currency, isPending, onSave, onDele
           </>
         )}
       <Input label="Date" type="date" value={day} onChange={(e) => setDay(e.target.value)} required />
-      {problem && <p className="text-sm text-accent" role="alert">{problem}</p>}
+      {problem && <p className="text-sm text-error" role="alert">{problem}</p>}
       <div className="flex gap-3">
         {expense && (
           <Button

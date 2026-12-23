@@ -1,3 +1,5 @@
+import { TOWN_COLORS } from '@/utils/palette'
+
 interface AvatarProps {
   src?: string | null
   name: string
@@ -18,14 +20,16 @@ function getInitials(name: string): string {
 }
 
 function hashColor(name: string): string {
-  const colors = ['#6C5CE7', '#00CEC9', '#FF6B6B', '#00B894', '#FDCB6E', '#E84393', '#0984E3']
+  const colors = TOWN_COLORS
   let hash = 0
   for (const char of name) hash = char.charCodeAt(0) + ((hash << 5) - hash)
   return colors[Math.abs(hash) % colors.length]
 }
 
-export function Avatar({ src, name, size = 'md', ringColor, ring: showRing = true }: AvatarProps) {
+export function Avatar({ src, name, size = 'md', ringColor, ring: _ring }: Readonly<AvatarProps>) {
+  // A ring only when a caller asks for a colour (e.g. a calendar's); otherwise flat
   const ring = ringColor || hashColor(name)
+  const showRing = !!ringColor
 
   return (
     <div

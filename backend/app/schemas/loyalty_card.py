@@ -12,7 +12,7 @@ class LoyaltyCardCreate(BaseModel):
     store_name: str = Field(min_length=1, max_length=200)
     barcode_number: str = Field(min_length=1, max_length=500)
     barcode_format: BarcodeFormat
-    color: str = Field(default="#6C5CE7", pattern=r"^#[0-9A-Fa-f]{6}$")
+    color: str = Field(default="#516641", pattern=r"^#[0-9A-Fa-f]{6}$")
 
 
 class LoyaltyCardUpdate(BaseModel):

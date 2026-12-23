@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useAssistant, type ChatMessage, type Proposal } from '@/api/assistant'
 import { ProposalCard } from './proposal-card'
+import { Send } from 'lucide-react'
+import { Mascot } from '@/components/ui'
 
 const MAX_MESSAGE_CHARS = 4000
 // Server-side transcript limits
@@ -123,14 +125,15 @@ export function AssistantBox({ householdId }: { householdId: string }) {
 
   return (
     <section className="mb-6">
-      <div className="relative rounded-[var(--radius-card)] p-[2px] bg-gradient-to-br from-primary via-primary-light to-secondary shadow-[var(--shadow-card)]">
+      <div className="rounded-[var(--radius-card)] border border-edge bg-surface focus-within:border-primary">
         <form
-          className="flex items-end gap-2 bg-surface rounded-[calc(var(--radius-card)-2px)] p-2 pl-4"
+          className="flex items-end gap-2 p-2"
           onSubmit={(e) => {
             e.preventDefault()
             send()
           }}
         >
+          <Mascot who="celeste" size={40} />
           <textarea
             ref={textareaRef}
             value={text}
@@ -144,25 +147,22 @@ export function AssistantBox({ householdId }: { householdId: string }) {
             rows={1}
             maxLength={MAX_MESSAGE_CHARS}
             enterKeyHint="send"
-            placeholder="Add a birthday, reminder, event…"
-            aria-label="Ask the assistant"
-            className="flex-1 resize-none bg-transparent py-2 text-base leading-6 text-text placeholder:text-text-muted/60 focus:outline-none overflow-y-auto"
+            placeholder="Tell Céleste what to note down…"
+            aria-label="Ask Céleste, the assistant"
+            className="flex-1 resize-none bg-transparent py-2 text-base leading-6 text-text placeholder:text-text-muted overflow-y-auto"
           />
-          <motion.button
+          <button
             type="submit"
-            whileTap={{ scale: 0.9 }}
             disabled={!canSend}
             aria-label="Send"
-            className="shrink-0 w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-r from-primary to-primary-light text-white shadow-md disabled:opacity-40 disabled:pointer-events-none"
+            className="shrink-0 w-10 h-10 rounded-lg flex items-center justify-center bg-primary text-on-primary disabled:opacity-45 disabled:pointer-events-none"
           >
             {pending ? (
-              <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+              <span className="w-4 h-4 border-2 border-on-primary/40 border-t-on-primary rounded-full animate-spin" />
             ) : (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M12 19V5M5 12l7-7 7 7" />
-              </svg>
+              <Send size={18} strokeWidth={1.75} aria-hidden="true" />
             )}
-          </motion.button>
+          </button>
         </form>
       </div>
 
@@ -180,15 +180,16 @@ export function AssistantBox({ householdId }: { householdId: string }) {
                 <p className="text-xs text-text-muted">Older messages were dropped</p>
               )}
               {pending && (
-                <p className="text-sm font-medium text-text-muted animate-pulse">Thinking…</p>
+                <p className="text-sm text-text-muted animate-pulse">Céleste is thinking…</p>
               )}
               {!pending && reply && (
-                <p className="text-sm font-medium text-text bg-primary/10 rounded-2xl rounded-tl-sm px-4 py-2.5 whitespace-pre-wrap">
-                  {reply}
-                </p>
+                <div className="bg-tint rounded-2xl px-4 py-3">
+                  <p className="eyebrow mb-1">Céleste</p>
+                  <p className="text-sm text-text whitespace-pre-wrap">{reply}</p>
+                </div>
               )}
               {error && (
-                <p className="text-sm font-medium text-accent bg-accent/10 rounded-2xl px-4 py-2.5" role="alert">
+                <p className="text-sm text-error border border-error rounded-2xl px-4 py-2.5" role="alert">
                   {error}
                 </p>
               )}

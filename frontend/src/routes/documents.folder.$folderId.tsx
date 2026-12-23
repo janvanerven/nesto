@@ -19,7 +19,7 @@ function FolderPage() {
 
   return (
     <div className="pb-4">
-      <h1 className="text-2xl font-extrabold text-text mt-2 mb-4">Documents</h1>
+      <h1 className="text-2xl font-bold text-text mt-2 mb-4">Documents</h1>
       <FolderContents householdId={householdId} folderId={folderId} />
     </div>
   )

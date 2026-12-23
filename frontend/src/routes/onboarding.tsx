@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Button, Card, Input } from '@/components/ui'
 import { clearPendingInvite, pendingInvite, useCreateHousehold, useHouseholds, useJoinHousehold } from '@/api/households'
 import { useCurrentUser, useUpdateUser } from '@/api/user'
+import bas from '@/assets/mascots/bas-figure.webp'
 
 export const Route = createFileRoute('/onboarding')({
   component: OnboardingPage,
@@ -86,8 +87,10 @@ function FirstNameStep({ onComplete }: { onComplete: () => void }) {
       onSubmit={handleSubmit}
       className="flex flex-col gap-4"
     >
-      <h1 className="text-3xl font-extrabold text-text mb-1">Welcome to Nesto!</h1>
-      <p className="text-text-muted mb-4">What should we call you?</p>
+      <img src={bas} alt="" className="h-36 w-auto self-start" />
+      <p className="eyebrow">Bas</p>
+      <h1 className="text-2xl font-bold text-text -mt-2">Welcome to Nesto</h1>
+      <p className="text-text-muted mb-2">One small job first. What should we call you?</p>
       <Input
         label="Your first name"
         placeholder="e.g. Jan"
@@ -98,7 +101,7 @@ function FirstNameStep({ onComplete }: { onComplete: () => void }) {
       <Button type="submit" disabled={!name.trim() || updateUser.isPending}>
         {updateUser.isPending ? 'Saving...' : 'Continue'}
       </Button>
-      {error && <p className="text-sm text-accent text-center">{error}</p>}
+      {error && <p className="text-sm text-error text-center">{error}</p>}
     </motion.form>
   )
 }
@@ -110,15 +113,17 @@ function HouseholdStep({ onSelect }: { onSelect: (m: 'create' | 'join') => void 
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0 }}
     >
-      <h1 className="text-3xl font-extrabold text-text mb-2">Set up your home</h1>
-      <p className="text-text-muted mb-8">Create a new household or join one.</p>
+      <img src={bas} alt="" className="h-36 w-auto mb-4" />
+      <p className="eyebrow mb-2">Bas</p>
+      <h1 className="text-2xl font-bold text-text mb-1">Let’s set up your home</h1>
+      <p className="text-text-muted mb-6">Start a new household, or join one you were invited to.</p>
       <div className="flex flex-col gap-3">
         <Card interactive onClick={() => onSelect('create')}>
-          <p className="font-semibold text-lg">Create a new household</p>
+          <p className="font-bold text-text">Create a new household</p>
           <p className="text-sm text-text-muted mt-1">Start fresh and invite others</p>
         </Card>
         <Card interactive onClick={() => onSelect('join')}>
-          <p className="font-semibold text-lg">Join with an invite code</p>
+          <p className="font-bold text-text">Join with an invite code</p>
           <p className="text-sm text-text-muted mt-1">Someone shared a code with you</p>
         </Card>
       </div>
@@ -165,7 +170,7 @@ function CreateHousehold({ onBack }: { onBack: () => void }) {
       <Button variant="ghost" type="button" onClick={onBack}>
         Back
       </Button>
-      {error && <p className="text-sm text-accent text-center">{error}</p>}
+      {error && <p className="text-sm text-error text-center">{error}</p>}
     </motion.form>
   )
 }
@@ -200,7 +205,7 @@ function JoinHousehold({ onBack }: { onBack: () => void }) {
     >
       {fromLink && (
         <div>
-          <h1 className="text-3xl font-extrabold text-text mb-1">You're invited</h1>
+          <h1 className="text-2xl font-bold text-text mb-1">You’re invited</h1>
           <p className="text-text-muted">Join the household you were invited to.</p>
         </div>
       )}
@@ -219,7 +224,7 @@ function JoinHousehold({ onBack }: { onBack: () => void }) {
       <Button variant="ghost" type="button" onClick={onBack}>
         Back
       </Button>
-      {error && <p className="text-sm text-accent text-center">{error}</p>}
+      {error && <p className="text-sm text-error text-center">{error}</p>}
     </motion.form>
   )
 }

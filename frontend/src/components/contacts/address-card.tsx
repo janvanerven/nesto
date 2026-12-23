@@ -2,16 +2,17 @@ import { Link } from '@tanstack/react-router'
 import { Card } from '@/components/ui'
 import type { ContactAddress, Person } from '@/api/contacts'
 import { formatBirthday } from '@/utils/contacts'
+import { Cake } from 'lucide-react'
 
 export function singleLineAddress(a: Pick<ContactAddress, 'street' | 'postcode' | 'city'>): string {
   return [a.street, `${a.postcode} ${a.city}`.trim()].filter((s) => s.trim() !== '').join(', ')
 }
 
 export function PersonChip({ person }: { person: Person }) {
-  const birthday = formatBirthday(person)
+  const birthday = person.deceased_on ? null : formatBirthday(person)
   return (
     <span
-      className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
+      className="px-2.5 py-0.5 rounded-md text-xs font-semibold"
       style={
         birthday
           ? { backgroundColor: 'color-mix(in srgb, var(--color-birthday) 15%, transparent)', color: 'var(--color-birthday)' }
@@ -19,7 +20,8 @@ export function PersonChip({ person }: { person: Person }) {
       }
     >
       {person.name}
-      {birthday && ` \u{1F382} ${birthday}`}
+      {person.deceased_on && ' †'}
+      {birthday && <> <Cake size={12} strokeWidth={1.75} aria-hidden="true" className="inline -mt-0.5" /> {birthday}</>}
     </span>
   )
 }

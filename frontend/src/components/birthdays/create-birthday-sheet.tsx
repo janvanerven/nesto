@@ -1,7 +1,6 @@
-import { motion, AnimatePresence } from 'framer-motion'
 import { afterSubmit } from '@/utils/submit'
 import { useEffect, useRef, useState } from 'react'
-import { Button } from '@/components/ui'
+import { Button, BottomSheet, SheetTitle } from '@/components/ui'
 import type { BirthdayCreate } from '@/api/birthdays'
 import { BirthdayFormFields, MAX_DAYS } from './birthday-form'
 import { useScrollLock } from '@/utils/use-scroll-lock'
@@ -66,50 +65,27 @@ export function CreateBirthdaySheet({ open, onClose, onSubmit, isPending, initia
   }
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/30 z-40"
-            onClick={onClose}
-          />
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            onAnimationComplete={(def: { y?: string | number }) => {
-              if (def.y === 0) nameRef.current?.focus()
-            }}
-            className="fixed bottom-0 left-0 right-0 bg-surface rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] z-50 max-w-lg mx-auto max-h-[85vh] overflow-y-auto"
-          >
-            <div className="w-12 h-1.5 bg-text/10 rounded-full mx-auto mb-6" />
-            <h2 className="text-xl font-bold text-text mb-4">Add birthday</h2>
+    <BottomSheet open={open} onClose={onClose} onOpened={() => nameRef.current?.focus()}>
+      <SheetTitle>Add birthday</SheetTitle>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <BirthdayFormFields
-                personName={personName}
-                setPersonName={setPersonName}
-                birthMonth={birthMonth}
-                setBirthMonth={setBirthMonth}
-                birthDay={birthDay}
-                setBirthDay={setBirthDay}
-                birthYearStr={birthYearStr}
-                setBirthYearStr={setBirthYearStr}
-                yearError={yearError}
-                nameRef={nameRef}
-              />
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <BirthdayFormFields
+          personName={personName}
+          setPersonName={setPersonName}
+          birthMonth={birthMonth}
+          setBirthMonth={setBirthMonth}
+          birthDay={birthDay}
+          setBirthDay={setBirthDay}
+          birthYearStr={birthYearStr}
+          setBirthYearStr={setBirthYearStr}
+          yearError={yearError}
+          nameRef={nameRef}
+        />
 
-              <Button type="submit" disabled={isPending || !personName.trim()}>
-                {isPending ? 'Adding...' : 'Add birthday'}
-              </Button>
-            </form>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+        <Button type="submit" disabled={isPending || !personName.trim()}>
+          {isPending ? 'Adding...' : 'Add birthday'}
+        </Button>
+      </form>
+    </BottomSheet>
   )
 }

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Button, Input } from '@/components/ui'
 import { useCreateCalendarConnection } from '@/api/calendar-sync'
 import { useScrollLock } from '@/utils/use-scroll-lock'
+import { TOWN_COLORS } from '@/utils/palette'
 
 interface AddCalendarSheetProps {
   open: boolean
@@ -15,7 +16,8 @@ const PROVIDERS = [
   { value: 'caldav', label: 'Other', hint: 'https://...' },
 ] as const
 
-const COLORS = ['#6C5CE7', '#00CEC9', '#FF6B6B', '#FDCB6E', '#00B894', '#E17055', '#0984E3', '#A29BFE']
+// Sage is Nesto's own events; start synced calendars on the next colour
+const COLORS: readonly string[] = TOWN_COLORS.slice(1, 9)
 
 export function AddCalendarSheet({ open, onClose }: AddCalendarSheetProps) {
   useScrollLock(open)
@@ -83,7 +85,7 @@ export function AddCalendarSheet({ open, onClose }: AddCalendarSheetProps) {
       {open && (
         <>
           <motion.div
-            className="fixed inset-0 bg-black/30 z-40"
+            className="fixed inset-0 bg-[#10182066] z-40"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -94,9 +96,9 @@ export function AddCalendarSheet({ open, onClose }: AddCalendarSheetProps) {
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed bottom-0 left-0 right-0 bg-surface rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] z-50 max-w-lg mx-auto max-h-[85vh] overflow-y-auto"
+            className="fixed bottom-0 left-0 right-0 bg-background border-t border-line rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] z-50 max-w-lg mx-auto max-h-[85vh] overflow-y-auto"
           >
-            <div className="w-12 h-1.5 bg-text/10 rounded-full mx-auto mb-6" />
+            <div className="w-10 h-1 bg-line rounded-full mx-auto mb-5" />
 
             {step === 'url' && (
               <>
@@ -111,10 +113,10 @@ export function AddCalendarSheet({ open, onClose }: AddCalendarSheetProps) {
                         setProvider(p.value)
                         if (p.value === 'icloud') setServerUrl(p.hint)
                       }}
-                      className={`flex-1 py-2 rounded-xl text-sm font-medium transition-all ${
+                      className={`flex-1 py-2 rounded-xl text-sm font-medium transition-colors ${
                         provider === p.value
-                          ? 'bg-primary text-white shadow-md'
-                          : 'bg-text/5 text-text-muted'
+                          ? 'bg-primary text-on-primary'
+                          : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
                       }`}
                     >
                       {p.label}
@@ -123,7 +125,7 @@ export function AddCalendarSheet({ open, onClose }: AddCalendarSheetProps) {
                 </div>
 
                 {provider === 'icloud' && (
-                  <div className="bg-warning/10 rounded-xl p-3 mb-4">
+                  <div className="bg-accent/10 rounded-xl p-3 mb-4">
                     <p className="text-xs text-text-muted">
                       iCloud requires an <strong>app-specific password</strong>. Generate one at{' '}
                       <span className="text-primary">appleid.apple.com</span> under Sign-In and Security.
@@ -157,7 +159,7 @@ export function AddCalendarSheet({ open, onClose }: AddCalendarSheetProps) {
                   />
                 </div>
 
-                {error && <p className="text-xs text-accent mt-2">{error}</p>}
+                {error && <p className="text-xs text-error mt-2">{error}</p>}
 
                 <Button className="w-full mt-4" onClick={handleValidate}>
                   Next
@@ -183,7 +185,7 @@ export function AddCalendarSheet({ open, onClose }: AddCalendarSheetProps) {
                     <button
                       key={c}
                       onClick={() => setColor(c)}
-                      className={`w-8 h-8 rounded-full transition-all ${
+                      className={`w-8 h-8 rounded-full transition-colors ${
                         color === c ? 'ring-2 ring-offset-2 ring-primary' : ''
                       }`}
                       style={{ backgroundColor: c }}
@@ -191,7 +193,7 @@ export function AddCalendarSheet({ open, onClose }: AddCalendarSheetProps) {
                   ))}
                 </div>
 
-                {error && <p className="text-xs text-accent mt-3">{error}</p>}
+                {error && <p className="text-xs text-error mt-3">{error}</p>}
 
                 <div className="flex gap-2 mt-6">
                   <Button variant="ghost" className="flex-1" onClick={() => setStep('url')}>

@@ -1,11 +1,13 @@
 import type { Person } from '@/api/contacts'
-import { formatBirthday } from '@/utils/contacts'
+import { formatBirthday, lifeSpan } from '@/utils/contacts'
+import { Cake } from 'lucide-react'
 
 /** onEdit makes the name line a button that opens the person for editing. */
 export function PersonRow({ person, onEdit }: { person: Person; onEdit?: () => void }) {
   const birthday = formatBirthday(person, true)
+  const span = lifeSpan(person)
   return (
-    <div className="py-3 border-t border-text/10 first:border-t-0 first:pt-0 last:pb-0">
+    <div className="py-3 border-t border-line first:border-t-0 first:pt-0 last:pb-0">
       <button
         type="button"
         onClick={onEdit}
@@ -13,9 +15,14 @@ export function PersonRow({ person, onEdit }: { person: Person; onEdit?: () => v
         className="w-full flex items-center justify-between gap-3 text-left disabled:cursor-default"
       >
         <span className="font-semibold text-text truncate">{person.name}</span>
-        {birthday && (
+        {span ? (
           <span className="shrink-0 text-sm text-text-muted">
-            {'\u{1F382}'} {birthday}
+            {span}
+            {person.age !== null && ` (${person.age})`}
+          </span>
+        ) : birthday && (
+          <span className="shrink-0 text-sm text-text-muted">
+            <Cake size={14} strokeWidth={1.75} aria-hidden="true" className="inline -mt-0.5" /> {birthday}
             {person.age !== null && ` (${person.age})`}
           </span>
         )}
@@ -36,8 +43,8 @@ export function PersonRow({ person, onEdit }: { person: Person; onEdit?: () => v
         </p>
       )}
       {person.notes && (
-        <p className="mt-2 rounded-xl bg-accent/10 px-3 py-2 text-sm text-text whitespace-pre-wrap">
-          {'\u{1F4DD}'} {person.notes}
+        <p className="mt-2 rounded-xl bg-tint px-3 py-2 text-sm text-text whitespace-pre-wrap">
+          {person.notes}
         </p>
       )}
     </div>

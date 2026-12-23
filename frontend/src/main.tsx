@@ -6,7 +6,6 @@ import { AuthProvider } from '@/auth/provider'
 import { capturePendingInvite } from '@/api/households'
 import { onCacheRestored, persistOptions, queryClient } from '@/offline/query-client'
 import { routeTree } from './routeTree.gen'
-import '@fontsource-variable/outfit'
 import '@/styles/index.css'
 
 declare module '@tanstack/react-query' {

@@ -1,7 +1,6 @@
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { useState, useMemo } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
 import { useHouseholds } from '@/api/households'
 import { useBirthdays, useCreateBirthday, useUpdateBirthday, useDeleteBirthday } from '@/api/birthdays'
 import type { Birthday } from '@/api/birthdays'
@@ -11,7 +10,7 @@ import { PersonSheet } from '@/components/contacts/person-sheet'
 import { BirthdayCard } from '@/components/birthdays/birthday-card'
 import { CreateBirthdaySheet } from '@/components/birthdays/create-birthday-sheet'
 import { EditBirthdaySheet } from '@/components/birthdays/edit-birthday-sheet'
-import { Fab, Card } from '@/components/ui'
+import { Fab, EmptyState } from '@/components/ui'
 
 export const Route = createFileRoute('/birthdays/')({
   component: BirthdaysPage,
@@ -79,51 +78,50 @@ function BirthdaysContent({
   const { data: contacts } = useContacts(householdId)
   const [personSheet, setPersonSheet] = useState<{ open: boolean; person?: Person }>({ open: false })
 
+  // The living by who is next; those who passed away in their own section below
   const sorted = useMemo(
-    () => (birthdays ? sortByUpcoming(birthdays) : []),
+    () => (birthdays ? sortByUpcoming(birthdays.filter((b) => !b.deceased_on)) : []),
     [birthdays],
+  )
+  const remembered = useMemo(
+    () => (birthdays ? sortByUpcoming(birthdays.filter((b) => b.deceased_on)) : []),
+    [birthdays],
+  )
+
+  const isEmpty = !sorted.length && !remembered.length
+  const card = (birthday: Birthday) => (
+    <BirthdayCard
+      key={birthday.id}
+      birthday={birthday}
+      onClick={() => setEditBirthday(birthday)}
+      contact={contacts && findPerson(contacts, birthday.id)}
+      onOpenPerson={(person) => setPersonSheet({ open: true, person })}
+    />
   )
 
   return (
     <div className="pb-4">
-      <h1 className="text-2xl font-extrabold text-text mt-2 mb-4">Birthdays</h1>
+      <h1 className="text-2xl font-bold text-text mt-2 mb-4">Birthdays</h1>
 
-      {isLoading ? (
+      {isLoading && (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
             <div key={i} className="h-20 bg-surface rounded-[var(--radius-card)] animate-pulse" />
           ))}
         </div>
-      ) : !sorted.length ? (
-        <Card className="text-center py-8">
-          <p className="text-4xl mb-3">{'\u{1F382}'}</p>
-          <p className="font-semibold text-text">No birthdays yet</p>
-          <p className="text-sm text-text-muted mt-1">Tap + to add your first birthday.</p>
-        </Card>
-      ) : (
-        <motion.div className="space-y-3">
-          <AnimatePresence>
-            {sorted.map((birthday, i) => (
-              <motion.div
-                key={birthday.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                transition={{ delay: i * 0.05 }}
-              >
-                <BirthdayCard
-                  birthday={birthday}
-                  onClick={() => setEditBirthday(birthday)}
-                  contact={contacts && findPerson(contacts, birthday.id)}
-                  onOpenPerson={(person) => setPersonSheet({ open: true, person })}
-                />
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </motion.div>
+      )}
+      {!isLoading && isEmpty && (
+        <EmptyState title="No birthdays yet" place="park" cast="bas-ilse">Tap + to add the first one.</EmptyState>
+      )}
+      {!isLoading && !isEmpty && (
+        <div className="space-y-3">
+          {sorted.map(card)}
+          {remembered.length > 0 && <h2 className="text-lg font-bold text-text pt-4">In memory</h2>}
+          {remembered.map(card)}
+        </div>
       )}
 
-      <Fab pulse={!sorted.length} onClick={() => setShowCreate(true)}>
+      <Fab pulse={isEmpty} onClick={() => setShowCreate(true)}>
         +
       </Fab>
 

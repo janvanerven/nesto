@@ -60,11 +60,11 @@ export function SuggestionsSheet({ open, onClose, householdId, listId }: Suggest
       {isLoading ? (
         <div className="space-y-2 mb-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-10 bg-text/5 rounded-xl animate-pulse" />
+            <div key={i} className="h-10 bg-tint rounded-xl animate-pulse" />
           ))}
         </div>
       ) : isError ? (
-        <p className="text-sm text-accent mb-4">Could not load suggestions.</p>
+        <p className="text-sm text-error mb-4">Could not load suggestions.</p>
       ) : !data?.enough_history ? (
         <p className="text-sm text-text-muted mb-4">Not enough history yet</p>
       ) : !hasItems ? (
@@ -89,7 +89,7 @@ export function SuggestionsSheet({ open, onClose, householdId, listId }: Suggest
       )}
 
       {addBulk.isError && (
-        <p className="text-sm text-accent mb-3">Could not add items. Try again.</p>
+        <p className="text-sm text-error mb-3">Could not add items. Try again.</p>
       )}
 
       <div className="flex gap-3 pb-4">

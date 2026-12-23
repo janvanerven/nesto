@@ -6,7 +6,7 @@ import { useContacts, type Person } from '@/api/contacts'
 import { AddressCard, PersonChip } from '@/components/contacts/address-card'
 import { AddressFormSheet } from '@/components/contacts/address-form-sheet'
 import { PersonSheet } from '@/components/contacts/person-sheet'
-import { Fab, Card, Input } from '@/components/ui'
+import { Fab, Card, Input, EmptyState } from '@/components/ui'
 import { matchesContactSearch } from '@/utils/contacts'
 
 export const Route = createFileRoute('/contacts/')({
@@ -41,7 +41,7 @@ function ContactsContent({ householdId }: { householdId: string }) {
 
   return (
     <div className="pb-4">
-      <h1 className="text-2xl font-extrabold text-text mt-2 mb-4">Contacts</h1>
+      <h1 className="text-2xl font-bold text-text mt-2 mb-4">Contacts</h1>
 
       <Input
         type="search"
@@ -59,11 +59,7 @@ function ContactsContent({ householdId }: { householdId: string }) {
           ))}
         </div>
       ) : isEmpty ? (
-        <Card className="text-center py-8">
-          <p className="text-4xl mb-3">{'\u{1F4D2}'}</p>
-          <p className="font-semibold text-text">No contacts yet</p>
-          <p className="text-sm text-text-muted mt-1">Tap + to add your first address.</p>
-        </Card>
+        <EmptyState title="No contacts yet" place="library">Tap + to add your first address.</EmptyState>
       ) : !addresses.length && !loose.length ? (
         <p className="text-center text-sm text-text-muted py-8">No contacts match your search.</p>
       ) : (
@@ -73,7 +69,7 @@ function ContactsContent({ householdId }: { householdId: string }) {
           ))}
           {loose.length > 0 && (
             <>
-              <h2 className="text-xs font-extrabold uppercase tracking-wide text-text-muted pt-2 px-1">
+              <h2 className="text-xs font-bold uppercase tracking-wide text-text-muted pt-2 px-1">
                 No address yet
               </h2>
               {loose.map((p) => (

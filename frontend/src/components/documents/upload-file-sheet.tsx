@@ -55,7 +55,7 @@ export function UploadFileSheet({ open, onClose, householdId, folderId }: Upload
       {open && (
         <>
           <motion.div
-            className="fixed inset-0 bg-black/30 z-40"
+            className="fixed inset-0 bg-[#10182066] z-40"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -66,9 +66,9 @@ export function UploadFileSheet({ open, onClose, householdId, folderId }: Upload
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed bottom-0 left-0 right-0 bg-surface rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] z-50 max-w-lg mx-auto max-h-[85vh] overflow-y-auto"
+            className="fixed bottom-0 left-0 right-0 bg-background border-t border-line rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] z-50 max-w-lg mx-auto max-h-[85vh] overflow-y-auto"
           >
-            <div className="w-12 h-1.5 bg-text/10 rounded-full mx-auto mb-6" />
+            <div className="w-10 h-1 bg-line rounded-full mx-auto mb-5" />
             <h2 className="text-lg font-bold text-text mb-5">Upload file</h2>
 
             {/* File picker */}
@@ -102,14 +102,14 @@ export function UploadFileSheet({ open, onClose, householdId, folderId }: Upload
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="w-full h-24 rounded-2xl border-2 border-dashed border-text/15 flex flex-col items-center justify-center gap-2 text-text-muted hover:border-primary hover:text-primary transition-colors mb-5"
+                className="w-full h-24 rounded-2xl border border-dashed border-edge flex flex-col items-center justify-center gap-2 text-text-muted hover:border-primary hover:text-primary transition-colors mb-5"
               >
                 <UploadIcon />
                 <span className="text-sm font-medium">Choose a file</span>
               </button>
             )}
 
-            {error && <p className="text-xs text-accent mb-4">{error}</p>}
+            {error && <p className="text-xs text-error mb-4">{error}</p>}
 
             <div className="flex gap-3">
               <Button
@@ -139,7 +139,7 @@ function FileIcon({ mimeType }: { mimeType: string }) {
   const isImage = mimeType.startsWith('image/')
   const color = isImage ? 'text-primary' : 'text-text-muted'
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${color}`} aria-hidden="true">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${color}`} aria-hidden="true">
       <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
       <polyline points="14 2 14 8 20 8" />
     </svg>
@@ -148,7 +148,7 @@ function FileIcon({ mimeType }: { mimeType: string }) {
 
 function UploadIcon() {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <polyline points="16 16 12 12 8 16" />
       <line x1="12" y1="12" x2="12" y2="21" />
       <path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3" />

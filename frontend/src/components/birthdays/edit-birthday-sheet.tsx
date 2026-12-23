@@ -1,8 +1,7 @@
-import { motion, AnimatePresence } from 'framer-motion'
 import { useState, useEffect } from 'react'
-import { Button } from '@/components/ui'
+import { Button, BottomSheet, SheetTitle } from '@/components/ui'
 import type { Birthday, BirthdayUpdate } from '@/api/birthdays'
-import { BirthdayFormFields } from './birthday-form'
+import { BirthdayFormFields, PassedAwayField } from './birthday-form'
 import { useScrollLock } from '@/utils/use-scroll-lock'
 
 interface EditBirthdaySheetProps {
@@ -20,6 +19,7 @@ export function EditBirthdaySheet({ birthday, open, onClose, onSubmit, onDelete,
   const [birthDay, setBirthDay] = useState(1)
   const [birthYearStr, setBirthYearStr] = useState('')
   const [yearError, setYearError] = useState<string | null>(null)
+  const [deceasedOn, setDeceasedOn] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   useScrollLock(open)
@@ -35,6 +35,7 @@ export function EditBirthdaySheet({ birthday, open, onClose, onSubmit, onDelete,
     setBirthMonth(birthday.birth_month)
     setBirthDay(birthday.birth_day)
     setBirthYearStr(birthday.birth_year?.toString() ?? '')
+    setDeceasedOn(birthday.deceased_on ?? '')
     setYearError(null)
     setConfirmDelete(false)
   }, [open, birthday?.id])
@@ -56,6 +57,7 @@ export function EditBirthdaySheet({ birthday, open, onClose, onSubmit, onDelete,
       birth_month: birthMonth,
       birth_day: birthDay,
       birth_year: birthYear,
+      deceased_on: deceasedOn || null,
     })
   }
 
@@ -69,68 +71,37 @@ export function EditBirthdaySheet({ birthday, open, onClose, onSubmit, onDelete,
   }
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/30 z-40"
-            onClick={onClose}
-          />
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed bottom-0 left-0 right-0 bg-surface rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] z-50 max-w-lg mx-auto max-h-[85vh] overflow-y-auto"
+    <BottomSheet open={open} onClose={onClose}>
+      <SheetTitle onClose={onClose}>Edit birthday</SheetTitle>
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <BirthdayFormFields
+          personName={personName}
+          setPersonName={setPersonName}
+          birthMonth={birthMonth}
+          setBirthMonth={setBirthMonth}
+          birthDay={birthDay}
+          setBirthDay={setBirthDay}
+          birthYearStr={birthYearStr}
+          setBirthYearStr={setBirthYearStr}
+          yearError={yearError}
+        />
+        <PassedAwayField key={birthday.id} value={deceasedOn} onChange={setDeceasedOn} />
+
+        <div className="flex gap-3">
+          <Button type="submit" disabled={isPending || !personName.trim()} className="flex-1">
+            {isPending ? 'Saving...' : 'Save changes'}
+          </Button>
+          <Button
+            type="button"
+            variant={confirmDelete ? 'danger' : 'ghost'}
+            onClick={handleDeleteClick}
+            disabled={isPending}
           >
-            <div className="w-12 h-1.5 bg-text/10 rounded-full mx-auto mb-6" />
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-text">Edit birthday</h2>
-              <button
-                type="button"
-                onClick={onClose}
-                className="p-1.5 -mr-1.5 rounded-full text-text-muted hover:bg-text/5 transition-colors"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <BirthdayFormFields
-                personName={personName}
-                setPersonName={setPersonName}
-                birthMonth={birthMonth}
-                setBirthMonth={setBirthMonth}
-                birthDay={birthDay}
-                setBirthDay={setBirthDay}
-                birthYearStr={birthYearStr}
-                setBirthYearStr={setBirthYearStr}
-                yearError={yearError}
-              />
-
-              <div className="flex gap-3">
-                <Button type="submit" disabled={isPending || !personName.trim()} className="flex-1">
-                  {isPending ? 'Saving...' : 'Save changes'}
-                </Button>
-                <Button
-                  type="button"
-                  variant={confirmDelete ? 'danger' : 'ghost'}
-                  onClick={handleDeleteClick}
-                  disabled={isPending}
-                >
-                  {confirmDelete ? 'Confirm' : 'Delete'}
-                </Button>
-              </div>
-            </form>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+            {confirmDelete ? 'Confirm' : 'Delete'}
+          </Button>
+        </div>
+      </form>
+    </BottomSheet>
   )
 }
