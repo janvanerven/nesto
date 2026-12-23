@@ -10,11 +10,10 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
     return (
       <motion.div
         ref={ref}
-        whileTap={interactive ? { scale: 0.98 } : undefined}
         className={`
-          bg-surface rounded-[var(--radius-card)] p-5
-          shadow-[var(--shadow-card)]
-          ${interactive ? 'cursor-pointer hover:shadow-[var(--shadow-card-hover)] transition-shadow' : ''}
+          bg-surface rounded-[var(--radius-card)] p-4
+          border border-line
+          ${interactive ? 'cursor-pointer hover:bg-tint transition-colors' : ''}
           ${className}
         `}
         {...props}

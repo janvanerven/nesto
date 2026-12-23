@@ -28,7 +28,7 @@ export function ExternalEventCard({ occurrence, occurrenceStart, occurrenceEnd }
           )}
         </div>
         <span
-          className="shrink-0 mt-0.5 px-2 py-0.5 rounded-full text-xs font-medium bg-text/5 text-text-muted"
+          className="shrink-0 mt-0.5 px-2 py-0.5 rounded-md text-xs font-medium bg-surface text-text outline outline-1 -outline-offset-1 outline-edge"
         >
           {occurrence.source_calendar_name}
         </span>

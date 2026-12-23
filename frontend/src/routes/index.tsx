@@ -13,7 +13,8 @@ import { useShoppingLists } from '@/api/lists'
 import { useBirthdays } from '@/api/birthdays'
 import { useAiSettings } from '@/api/assistant'
 import { AssistantBox } from '@/components/assistant/assistant-box'
-import { Avatar, Card, PriorityDot } from '@/components/ui'
+import { Bell, Search } from 'lucide-react'
+import { Avatar, Card, Mascot, PriorityDot } from '@/components/ui'
 import { birthdayInYear, expandRecurrences } from '@/utils/recurrence'
 import { formatDateISO } from '@/utils/dates'
 
@@ -50,33 +51,30 @@ function DashboardPage() {
   return (
     <div className="pb-4">
       {/* Header */}
-      <div className="flex items-center justify-between mt-2 mb-6">
-        <div>
-          <h1 className="text-2xl font-extrabold text-text">
+      <div className="flex items-center justify-between gap-3 mt-2 mb-6">
+        <Mascot who="beatrice" size={48} />
+        <div className="flex-1 min-w-0">
+          <p className="eyebrow truncate">{household.name}</p>
+          <h1 className="text-xl font-bold text-text mt-0.5 leading-tight">
             {getGreeting()}, {user?.first_name || user?.display_name?.split(' ')[0] || 'there'}
           </h1>
-          <p className="text-xl font-semibold text-text mt-1">{household.name}</p>
         </div>
         <div className="flex items-center gap-1">
           <Link
             to="/search"
             aria-label="Search"
-            className="w-10 h-10 rounded-full flex items-center justify-center text-text-muted hover:bg-text/5"
+            className="w-10 h-10 rounded-lg flex items-center justify-center text-text-muted hover:bg-tint"
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />
-            </svg>
+            <Search size={20} strokeWidth={1.75} aria-hidden="true" />
           </Link>
           <Link
             to="/inbox"
             aria-label={unread ? `Inbox, ${unread} unread` : 'Inbox'}
-            className="relative w-10 h-10 rounded-full flex items-center justify-center text-text-muted hover:bg-text/5"
+            className="relative w-10 h-10 rounded-lg flex items-center justify-center text-text-muted hover:bg-tint"
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" />
-            </svg>
+            <Bell size={20} strokeWidth={1.75} aria-hidden="true" />
             {!!unread && (
-              <span className="absolute top-1 right-1 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-accent text-white text-[0.65rem] font-bold flex items-center justify-center">
+              <span className="absolute top-1 right-1 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-primary text-on-primary text-[0.65rem] font-bold flex items-center justify-center">
                 {unread > 9 ? '9+' : unread}
               </span>
             )}
@@ -115,7 +113,7 @@ function PinnedNotes({ householdId }: { householdId: string }) {
         const author = members.find((m) => m.id === notice.author_id)
         return (
           <Link key={notice.id} to="/notices" className="block">
-            <Card className="ring-2 ring-primary/30">
+            <Card className="border-l-4 border-l-accent">
               <p className="text-xs font-semibold text-primary mb-1">
                 Pinned{author ? ` · ${author.first_name || author.display_name}` : ''}
               </p>
@@ -167,7 +165,7 @@ function RemindersSummary({ householdId }: { householdId: string }) {
           <p className="text-sm text-text-muted mb-2">
             <span className="font-semibold text-text">{pending.length}</span> open
             {overdue.length > 0 && (
-              <span className="text-accent"> · {overdue.length} overdue</span>
+              <span className="text-error"> · {overdue.length} overdue</span>
             )}
           </p>
           <div>
@@ -187,7 +185,7 @@ function RemindersSummary({ householdId }: { householdId: string }) {
                     <PriorityDot priority={task.priority} />
                     <p className="flex-1 text-sm font-medium text-text truncate">{task.title}</p>
                     {task.due_date && (
-                      <p className={`text-xs shrink-0 ${late ? 'text-accent font-semibold' : 'text-text-muted'}`}>
+                      <p className={`text-xs shrink-0 ${late ? 'text-error font-semibold' : 'text-text-muted'}`}>
                         {formatDueShort(task.due_date)}
                       </p>
                     )}

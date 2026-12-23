@@ -15,7 +15,7 @@ export function RotationPicker({ members, value, onChange }: RotationPickerProps
 
   return (
     <div>
-      <label className="text-sm font-medium text-text-muted mb-2 block">Take turns</label>
+      <label className="text-sm font-bold text-text mb-2 block">Take turns</label>
       <div className="flex gap-3 overflow-x-auto py-1">
         {members.map((m) => {
           const turn = value.indexOf(m.id)
@@ -25,13 +25,13 @@ export function RotationPicker({ members, value, onChange }: RotationPickerProps
               type="button"
               aria-pressed={turn !== -1}
               onClick={() => toggle(m.id)}
-              className={`relative flex flex-col items-center gap-1 min-w-[3.5rem] transition-all ${
+              className={`relative flex flex-col items-center gap-1 min-w-[3.5rem] transition-colors ${
                 turn !== -1 ? 'opacity-100 scale-105' : 'opacity-50'
               }`}
             >
               <Avatar name={m.display_name} src={m.avatar_url} size="sm" ring={turn !== -1} />
               {turn !== -1 && (
-                <span className="absolute -top-1 right-1 w-4 h-4 rounded-full bg-secondary text-white text-[0.6rem] font-bold flex items-center justify-center">
+                <span className="absolute -top-1 right-1 w-4 h-4 rounded-full bg-primary text-on-primary text-[0.6rem] font-bold flex items-center justify-center">
                   {turn + 1}
                 </span>
               )}

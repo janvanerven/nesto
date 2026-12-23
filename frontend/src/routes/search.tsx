@@ -45,7 +45,7 @@ function SearchPage() {
 
   return (
     <div className="pb-4">
-      <h1 className="text-2xl font-extrabold text-text mt-2 mb-4">Search</h1>
+      <h1 className="text-2xl font-bold text-text mt-2 mb-4">Search</h1>
       <input
         ref={input}
         type="search"
@@ -53,7 +53,7 @@ function SearchPage() {
         onChange={(e) => setText(e.target.value)}
         placeholder="Reminders, events, lists, people..."
         aria-label="Search"
-        className="w-full px-4 py-3 mb-4 rounded-[var(--radius-input)] border-2 border-text/10 bg-surface text-text text-base placeholder:text-text-muted/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+        className="w-full px-4 py-3 mb-4 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base placeholder:text-text-muted/50"
       />
 
       {!ready ? (

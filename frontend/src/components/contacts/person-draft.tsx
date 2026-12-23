@@ -86,7 +86,7 @@ export function PersonDraftFields({ draft, update }: PersonDraftFieldsProps) {
         yearError={draft.yearError}
         showDate={draft.hasBirthday}
       />
-      {draft.nameError && <p role="alert" className="text-sm text-accent -mt-2">{draft.nameError}</p>}
+      {draft.nameError && <p role="alert" className="text-sm text-error -mt-2">{draft.nameError}</p>}
       <button
         type="button"
         onClick={() => update((d) => ({ ...d, hasBirthday: !d.hasBirthday, yearError: null }))}

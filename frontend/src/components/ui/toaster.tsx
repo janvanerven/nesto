@@ -19,8 +19,8 @@ export function Toaster() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
-            className={`pointer-events-auto max-w-sm w-full flex items-center rounded-xl text-sm font-medium shadow-lg ${
-              t.kind === 'error' ? 'bg-accent text-white' : 'bg-text text-background'
+            className={`pointer-events-auto max-w-sm w-full flex items-center rounded-xl text-sm shadow-lg border ${
+              t.kind === 'error' ? 'bg-surface text-error border-error' : 'bg-text text-background border-transparent'
             }`}
           >
             <button

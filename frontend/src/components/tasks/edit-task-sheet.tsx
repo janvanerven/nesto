@@ -112,7 +112,7 @@ export function EditReminderSheet({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/30 z-40"
+            className="fixed inset-0 bg-[#10182066] z-40"
             onClick={onClose}
           />
           <motion.div
@@ -120,17 +120,17 @@ export function EditReminderSheet({
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed bottom-0 left-0 right-0 bg-surface rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] z-50 max-w-lg mx-auto max-h-[85vh] overflow-y-auto"
+            className="fixed bottom-0 left-0 right-0 bg-background border-t border-line rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] z-50 max-w-lg mx-auto max-h-[85vh] overflow-y-auto"
           >
-            <div className="w-12 h-1.5 bg-text/10 rounded-full mx-auto mb-6" />
+            <div className="w-10 h-1 bg-line rounded-full mx-auto mb-5" />
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-text">Edit reminder</h2>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 -mr-1.5 rounded-full text-text-muted hover:bg-text/5 transition-colors"
+                className="p-1.5 -mr-1.5 rounded-full text-text-muted hover:bg-tint transition-colors"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="18" y1="6" x2="6" y2="18" />
                   <line x1="6" y1="6" x2="18" y2="18" />
                 </svg>
@@ -146,12 +146,12 @@ export function EditReminderSheet({
 
               {/* Description */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-text-muted">Details</label>
+                <label className="text-sm font-bold text-text">Details</label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   rows={3}
-                  className="px-4 py-3 rounded-[var(--radius-input)] border-2 border-text/10 bg-surface text-text text-base placeholder:text-text-muted/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all duration-200 resize-none"
+                  className="px-4 py-3 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base placeholder:text-text-muted/50 transition-colors duration-200 resize-none"
                   placeholder="Add a description..."
                 />
               </div>
@@ -159,14 +159,14 @@ export function EditReminderSheet({
               {/* Assignee picker */}
               {members.length > 0 && (
                 <div>
-                  <label className="text-sm font-medium text-text-muted mb-2 block">Assign to</label>
+                  <label className="text-sm font-bold text-text mb-2 block">Assign to</label>
                   <div className="flex gap-3 overflow-x-auto py-1">
                     {members.map((m) => (
                       <button
                         key={m.id}
                         type="button"
                         onClick={() => setAssignedTo(assignedTo === m.id ? null : m.id)}
-                        className={`flex flex-col items-center gap-1 min-w-[3.5rem] transition-all ${
+                        className={`flex flex-col items-center gap-1 min-w-[3.5rem] transition-colors ${
                           assignedTo === m.id ? 'opacity-100 scale-105' : 'opacity-50'
                         }`}
                       >
@@ -192,14 +192,14 @@ export function EditReminderSheet({
                   type="date"
                   value={dueDate ?? ''}
                   onChange={(e) => setDueDate(e.target.value || null)}
-                  className="px-4 py-2.5 rounded-[var(--radius-input)] border-2 border-text/10 bg-surface text-text text-base font-medium focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all duration-200"
+                  className="px-4 py-2.5 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base font-medium transition-colors duration-200"
                 />
               </label>
 
               {/* Recurrence (only when due date is set) */}
               {dueDate && (
                 <div>
-                  <label className="text-sm font-medium text-text-muted mb-2 block">Repeat</label>
+                  <label className="text-sm font-bold text-text mb-2 block">Repeat</label>
                   <div className="flex gap-2 flex-wrap">
                     {RECURRENCE_OPTIONS.map((opt) => (
                       <button
@@ -210,10 +210,10 @@ export function EditReminderSheet({
                           setRecurrenceInterval(1)
                         }}
                         className={`
-                          px-3 py-1.5 rounded-full text-sm font-medium transition-all
+                          px-3 py-1.5 rounded-md text-sm font-medium transition-colors
                           ${recurrence === opt.value
-                            ? 'bg-primary text-white shadow-md'
-                            : 'bg-text/5 text-text-muted'
+                            ? 'bg-primary text-on-primary'
+                            : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
                           }
                         `}
                       >
@@ -232,7 +232,7 @@ export function EditReminderSheet({
                         onChange={(e) =>
                           setRecurrenceInterval(Math.max(1, parseInt(e.target.value) || 1))
                         }
-                        className="w-14 h-8 px-2 rounded-lg border-2 border-text/10 bg-surface text-text text-base text-center focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all duration-200"
+                        className="w-14 h-8 px-2 rounded-lg border border-edge bg-surface text-text text-base text-center transition-colors duration-200"
                       />
                       <span>
                         {recurrenceUnit(recurrence)}
@@ -245,7 +245,7 @@ export function EditReminderSheet({
 
               {/* Priority selector */}
               <div>
-                <label className="text-sm font-medium text-text-muted mb-2 block">Priority</label>
+                <label className="text-sm font-bold text-text mb-2 block">Priority</label>
                 <div className="flex gap-2">
                   {priorities.map((p) => (
                     <button
@@ -253,10 +253,10 @@ export function EditReminderSheet({
                       type="button"
                       onClick={() => setPriority(p.value)}
                       className={`
-                        flex-1 py-2 rounded-xl text-sm font-medium transition-all
+                        flex-1 py-2 rounded-xl text-sm font-medium transition-colors
                         ${priority === p.value
-                          ? `${p.color} text-white shadow-md`
-                          : 'bg-text/5 text-text-muted'
+                          ? `${p.color} text-on-primary`
+                          : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
                         }
                       `}
                     >

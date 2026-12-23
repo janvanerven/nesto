@@ -21,7 +21,7 @@ import { useBirthdays, useUpdateBirthday, useDeleteBirthday } from '@/api/birthd
 import type { Birthday } from '@/api/birthdays'
 import { CalendarBirthdayCard } from '@/components/calendar/birthday-card'
 import { EditBirthdaySheet } from '@/components/birthdays/edit-birthday-sheet'
-import { Fab, Card } from '@/components/ui'
+import { Fab, Card, EmptyState, Tabs } from '@/components/ui'
 
 export const Route = createFileRoute('/calendar')({
   component: CalendarPage,
@@ -263,30 +263,17 @@ function CalendarContent({ householdId }: { householdId: string }) {
   return (
     <div className="pb-4">
       <div className="flex items-center justify-between mt-2 mb-3">
-        <h1 className="text-2xl font-extrabold text-text">Calendar</h1>
+        <h1 className="text-2xl font-bold text-text">Calendar</h1>
         <button
           onClick={() => selectDate(today)}
           disabled={onToday}
-          className="px-3 py-1.5 rounded-full text-sm font-semibold text-primary bg-primary/10 disabled:opacity-40"
+          className="px-3 py-1.5 rounded-md text-sm font-semibold text-primary bg-primary/10 disabled:opacity-40"
         >
           Today
         </button>
       </div>
 
-      <div className="flex gap-1 p-1 mb-4 rounded-full bg-text/5" role="tablist" aria-label="Calendar view">
-        {VIEWS.map((v) => (
-          <button
-            key={v.key}
-            role="tab"
-            aria-selected={view === v.key}
-            onClick={() => setView(v.key)}
-            className={`flex-1 py-1.5 rounded-full text-sm font-semibold transition-colors
-              ${view === v.key ? 'bg-surface text-text shadow-sm' : 'text-text-muted'}`}
-          >
-            {v.label}
-          </button>
-        ))}
-      </div>
+      <Tabs options={VIEWS} value={view} onChange={setView} fill className="mb-4" />
 
       {view === 'week' && (
         <Card className="mb-4">
@@ -316,12 +303,9 @@ function CalendarContent({ householdId }: { householdId: string }) {
         isLoading ? (
           <div className="h-20 bg-surface rounded-[var(--radius-card)] animate-pulse" />
         ) : agenda.length === 0 ? (
-          <Card className="text-center py-8">
-            <p className="font-semibold text-text">Nothing planned</p>
-            <p className="text-sm text-text-muted mt-1">
-              No events in the {AGENDA_DAYS} days from {selectedLabel.toLowerCase()}.
-            </p>
-          </Card>
+          <EmptyState title="Nothing planned" place="park">
+            No events in the {AGENDA_DAYS} days from {selectedLabel.toLowerCase()}.
+          </EmptyState>
         ) : (
           <div className="space-y-5">
             {agenda.map(({ date, items }) => (
@@ -344,14 +328,7 @@ function CalendarContent({ householdId }: { householdId: string }) {
               ))}
             </div>
           ) : dayItems.length === 0 ? (
-            <Card className="text-center py-8">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="mx-auto mb-3 text-text-muted/40">
-                <rect x="3" y="4" width="18" height="18" rx="2" />
-                <path d="M16 2v4" /><path d="M8 2v4" /><path d="M3 10h18" />
-              </svg>
-              <p className="font-semibold text-text">No events</p>
-              <p className="text-sm text-text-muted mt-1">Tap + to add an event.</p>
-            </Card>
+            <EmptyState title="A free day" place="park">Nothing planned. Tap + to add an event.</EmptyState>
           ) : (
             <motion.div className="space-y-3">
               <AnimatePresence>{dayItems.map((item, i) => renderItem(item, selectedDate, i))}</AnimatePresence>

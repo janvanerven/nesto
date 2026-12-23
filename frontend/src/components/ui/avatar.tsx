@@ -18,14 +18,17 @@ function getInitials(name: string): string {
 }
 
 function hashColor(name: string): string {
-  const colors = ['#6C5CE7', '#00CEC9', '#FF6B6B', '#00B894', '#FDCB6E', '#E84393', '#0984E3']
+  // Muted town tones that sit next to the sage theme; all carry white initials
+  const colors = ['#516641', '#AF7142', '#3F6474', '#79263F', '#985A0C', '#205540', '#5B4B7A']
   let hash = 0
   for (const char of name) hash = char.charCodeAt(0) + ((hash << 5) - hash)
   return colors[Math.abs(hash) % colors.length]
 }
 
-export function Avatar({ src, name, size = 'md', ringColor, ring: showRing = true }: AvatarProps) {
+export function Avatar({ src, name, size = 'md', ringColor, ring: _ring }: AvatarProps) {
+  // A ring only when a caller asks for a colour (e.g. a calendar's); otherwise flat
   const ring = ringColor || hashColor(name)
+  const showRing = !!ringColor
 
   return (
     <div

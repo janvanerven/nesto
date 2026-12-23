@@ -67,7 +67,7 @@ export function FolderContents({ householdId, folderId }: FolderContentsProps) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search files and folders..."
-          className="w-full h-10 pl-9 pr-4 rounded-xl bg-surface text-text text-sm placeholder:text-text-muted border border-text/10 focus:outline-none focus:border-primary transition-colors"
+          className="w-full h-10 pl-9 pr-4 rounded-xl bg-surface text-text text-sm placeholder:text-text-muted border border-line transition-colors"
         />
       </div>
 
@@ -190,7 +190,7 @@ export function FolderContents({ householdId, folderId }: FolderContentsProps) {
                   <button
                     type="button"
                     onClick={() => { setShowFabMenu(false); setShowCreateFolder(true) }}
-                    className="flex items-center gap-2 bg-surface shadow-lg rounded-2xl px-4 py-2.5 text-sm font-semibold text-text border border-text/10"
+                    className="flex items-center gap-2 bg-surface shadow-lg rounded-2xl px-4 py-2.5 text-sm font-semibold text-text border border-line"
                   >
                     <FolderPlusIcon />
                     New folder
@@ -205,7 +205,7 @@ export function FolderContents({ householdId, folderId }: FolderContentsProps) {
                   <button
                     type="button"
                     onClick={() => { setShowFabMenu(false); setShowUpload(true) }}
-                    className="flex items-center gap-2 bg-surface shadow-lg rounded-2xl px-4 py-2.5 text-sm font-semibold text-text border border-text/10"
+                    className="flex items-center gap-2 bg-surface shadow-lg rounded-2xl px-4 py-2.5 text-sm font-semibold text-text border border-line"
                   >
                     <UploadIcon />
                     Upload file
@@ -223,8 +223,8 @@ export function FolderContents({ householdId, folderId }: FolderContentsProps) {
             className={`
               fixed bottom-20 right-4 z-50
               w-14 h-14 rounded-full
-              bg-gradient-to-r from-primary to-primary-light
-              text-white text-2xl font-bold
+              bg-primary
+              text-on-primary text-2xl font-bold
               shadow-[var(--shadow-fab)]
               flex items-center justify-center
               transition-transform
@@ -258,7 +258,7 @@ export function FolderContents({ householdId, folderId }: FolderContentsProps) {
 
 function SearchIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-text-muted" aria-hidden="true">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="text-text-muted" aria-hidden="true">
       <circle cx="11" cy="11" r="8" />
       <line x1="21" y1="21" x2="16.65" y2="16.65" />
     </svg>
@@ -275,7 +275,7 @@ function EmptyFolderIcon() {
 
 function ErrorIcon() {
   return (
-    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-accent/60 mx-auto" aria-hidden="true">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="text-error/60 mx-auto" aria-hidden="true">
       <circle cx="12" cy="12" r="10" />
       <line x1="12" y1="8" x2="12" y2="12" />
       <line x1="12" y1="16" x2="12.01" y2="16" />
@@ -285,7 +285,7 @@ function ErrorIcon() {
 
 function FolderPlusIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-primary shrink-0" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="text-primary shrink-0" aria-hidden="true">
       <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" />
       <line x1="12" y1="11" x2="12" y2="17" />
       <line x1="9" y1="14" x2="15" y2="14" />
@@ -295,7 +295,7 @@ function FolderPlusIcon() {
 
 function UploadIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-primary shrink-0" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="text-primary shrink-0" aria-hidden="true">
       <polyline points="16 16 12 12 8 16" />
       <line x1="12" y1="12" x2="12" y2="21" />
       <path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3" />

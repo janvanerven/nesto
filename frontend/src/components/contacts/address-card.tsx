@@ -11,7 +11,7 @@ export function PersonChip({ person }: { person: Person }) {
   const birthday = person.deceased_on ? null : formatBirthday(person)
   return (
     <span
-      className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
+      className="px-2.5 py-0.5 rounded-md text-xs font-semibold"
       style={
         birthday
           ? { backgroundColor: 'color-mix(in srgb, var(--color-birthday) 15%, transparent)', color: 'var(--color-birthday)' }

@@ -1,44 +1,103 @@
 @import "tailwindcss";
 
-@theme {
-  /* Colors */
-  --color-primary: #6C5CE7;
-  --color-primary-light: #8B7CF0;
-  --color-primary-dark: #5A4BD1;
-  --color-secondary: #00CEC9;
-  --color-secondary-light: #33D9D5;
-  --color-accent: #FF6B6B;
-  --color-accent-light: #FF8787;
-  --color-success: #00B894;
-  --color-warning: #FDCB6E;
-  --color-birthday: #E879A0;
-  --color-surface: #FFFFFF;
-  --color-background: #F8F7FF;
-  --color-text: #2D3436;
-  --color-text-muted: #636E72;
+/*
+ * Canal Town design system (janvanerven/design), Nesto theme: host Beatrice, sage green.
+ * Colours, type, radii and density come from that kit; do not invent new ones here.
+ */
 
-  /* Priority colors */
-  --color-priority-urgent: #FF6B6B;
-  --color-priority-high: #FDCB6E;
-  --color-priority-normal: #6C5CE7;
-  --color-priority-low: #B2BEC3;
+@font-face {
+  font-family: "Space Grotesk";
+  src: url(../assets/fonts/space-grotesk-latin-600-normal.woff2) format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url(../assets/fonts/space-grotesk-latin-700-normal.woff2) format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lato";
+  src: url(../assets/fonts/lato-latin-400-normal.woff2) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lato";
+  src: url(../assets/fonts/lato-latin-700-normal.woff2) format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+@theme {
+  /* Palette (light) */
+  --color-background: #FDFDFB; /* canvas */
+  --color-surface: #FFFFFF;
+  --color-text: #21262B;
+  --color-text-muted: #58616B;
+  --color-primary: #516641;
+  --color-on-primary: #FFFFFF;
+  --color-accent: #AF7142; /* decorative detail only, never for actions or errors */
+  --color-error: #AE2C31;
+  --color-edge: #83878B; /* control borders */
+  --color-line: #DEDFDF; /* card borders and dividers */
+  --color-tint: #EEF0EA; /* 9% primary on canvas: hover, selected, icon marks */
+  --color-illustration: #ECF0E3; /* behind mascots */
+  --color-birthday: #AF7142;
+
+  --color-priority-urgent: #AE2C31;
+  --color-priority-high: #AF7142;
+  --color-priority-normal: #516641;
+  --color-priority-low: #83878B;
 
   /* Typography */
-  --font-family-sans: 'Outfit Variable', 'Outfit', system-ui, sans-serif;
+  --font-sans: Lato, system-ui, sans-serif;
+  --font-display: "Space Grotesk", Lato, system-ui, sans-serif;
 
-  /* Radius */
-  --radius-card: 16px;
-  --radius-button: 9999px;
-  --radius-input: 12px;
+  /* Radius: roomy density. Controls 8px, cards 10px, sheets and dialogs 12px */
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 10px;
+  --radius-3xl: 12px;
+  --radius-card: 10px;
+  --radius-button: 8px;
+  --radius-input: 8px;
 
-  /* Shadows */
-  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.06);
-  --shadow-card-hover: 0 4px 16px rgba(0, 0, 0, 0.1);
-  --shadow-fab: 0 4px 12px rgba(108, 92, 231, 0.4);
+  /* Flat surfaces: borders instead of shadows. Only floating layers keep one */
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
+  --shadow-lg: 0 6px 24px #0002;
+  --shadow-xl: 0 6px 24px #0002;
+  --shadow-card: 0 0 #0000;
+  --shadow-card-hover: 0 0 #0000;
+  --shadow-fab: 0 6px 24px #0002;
+}
+
+.dark {
+  color-scheme: dark;
+  --color-background: #161C13;
+  --color-surface: #263121;
+  --color-text: #F5F9EE;
+  --color-primary: #BAD992;
+  --color-on-primary: #161C13;
+  --color-accent: #F1BB85;
+  --color-error: #FFAAA5;
+  --color-text-muted: color-mix(in srgb, #F5F9EE 74%, #161C13);
+  --color-edge: color-mix(in srgb, #F5F9EE 57%, #161C13);
+  --color-line: color-mix(in srgb, #F5F9EE 17%, #161C13);
+  --color-tint: color-mix(in srgb, #BAD992 9%, #161C13);
+  --color-illustration: #263121;
+  --color-birthday: #F1BB85;
+  --color-priority-urgent: #FFAAA5;
+  --color-priority-high: #F1BB85;
+  --color-priority-normal: #BAD992;
+  --color-priority-low: color-mix(in srgb, #F5F9EE 57%, #161C13);
 }
 
 html {
-  font-family: var(--font-family-sans);
+  font-family: var(--font-sans);
   background-color: var(--color-background);
   color: var(--color-text);
   -webkit-font-smoothing: antialiased;
@@ -48,18 +107,76 @@ html {
 body {
   margin: 0;
   min-height: 100dvh;
+  font-size: 15px;
+  line-height: 1.45;
 }
 
-.dark {
-  --color-surface: #1E1E2E;
-  --color-background: #141420;
-  --color-text: #E8E8EE;
-  --color-text-muted: #9CA3AF;
-  --color-primary: #8B7CF0;
-  --color-primary-light: #A499F7;
-  --color-primary-dark: #6C5CE7;
-  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.3);
-  --shadow-card-hover: 0 4px 16px rgba(0, 0, 0, 0.4);
-  --shadow-fab: 0 4px 12px rgba(139, 124, 240, 0.4);
-  --color-birthday: #F09EBA;
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.035em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+/* Small uppercase label above a group */
+.eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+
+/* Tinted square that holds one icon */
+.mark {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--color-tint);
+  color: var(--color-primary);
+}
+
+/* Seasonal scenery for empty states; the image is set inline by <Scene> */
+.scene-art {
+  position: relative;
+  width: 135%;
+  margin-left: -17.5%;
+  aspect-ratio: 2;
+  pointer-events: none;
+  user-select: none;
+}
+.scene-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--scene-image) center bottom / contain no-repeat;
+  opacity: 0.72;
+  mix-blend-mode: multiply;
+}
+.dark .scene-art::before {
+  filter: grayscale(1) invert(1);
+  mix-blend-mode: screen;
+}
+.scene-art img {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  height: 40%;
+  width: auto;
+  translate: -50%;
 }

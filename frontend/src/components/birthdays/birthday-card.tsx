@@ -64,7 +64,7 @@ export function BirthdayCard({ birthday, onClick, contact, onOpenPerson }: Birth
           <p className="text-sm text-text-muted mt-0.5">{dateLabel}</p>
           {turnsLabel && (
             <span
-              className="inline-block mt-1.5 px-2 py-0.5 rounded-full text-xs font-medium"
+              className="inline-block mt-1.5 px-2 py-0.5 rounded-md text-xs font-medium"
               style={{ backgroundColor: 'color-mix(in srgb, var(--color-birthday) 15%, transparent)', color: 'var(--color-birthday)' }}
             >
               {turnsLabel}
@@ -74,7 +74,7 @@ export function BirthdayCard({ birthday, onClick, contact, onOpenPerson }: Birth
         </div>
         {birthday.age !== null && (
           <span
-            className="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold"
+            className="shrink-0 px-2.5 py-1 rounded-md text-xs font-bold"
             style={{ backgroundColor: 'color-mix(in srgb, var(--color-birthday) 15%, transparent)', color: 'var(--color-birthday)' }}
           >
             {birthday.age}

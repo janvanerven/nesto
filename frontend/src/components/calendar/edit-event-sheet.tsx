@@ -179,7 +179,7 @@ export function EditEventSheet({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/30 z-40"
+            className="fixed inset-0 bg-[#10182066] z-40"
             onClick={onClose}
           />
           <motion.div
@@ -187,17 +187,17 @@ export function EditEventSheet({
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed bottom-0 left-0 right-0 bg-surface rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] z-50 max-w-lg mx-auto max-h-[85vh] overflow-y-auto"
+            className="fixed bottom-0 left-0 right-0 bg-background border-t border-line rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] z-50 max-w-lg mx-auto max-h-[85vh] overflow-y-auto"
           >
-            <div className="w-12 h-1.5 bg-text/10 rounded-full mx-auto mb-6" />
+            <div className="w-10 h-1 bg-line rounded-full mx-auto mb-5" />
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-text">Edit event</h2>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 -mr-1.5 rounded-full text-text-muted hover:bg-text/5 transition-colors"
+                className="p-1.5 -mr-1.5 rounded-full text-text-muted hover:bg-tint transition-colors"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="18" y1="6" x2="6" y2="18" />
                   <line x1="6" y1="6" x2="18" y2="18" />
                 </svg>
@@ -206,7 +206,7 @@ export function EditEventSheet({
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               {canScope && (
-                <div className="flex gap-1 p-1 rounded-full bg-text/5" role="tablist" aria-label="What to change">
+                <div className="flex gap-1 p-1 rounded-full bg-tint" role="tablist" aria-label="What to change">
                   {([['one', 'This event'], ['all', 'All events']] as const).map(([key, label]) => (
                     <button
                       key={key}
@@ -215,7 +215,7 @@ export function EditEventSheet({
                       aria-selected={scope === key}
                       onClick={() => { setScope(key); setConfirmDelete(false) }}
                       className={`flex-1 py-1.5 rounded-full text-sm font-semibold transition-colors
-                        ${scope === key ? 'bg-surface text-text shadow-sm' : 'text-text-muted'}`}
+                        ${scope === key ? 'bg-surface text-text' : 'text-text-muted'}`}
                     >
                       {label}
                     </button>
@@ -236,25 +236,25 @@ export function EditEventSheet({
 
               {/* Description — always visible for edit */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-text-muted">Details</label>
+                <label className="text-sm font-bold text-text">Details</label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   rows={3}
-                  className="px-4 py-3 rounded-[var(--radius-input)] border-2 border-text/10 bg-surface text-text text-base placeholder:text-text-muted/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all duration-200 resize-none"
+                  className="px-4 py-3 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base placeholder:text-text-muted/50 transition-colors duration-200 resize-none"
                   placeholder="Add a description..."
                 />
               </div>
 
               {/* All-day toggle */}
               <div>
-                <label className="text-sm font-medium text-text-muted mb-2 block">Type</label>
+                <label className="text-sm font-bold text-text mb-2 block">Type</label>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => setAllDay(false)}
-                    className={`px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
-                      !allDay ? 'bg-primary text-white shadow-md' : 'bg-text/5 text-text-muted'
+                    className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                      !allDay ? 'bg-primary text-on-primary' : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
                     }`}
                   >
                     Timed
@@ -262,8 +262,8 @@ export function EditEventSheet({
                   <button
                     type="button"
                     onClick={() => setAllDay(true)}
-                    className={`px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
-                      allDay ? 'bg-primary text-white shadow-md' : 'bg-text/5 text-text-muted'
+                    className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                      allDay ? 'bg-primary text-on-primary' : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
                     }`}
                   >
                     All day
@@ -278,7 +278,7 @@ export function EditEventSheet({
                   type="date"
                   value={eventDate}
                   onChange={(e) => { if (e.target.value) setEventDate(e.target.value) }}
-                  className="px-4 py-2.5 rounded-[var(--radius-input)] border-2 border-text/10 bg-surface text-text text-base font-medium focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all duration-200"
+                  className="px-4 py-2.5 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base font-medium transition-colors duration-200"
                 />
               </label>
 
@@ -291,7 +291,7 @@ export function EditEventSheet({
                     value={endDate}
                     min={eventDate}
                     onChange={(e) => { if (e.target.value) setEndDate(e.target.value) }}
-                    className="px-4 py-2.5 rounded-[var(--radius-input)] border-2 border-text/10 bg-surface text-text text-base font-medium focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all duration-200"
+                    className="px-4 py-2.5 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base font-medium transition-colors duration-200"
                   />
                 </label>
               )}
@@ -299,9 +299,9 @@ export function EditEventSheet({
               {/* Start / End time pickers */}
               {!allDay && (
               <div>
-                <label className="text-sm font-medium text-text-muted mb-2 block">Time</label>
+                <label className="text-sm font-bold text-text mb-2 block">Time</label>
                 <div className="flex gap-2">
-                  <label className="relative flex-1 px-4 py-2.5 rounded-xl border-2 border-text/10 bg-surface text-text text-sm font-medium text-center transition-all cursor-pointer">
+                  <label className="relative flex-1 px-4 py-2.5 rounded-xl border border-edge bg-surface text-text text-sm font-medium text-center transition-colors cursor-pointer">
                     Start: {startTime || '--:--'}
                     <input
                       ref={startTimeRef}
@@ -313,7 +313,7 @@ export function EditEventSheet({
                       }}
                     />
                   </label>
-                  <label className="relative flex-1 px-4 py-2.5 rounded-xl border-2 border-text/10 bg-surface text-text text-sm font-medium text-center transition-all cursor-pointer">
+                  <label className="relative flex-1 px-4 py-2.5 rounded-xl border border-edge bg-surface text-text text-sm font-medium text-center transition-colors cursor-pointer">
                     End: {endTime || '--:--'}
                     <input
                       ref={endTimeRef}
@@ -331,7 +331,7 @@ export function EditEventSheet({
 
               {/* Recurrence toggle pills (not when changing a single occurrence) */}
               <div className={single ? 'hidden' : undefined}>
-                <label className="text-sm font-medium text-text-muted mb-2 block">Repeat</label>
+                <label className="text-sm font-bold text-text mb-2 block">Repeat</label>
                 <div className="flex gap-2 flex-wrap">
                   {RECURRENCE_OPTIONS.map((opt) => (
                     <button
@@ -342,10 +342,10 @@ export function EditEventSheet({
                         setRecurrenceInterval(1)
                       }}
                       className={`
-                        px-3 py-1.5 rounded-full text-sm font-medium transition-all
+                        px-3 py-1.5 rounded-md text-sm font-medium transition-colors
                         ${recurrence === opt.value
-                          ? 'bg-primary text-white shadow-md'
-                          : 'bg-text/5 text-text-muted'
+                          ? 'bg-primary text-on-primary'
+                          : 'bg-surface text-text outline outline-1 -outline-offset-1 outline-edge'
                         }
                       `}
                     >
@@ -364,7 +364,7 @@ export function EditEventSheet({
                       onChange={(e) =>
                         setRecurrenceInterval(Math.max(1, parseInt(e.target.value) || 1))
                       }
-                      className="w-14 h-8 px-2 rounded-lg border-2 border-text/10 bg-surface text-text text-base text-center focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all duration-200"
+                      className="w-14 h-8 px-2 rounded-lg border border-edge bg-surface text-text text-base text-center transition-colors duration-200"
                     />
                     <span>
                       {recurrenceUnit(recurrence)}
@@ -377,7 +377,7 @@ export function EditEventSheet({
               {/* Assignee picker */}
               {members.length > 0 && (
                 <div>
-                  <label className="text-sm font-medium text-text-muted mb-2 block">
+                  <label className="text-sm font-bold text-text mb-2 block">
                     Assign to
                   </label>
                   <div className="flex gap-3 overflow-x-auto py-1">
@@ -386,7 +386,7 @@ export function EditEventSheet({
                         key={m.id}
                         type="button"
                         onClick={() => setAssignedTo(assignedTo === m.id ? null : m.id)}
-                        className={`flex flex-col items-center gap-1 min-w-[3.5rem] transition-all ${
+                        className={`flex flex-col items-center gap-1 min-w-[3.5rem] transition-colors ${
                           assignedTo === m.id ? 'opacity-100 scale-105' : 'opacity-50'
                         }`}
                       >

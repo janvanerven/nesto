@@ -42,7 +42,7 @@ function LinearBarcode({ value, format, height }: BarcodeDisplayProps) {
         background: 'transparent',
         lineColor: 'currentColor',
         fontSize: 14,
-        font: 'Outfit',
+        font: 'Lato',
       })
     } catch {
       // Invalid barcode value for format — show fallback

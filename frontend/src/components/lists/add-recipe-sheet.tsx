@@ -105,7 +105,7 @@ export function AddRecipeSheet({ open, onClose, householdId, listId, aiEnabled, 
             disabled={extract.isPending}
           />
           {extract.isError && (
-            <p className="text-sm text-accent">{extract.error.message}</p>
+            <p className="text-sm text-error">{extract.error.message}</p>
           )}
           <Button type="submit" disabled={!url.trim() || extract.isPending}>
             {extract.isPending ? 'Reading recipe…' : 'Find ingredients'}
@@ -140,7 +140,7 @@ export function AddRecipeSheet({ open, onClose, householdId, listId, aiEnabled, 
             </ul>
           )}
           {addBulk.isError && (
-            <p className="text-sm text-accent">Could not add items. Try again.</p>
+            <p className="text-sm text-error">Could not add items. Try again.</p>
           )}
           <div className="flex gap-3">
             <Button

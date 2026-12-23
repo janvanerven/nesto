@@ -6,7 +6,7 @@ export function PersonRow({ person, onEdit }: { person: Person; onEdit?: () => v
   const birthday = formatBirthday(person, true)
   const span = lifeSpan(person)
   return (
-    <div className="py-3 border-t border-text/10 first:border-t-0 first:pt-0 last:pb-0">
+    <div className="py-3 border-t border-line first:border-t-0 first:pt-0 last:pb-0">
       <button
         type="button"
         onClick={onEdit}
@@ -42,7 +42,7 @@ export function PersonRow({ person, onEdit }: { person: Person; onEdit?: () => v
         </p>
       )}
       {person.notes && (
-        <p className="mt-2 rounded-xl bg-accent/10 px-3 py-2 text-sm text-text whitespace-pre-wrap">
+        <p className="mt-2 rounded-xl bg-tint px-3 py-2 text-sm text-text whitespace-pre-wrap">
           {'\u{1F4DD}'} {person.notes}
         </p>
       )}

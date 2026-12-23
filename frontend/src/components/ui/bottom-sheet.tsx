@@ -18,7 +18,7 @@ export function BottomSheet({ open, onClose, children, stacked = false }: Bottom
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className={`fixed inset-0 bg-black/30 ${stacked ? 'z-[60]' : 'z-40'}`}
+            className={`fixed inset-0 bg-[#10182066] ${stacked ? 'z-[60]' : 'z-40'}`}
             onClick={onClose}
           />
           <motion.div
@@ -26,9 +26,9 @@ export function BottomSheet({ open, onClose, children, stacked = false }: Bottom
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className={`fixed bottom-0 left-0 right-0 bg-surface rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] ${stacked ? 'z-[70]' : 'z-50'} max-w-lg mx-auto max-h-[85vh] overflow-y-auto`}
+            className={`fixed bottom-0 left-0 right-0 bg-background border-t border-line rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] ${stacked ? 'z-[70]' : 'z-50'} max-w-lg mx-auto max-h-[85vh] overflow-y-auto`}
           >
-            <div className="w-12 h-1.5 bg-text/10 rounded-full mx-auto mb-6" />
+            <div className="w-10 h-1 bg-line rounded-full mx-auto mb-5" />
             {children}
           </motion.div>
         </>

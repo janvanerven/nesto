@@ -27,16 +27,16 @@ export function ListCard({ list, onClick }: ListCardProps) {
         {/* Progress indicator */}
         {list.item_count > 0 && (
           <div className="flex items-center gap-2">
-            <div className="w-16 h-1.5 bg-text/10 rounded-full overflow-hidden">
+            <div className="w-16 h-1.5 bg-line rounded-full overflow-hidden">
               <div
-                className="h-full bg-success rounded-full transition-all"
+                className="h-full bg-primary rounded-full transition-colors"
                 style={{ width: `${(list.checked_count / list.item_count) * 100}%` }}
               />
             </div>
           </div>
         )}
         {/* Chevron */}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-text-muted shrink-0">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="text-text-muted shrink-0">
           <path d="M9 18l6-6-6-6" />
         </svg>
       </div>

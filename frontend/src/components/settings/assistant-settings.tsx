@@ -95,7 +95,7 @@ export function AssistantSettings({ householdId }: { householdId: string }) {
       )}
 
       <div className="mb-3">
-        <label htmlFor={modelId} className="text-sm font-medium text-text-muted mb-1.5 block">
+        <label htmlFor={modelId} className="text-sm font-bold text-text mb-1.5 block">
           Model
         </label>
         <select
@@ -103,7 +103,7 @@ export function AssistantSettings({ householdId }: { householdId: string }) {
           value={model}
           onChange={(e) => handleModelChange(e.target.value)}
           disabled={saveMutation.isPending}
-          className="w-full h-12 px-3 rounded-[var(--radius-input)] border-2 border-text/10 bg-surface text-text text-base focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 transition-all"
+          className="w-full h-[46px] px-3 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base transition-colors"
         >
           {settings.models.map((m) => (
             <option key={m.id} value={m.id}>{m.label}</option>
@@ -121,14 +121,14 @@ export function AssistantSettings({ householdId }: { householdId: string }) {
         className="mb-3 !h-10"
       />
 
-      {error && <p className="text-xs text-accent mb-3">{error}</p>}
+      {error && <p className="text-xs text-error mb-3">{error}</p>}
 
       {testResult && (
         <div
           className={`text-xs rounded-xl p-3 mb-3 ${
             testResult.ok
               ? 'bg-green-500/10 text-green-600 dark:text-green-400'
-              : 'bg-accent/10 text-accent'
+              : 'bg-tint text-error'
           }`}
         >
           {testResult.message}
@@ -168,7 +168,7 @@ export function AssistantSettings({ householdId }: { householdId: string }) {
               <button
                 type="button"
                 onClick={() => setConfirmRemove(true)}
-                className="text-xs text-accent font-medium px-2"
+                className="text-xs text-error font-medium px-2"
               >
                 Remove
               </button>

@@ -20,7 +20,7 @@ export function LoyaltyCardCard({ card, onClick }: LoyaltyCardCardProps) {
   return (
     <button
       onClick={onClick}
-      className="w-full rounded-2xl p-4 text-left transition-all active:scale-[0.98]"
+      className="w-full rounded-2xl p-4 text-left transition-colors active:scale-[0.98]"
       style={{ backgroundColor: card.color, color: fg }}
     >
       <p className="font-bold text-lg truncate">{card.store_name}</p>

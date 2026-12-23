@@ -23,14 +23,18 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
-      // Everything the app needs to start offline, the font included
-      injectManifest: { globPatterns: ['**/*.{js,css,html,woff2,png,svg,ico}'] },
+      // Everything the app needs to start offline, the fonts and mascots included.
+      // Scenery (large, decorative, one season at a time) is left to the network.
+      injectManifest: {
+        globPatterns: ['**/*.{js,css,html,woff2,png,svg,webp}'],
+        globIgnores: ['**/{terrace,market,park,library}-*.webp'],
+      },
       manifest: {
         name: 'Nesto',
         short_name: 'Nesto',
         description: 'Your home, organized.',
-        theme_color: '#6C5CE7',
-        background_color: '#F8F7FF',
+        theme_color: '#516641',
+        background_color: '#FDFDFB',
         display: 'standalone',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },

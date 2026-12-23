@@ -224,7 +224,7 @@ def render_digest_html(user: User, digest_data: list[dict], period: str, today: 
     sections_html = ""
     for entry in digest_data:
         hh = entry["household"]
-        sections_html += f'<h2 style="color:#6366f1;font-size:18px;margin:24px 0 12px 0;">{_esc(hh.name)}</h2>'
+        sections_html += f'<h2 style="color:#516641;font-size:18px;margin:24px 0 12px 0;">{_esc(hh.name)}</h2>'
 
         birthdays = entry.get("birthdays", [])
         if birthdays:

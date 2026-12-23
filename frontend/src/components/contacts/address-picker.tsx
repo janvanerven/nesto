@@ -21,7 +21,7 @@ export function AddressPicker({ value, onChange, householdId, personId, personNa
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-text-muted">
+      <label htmlFor={id} className="text-sm font-bold text-text">
         Add to an address
       </label>
       <select
@@ -31,7 +31,7 @@ export function AddressPicker({ value, onChange, householdId, personId, personNa
           if (e.target.value === NEW_ADDRESS) setCreating(true)
           else onChange(e.target.value || null)
         }}
-        className="w-full h-12 px-3 rounded-[var(--radius-input)] border-2 border-text/10 bg-surface text-text text-base focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 transition-all"
+        className="w-full h-[46px] px-3 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base transition-colors"
       >
         <option value="">No address</option>
         {data?.addresses.map((a) => (

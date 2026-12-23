@@ -40,7 +40,7 @@ export function PassedAwayField({ value, onChange }: { value: string; onChange: 
   }
   return (
     <div>
-      <label htmlFor={id} className="text-sm font-medium text-text-muted mb-1.5 block">Date of passing</label>
+      <label htmlFor={id} className="text-sm font-bold text-text mb-1.5 block">Date of passing</label>
       <div className="flex gap-3 items-center">
         <input
           id={id}
@@ -48,7 +48,7 @@ export function PassedAwayField({ value, onChange }: { value: string; onChange: 
           max={today}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="flex-1 h-12 px-3 rounded-[var(--radius-input)] border-2 border-text/10 bg-surface text-text text-base focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 transition-all"
+          className="flex-1 h-[46px] px-3 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base transition-colors"
         />
         <button
           type="button"
@@ -96,12 +96,12 @@ export function BirthdayFormFields({
         <>
           <div className="flex gap-3">
             <div className="flex-1">
-              <label htmlFor={monthId} className="text-sm font-medium text-text-muted mb-1.5 block">Month</label>
+              <label htmlFor={monthId} className="text-sm font-bold text-text mb-1.5 block">Month</label>
               <select
                 id={monthId}
                 value={birthMonth}
                 onChange={(e) => handleMonthChange(Number(e.target.value))}
-                className="w-full h-12 px-3 rounded-[var(--radius-input)] border-2 border-text/10 bg-surface text-text text-base focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 transition-all"
+                className="w-full h-[46px] px-3 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base transition-colors"
               >
                 {MONTHS.map((m, i) => (
                   <option key={i + 1} value={i + 1}>{m}</option>
@@ -109,12 +109,12 @@ export function BirthdayFormFields({
               </select>
             </div>
             <div className="w-[112px]">
-              <label htmlFor={dayId} className="text-sm font-medium text-text-muted mb-1.5 block">Day</label>
+              <label htmlFor={dayId} className="text-sm font-bold text-text mb-1.5 block">Day</label>
               <select
                 id={dayId}
                 value={birthDay}
                 onChange={(e) => setBirthDay(Number(e.target.value))}
-                className="w-full h-12 px-3 rounded-[var(--radius-input)] border-2 border-text/10 bg-surface text-text text-base focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 transition-all"
+                className="w-full h-[46px] px-3 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base transition-colors"
               >
                 {Array.from({ length: MAX_DAYS[birthMonth] }, (_, i) => i + 1).map((d) => (
                   <option key={d} value={d}>{d}</option>

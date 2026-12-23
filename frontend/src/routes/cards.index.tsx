@@ -6,7 +6,7 @@ import { useHouseholds } from '@/api/households'
 import { useLoyaltyCards, useCreateLoyaltyCard } from '@/api/cards'
 import { LoyaltyCardCard } from '@/components/cards/loyalty-card-card'
 import { CreateCardSheet } from '@/components/cards/create-card-sheet'
-import { Fab, Card } from '@/components/ui'
+import { Fab, Card, EmptyState } from '@/components/ui'
 
 export const Route = createFileRoute('/cards/')({
   component: CardsPage,
@@ -46,7 +46,7 @@ function CardsContent({
 
   return (
     <div className="pb-4">
-      <h1 className="text-2xl font-extrabold text-text mt-2 mb-4">Cards</h1>
+      <h1 className="text-2xl font-bold text-text mt-2 mb-4">Cards</h1>
 
       {isLoading ? (
         <div className="grid grid-cols-2 gap-3">
@@ -55,11 +55,7 @@ function CardsContent({
           ))}
         </div>
       ) : !cards?.length ? (
-        <Card className="text-center py-8">
-          <p className="text-4xl mb-3">&#128179;</p>
-          <p className="font-semibold text-text">No loyalty cards yet</p>
-          <p className="text-sm text-text-muted mt-1">Tap + to add your first card.</p>
-        </Card>
+        <EmptyState title="No loyalty cards yet">Tap + to add one, then show its barcode at the till.</EmptyState>
       ) : (
         <motion.div className="grid grid-cols-2 gap-3">
           <AnimatePresence>

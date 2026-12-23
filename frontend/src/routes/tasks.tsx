@@ -9,7 +9,7 @@ import { TaskCard } from '@/components/tasks/task-card'
 import { CreateReminderSheet } from '@/components/tasks/create-task-sheet'
 import { EditReminderSheet } from '@/components/tasks/edit-task-sheet'
 import { CommentsSheet } from '@/components/comments/comments-sheet'
-import { Avatar, Fab, Card } from '@/components/ui'
+import { Avatar, Fab, Card, EmptyState, MascotSays, Tabs } from '@/components/ui'
 import type { Task } from '@/api/tasks'
 
 export const Route = createFileRoute('/tasks')({
@@ -87,33 +87,17 @@ function TasksContent({
 
   return (
     <div className="pb-4">
-      <h1 className="text-2xl font-extrabold text-text mt-2 mb-4">Reminders</h1>
+      <h1 className="text-2xl font-bold text-text mt-2 mb-4">Reminders</h1>
 
-      {/* Filter tabs */}
-      <div className="flex gap-2 mb-4">
-        {filters.map((f) => (
-          <button
-            key={f.key}
-            onClick={() => setFilter(f.key)}
-            className={`
-              px-4 py-2 rounded-full text-sm font-medium transition-all
-              ${filter === f.key
-                ? 'bg-primary text-white'
-                : 'bg-text/5 text-text-muted hover:bg-text/10'
-              }
-            `}
-          >
-            {f.label}
-          </button>
-        ))}
+      <div className="flex items-end mb-4">
+        <Tabs options={filters} value={filter} onChange={setFilter} className="flex-1" />
         {members.length > 1 && (
           <button
             onClick={() => setMineOnly(!mineOnly)}
             aria-pressed={mineOnly}
-            className={`
-              ml-auto px-4 py-2 rounded-full text-sm font-medium transition-all
-              ${mineOnly ? 'bg-secondary text-white' : 'bg-text/5 text-text-muted hover:bg-text/10'}
-            `}
+            className={`min-h-[46px] px-0.5 text-[15px] font-bold border-b-2 transition-colors ${
+              mineOnly ? 'text-primary border-primary' : 'text-text-muted border-line hover:text-text'
+            }`}
           >
             Mine{mineCount > 0 ? ` (${mineCount})` : ''}
           </button>
@@ -122,7 +106,7 @@ function TasksContent({
 
       {filter === 'done' && members.length > 1 && !!stats?.members.length && (
         <Card className="mb-4">
-          <p className="text-sm font-bold text-text mb-2">Ticked off in the last {stats.days} days</p>
+          <MascotSays who="ilse" name="Ilse" className="mb-3">Ticked off in the last {stats.days} days</MascotSays>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             {stats.members.map((row) => {
               const member = members.find((m) => m.id === row.user_id)
@@ -148,17 +132,15 @@ function TasksContent({
           ))}
         </div>
       ) : !sortedTasks?.length ? (
-        <Card className="text-center py-8">
-          <p className="text-4xl mb-3">&#10024;</p>
-          <p className="font-semibold text-text">
-            {mineOnly ? 'Nothing assigned to you' : filter === 'done' ? 'No completed reminders' : 'No reminders yet'}
-          </p>
-          <p className="text-sm text-text-muted mt-1">
-            {mineOnly
-              ? 'Reminders assigned to you show up here.'
-              : filter === 'done' ? 'Complete some reminders to see them here.' : 'Tap + to add your first reminder.'}
-          </p>
-        </Card>
+        mineOnly ? (
+          <EmptyState title="Nothing assigned to you">Reminders assigned to you show up here.</EmptyState>
+        ) : filter === 'done' ? (
+          <EmptyState title="Nothing ticked off yet">Finished reminders are kept here.</EmptyState>
+        ) : (
+          <EmptyState title="You’re all caught up" place="terrace">
+            Lovely. Now put the kettle on, or tap + for the next thing.
+          </EmptyState>
+        )
       ) : (
         <motion.div className="space-y-3">
           <AnimatePresence>

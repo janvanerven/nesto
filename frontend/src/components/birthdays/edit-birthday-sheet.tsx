@@ -79,7 +79,7 @@ export function EditBirthdaySheet({ birthday, open, onClose, onSubmit, onDelete,
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/30 z-40"
+            className="fixed inset-0 bg-[#10182066] z-40"
             onClick={onClose}
           />
           <motion.div
@@ -87,17 +87,17 @@ export function EditBirthdaySheet({ birthday, open, onClose, onSubmit, onDelete,
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed bottom-0 left-0 right-0 bg-surface rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] z-50 max-w-lg mx-auto max-h-[85vh] overflow-y-auto"
+            className="fixed bottom-0 left-0 right-0 bg-background border-t border-line rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] z-50 max-w-lg mx-auto max-h-[85vh] overflow-y-auto"
           >
-            <div className="w-12 h-1.5 bg-text/10 rounded-full mx-auto mb-6" />
+            <div className="w-10 h-1 bg-line rounded-full mx-auto mb-5" />
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-text">Edit birthday</h2>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 -mr-1.5 rounded-full text-text-muted hover:bg-text/5 transition-colors"
+                className="p-1.5 -mr-1.5 rounded-full text-text-muted hover:bg-tint transition-colors"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="18" y1="6" x2="6" y2="18" />
                   <line x1="6" y1="6" x2="18" y2="18" />
                 </svg>

@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#6C5CE7"/>
-  <path d="M256 120 L400 240 L400 392 L300 392 L300 312 L212 312 L212 392 L112 392 L112 240 Z" fill="white"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64"><title>Nesto</title><rect width="64" height="64" rx="14" fill="#516641"/><circle cx="16" cy="21" r="5" fill="#fff"/><circle cx="48" cy="21" r="5" fill="#fff"/><path fill="#fff" d="M9 35Q10 15 32 15Q54 15 55 35Q55 48 41 48V54H33.5V45H30.5V54H23V48Q9 48 9 35Z"/><circle cx="23" cy="29" r="2.6" fill="#516641"/><circle cx="41" cy="29" r="2.6" fill="#516641"/><path fill="#516641" d="M26 35Q32 32 38 35Q32 45 26 35Z"/></svg>

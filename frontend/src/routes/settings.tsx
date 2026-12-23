@@ -3,7 +3,7 @@ import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { useCurrentUser, useIntegrations, useUpdateUser } from '@/api/user'
 import { deviceTimezone, useHouseholds, useUpdateHousehold } from '@/api/households'
-import { Avatar, Button, Card, Input } from '@/components/ui'
+import { Avatar, Button, Card, Input, Switch, Tabs } from '@/components/ui'
 import { InviteSection, MembersSection } from '@/components/settings/household-members'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { useThemeStore } from '@/stores/theme-store'
@@ -71,7 +71,7 @@ function SettingsPage() {
 
   return (
     <div className="pb-4">
-      <h1 className="text-2xl font-extrabold text-text mt-2 mb-6">Settings</h1>
+      <h1 className="text-2xl font-bold text-text mt-2 mb-6">Settings</h1>
 
       {/* Profile */}
       <Card className="mb-4">
@@ -177,7 +177,7 @@ function AvatarUpload({ name, src }: { name: string; src?: string | null }) {
         onClick={() => fileRef.current?.click()}
       >
         <Avatar name={name} src={src} size="lg" />
-        <span className="absolute bottom-0 right-0 bg-primary text-white rounded-full w-6 h-6 flex items-center justify-center text-xs shadow-md">
+        <span className="absolute bottom-0 right-0 bg-primary text-on-primary rounded-full w-6 h-6 flex items-center justify-center text-xs">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5">
             <path fillRule="evenodd" d="M1 8a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 018.07 3h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0016.07 6H17a2 2 0 012 2v7a2 2 0 01-2 2H3a2 2 0 01-2-2V8zm13.5 3a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM10 14a3 3 0 100-6 3 3 0 000 6z" clipRule="evenodd" />
           </svg>
@@ -190,7 +190,7 @@ function AvatarUpload({ name, src }: { name: string; src?: string | null }) {
           onChange={handleFile}
         />
       </button>
-      {error && <p className="text-xs text-accent mt-1">{error}</p>}
+      {error && <p className="text-xs text-error mt-1">{error}</p>}
     </div>
   )
 }
@@ -213,7 +213,7 @@ function CalendarSyncSection({ householdId }: { householdId: string }) {
         Add calendar
       </Button>
 
-      <div className="mt-4 pt-4 border-t border-text/10">
+      <div className="mt-4 pt-4 border-t border-line">
         <IcsSubscriptionSection />
       </div>
 
@@ -254,20 +254,15 @@ function ConnectedCalendarRow({ connection }: { connection: import('@/api/calend
           >
             {syncMutation.isPending ? '...' : 'Sync'}
           </button>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={connection.enabled}
-            aria-label={`Toggle ${connection.name}`}
-            onClick={() => updateMutation.mutate({ connectionId: connection.id, enabled: !connection.enabled })}
-            className={`relative shrink-0 w-9 h-5 rounded-full transition-colors ${connection.enabled ? 'bg-primary' : 'bg-text/15'}`}
-          >
-            <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${connection.enabled ? 'translate-x-4' : 'translate-x-0'}`} />
-          </button>
+          <Switch
+            checked={connection.enabled}
+            onChange={(enabled) => updateMutation.mutate({ connectionId: connection.id, enabled })}
+            label={`Toggle ${connection.name}`}
+          />
         </div>
       </div>
       {connection.error_count > 0 && connection.last_error && (
-        <p className="text-xs text-accent mt-2">{connection.last_error}</p>
+        <p className="text-xs text-error mt-2">{connection.last_error}</p>
       )}
       <div className="mt-2 flex justify-end">
         {confirmDelete ? (
@@ -278,7 +273,7 @@ function ConnectedCalendarRow({ connection }: { connection: import('@/api/calend
             </Button>
           </div>
         ) : (
-          <button type="button" onClick={() => setConfirmDelete(true)} className="text-xs text-accent font-medium">
+          <button type="button" onClick={() => setConfirmDelete(true)} className="text-xs text-error font-medium">
             Remove
           </button>
         )}
@@ -370,7 +365,7 @@ function CurrencySection({ householdId, currency }: { householdId: string; curre
         value={currency}
         disabled={updateHousehold.isPending}
         onChange={(e) => updateHousehold.mutate({ currency: e.target.value })}
-        className="w-full h-10 px-3 rounded-xl bg-background border border-text/10 text-sm text-text"
+        className="w-full h-10 px-3 rounded-xl bg-background border border-line text-sm text-text"
       >
         {options.map((code) => (
           <option key={code} value={code}>{code}</option>
@@ -396,7 +391,7 @@ function TimezoneSection({ householdId, timezone }: { householdId: string; timez
         value={value}
         disabled={updateHousehold.isPending}
         onChange={(e) => updateHousehold.mutate({ timezone: e.target.value })}
-        className="w-full h-10 px-3 rounded-xl bg-background border border-text/10 text-sm text-text"
+        className="w-full h-10 px-3 rounded-xl bg-background border border-line text-sm text-text"
       >
         {options.map((zone) => (
           <option key={zone} value={zone}>
@@ -544,7 +539,7 @@ function NotificationsSection({
           disabled
         />
       )}
-      <div className="border-t border-text/10 pt-3 space-y-3">
+      <div className="border-t border-line pt-3 space-y-3">
       <ToggleRow
         label="Task reminders"
         description={anyChannel ? `${via} on the morning a task is due` : 'Nothing to send them with yet'}
@@ -668,26 +663,7 @@ function ToggleRow({ label, description, enabled, onChange, disabled }: {
         <p className="text-sm font-medium text-text">{label}</p>
         <p className="text-xs text-text-muted">{description}</p>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={enabled}
-        aria-label={label}
-        disabled={disabled}
-        onClick={() => onChange(!enabled)}
-        className={`
-          relative shrink-0 w-11 h-6 rounded-full transition-colors
-          ${enabled ? 'bg-primary' : 'bg-text/15'}
-          ${disabled ? 'opacity-50' : ''}
-        `}
-      >
-        <span
-          className={`
-            absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform
-            ${enabled ? 'translate-x-5' : 'translate-x-0'}
-          `}
-        />
-      </button>
+      <Switch checked={enabled} onChange={onChange} label={label} disabled={disabled} />
     </div>
   )
 }
@@ -762,7 +738,7 @@ function SekuraSection() {
             className={`text-xs rounded-xl p-3 mb-3 ${
               testResult.ok
                 ? 'bg-green-500/10 text-green-600 dark:text-green-400'
-                : 'bg-accent/10 text-accent'
+                : 'bg-tint text-error'
             }`}
           >
             {testResult.ok ? 'Connection successful' : testResult.error}
@@ -792,7 +768,7 @@ function SekuraSection() {
             <button
               type="button"
               onClick={() => setConfirmRemove(true)}
-              className="text-xs text-accent font-medium px-2"
+              className="text-xs text-error font-medium px-2"
             >
               Remove
             </button>
@@ -816,7 +792,7 @@ function SekuraSection() {
         className="mb-3 !h-10"
       />
 
-      {saveError && <p className="text-xs text-accent mb-3">{saveError}</p>}
+      {saveError && <p className="text-xs text-error mb-3">{saveError}</p>}
 
       <Button
         size="sm"
@@ -831,29 +807,11 @@ function SekuraSection() {
 
 function ThemeToggle() {
   const { mode, setMode } = useThemeStore()
-  const options: { value: 'system' | 'light' | 'dark'; label: string }[] = [
-    { value: 'system', label: 'System' },
-    { value: 'light', label: 'Light' },
-    { value: 'dark', label: 'Dark' },
-  ]
+  const options = [
+    { key: 'system', label: 'System' },
+    { key: 'light', label: 'Light' },
+    { key: 'dark', label: 'Dark' },
+  ] as const
 
-  return (
-    <div className="flex gap-2">
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          onClick={() => setMode(opt.value)}
-          className={`
-            flex-1 py-2 rounded-xl text-sm font-medium transition-all
-            ${mode === opt.value
-              ? 'bg-primary text-white shadow-md'
-              : 'bg-text/5 text-text-muted'
-            }
-          `}
-        >
-          {opt.label}
-        </button>
-      ))}
-    </div>
-  )
+  return <Tabs options={options} value={mode} onChange={setMode} fill />
 }

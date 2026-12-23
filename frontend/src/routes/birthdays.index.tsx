@@ -11,7 +11,7 @@ import { PersonSheet } from '@/components/contacts/person-sheet'
 import { BirthdayCard } from '@/components/birthdays/birthday-card'
 import { CreateBirthdaySheet } from '@/components/birthdays/create-birthday-sheet'
 import { EditBirthdaySheet } from '@/components/birthdays/edit-birthday-sheet'
-import { Fab, Card } from '@/components/ui'
+import { Fab, Card, EmptyState } from '@/components/ui'
 
 export const Route = createFileRoute('/birthdays/')({
   component: BirthdaysPage,
@@ -91,7 +91,7 @@ function BirthdaysContent({
 
   return (
     <div className="pb-4">
-      <h1 className="text-2xl font-extrabold text-text mt-2 mb-4">Birthdays</h1>
+      <h1 className="text-2xl font-bold text-text mt-2 mb-4">Birthdays</h1>
 
       {isLoading ? (
         <div className="space-y-3">
@@ -100,11 +100,7 @@ function BirthdaysContent({
           ))}
         </div>
       ) : !sorted.length && !remembered.length ? (
-        <Card className="text-center py-8">
-          <p className="text-4xl mb-3">{'\u{1F382}'}</p>
-          <p className="font-semibold text-text">No birthdays yet</p>
-          <p className="text-sm text-text-muted mt-1">Tap + to add your first birthday.</p>
-        </Card>
+        <EmptyState title="No birthdays yet" place="park">Tap + to add the first one.</EmptyState>
       ) : (
         <motion.div className="space-y-3">
           <AnimatePresence>
