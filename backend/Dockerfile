@@ -1,12 +1,16 @@
 FROM python:3.12-slim AS base
 WORKDIR /app
 RUN pip install uv
-COPY pyproject.toml .
-RUN uv pip install --system .
+# Install exactly what uv.lock pins, so the image matches what CI tested.
+COPY pyproject.toml uv.lock ./
+RUN uv export --frozen --no-dev --no-emit-project -o /tmp/requirements.txt && \
+    uv pip install --system -r /tmp/requirements.txt
 RUN adduser --disabled-password --gecos '' --uid 1000 appuser && \
     mkdir -p /app/data && chown -R appuser:appuser /app/data
 
 FROM base AS dev
+RUN uv export --frozen --extra dev --no-emit-project -o /tmp/requirements-dev.txt && \
+    uv pip install --system -r /tmp/requirements-dev.txt
 COPY . .
 RUN chown -R appuser:appuser /app
 USER appuser
