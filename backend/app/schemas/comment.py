@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from pydantic import BaseModel, field_validator
+from app.schemas.common import UtcDatetime
 
 
 class CommentCreate(BaseModel):
@@ -23,6 +24,6 @@ class CommentResponse(BaseModel):
     author_id: str
     author_name: str
     content: str
-    created_at: datetime
+    created_at: UtcDatetime
 
     model_config = {"from_attributes": True}

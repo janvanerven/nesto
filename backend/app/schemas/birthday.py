@@ -2,6 +2,7 @@ import calendar as cal_mod
 from datetime import datetime
 
 from pydantic import BaseModel, Field, model_validator
+from app.schemas.common import UtcDatetime
 
 
 def validate_birth_date(month: int, day: int, year: int | None) -> None:
@@ -53,7 +54,7 @@ class BirthdayResponse(BaseModel):
     birth_year: int | None
     age: int | None
     created_by: str
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
     model_config = {"from_attributes": True}

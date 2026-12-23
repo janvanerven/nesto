@@ -1,64 +1,32 @@
 import logging
-import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
-from email.message import EmailMessage
-
-import aiosmtplib
-from sqlalchemy import select, delete
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
 from app.models.event import Event
-from app.models.household import HouseholdMember
+from app.models.household import Household, HouseholdMember
 from app.models.reminder_sent import ReminderSent
 from app.models.task import Task
 from app.models.user import User
+from app.services import mailer
 from app.services.push_service import send_push_to_user
+from app.services.recurrence import expand_event_occurrences
+from app.services.sent_log import already_sent as _already_sent
+from app.services.sent_log import record_sent as _record_sent
+from app.services.timeutil import local_now
 
 logger = logging.getLogger(__name__)
 
-
-async def _already_sent(db: AsyncSession, entity_type: str, entity_id: str,
-                        occurrence_date: date, channel: str = "email") -> bool:
-    result = await db.execute(
-        select(ReminderSent).where(
-            ReminderSent.entity_type == entity_type,
-            ReminderSent.entity_id == entity_id,
-            ReminderSent.occurrence_date == occurrence_date,
-            ReminderSent.channel == channel,
-        )
-    )
-    return result.scalar_one_or_none() is not None
+# Task reminders go out once the household's morning has started.
+TASK_REMINDER_HOUR = 7
+# Event reminders go out roughly an hour ahead; the scheduler ticks every 15 min.
+EVENT_LEAD_MIN = timedelta(minutes=45)
+EVENT_LEAD_MAX = timedelta(minutes=75)
 
 
-async def _record_sent(db: AsyncSession, entity_type: str, entity_id: str,
-                       occurrence_date: date, channel: str = "email") -> None:
-    db.add(ReminderSent(
-        id=str(uuid.uuid4()),
-        entity_type=entity_type,
-        entity_id=entity_id,
-        occurrence_date=occurrence_date,
-        channel=channel,
-    ))
-    await db.commit()
-
-
-async def _send_email(to: str, subject: str, body: str) -> None:
-    msg = EmailMessage()
-    msg["From"] = settings.smtp_from or settings.smtp_user or "nesto@localhost"
-    msg["To"] = to
-    msg["Subject"] = subject
-    msg.set_content(body)
-
-    await aiosmtplib.send(
-        msg,
-        hostname=settings.smtp_host,
-        port=settings.smtp_port,
-        username=settings.smtp_user or None,
-        password=settings.smtp_password or None,
-        use_tls=settings.smtp_use_tls,
-    )
+async def _households(db: AsyncSession) -> list[Household]:
+    return list((await db.execute(select(Household))).scalars().all())
 
 
 async def _get_user(db: AsyncSession, user_id: str) -> User | None:
@@ -66,138 +34,137 @@ async def _get_user(db: AsyncSession, user_id: str) -> User | None:
     return result.scalar_one_or_none()
 
 
-async def run_task_reminders(db: AsyncSession) -> int:
-    """Send morning-of reminders (email + push) for tasks due today. Returns count sent."""
-    today = date.today()
-    sent = 0
-
-    result = await db.execute(
-        select(Task).where(
-            Task.due_date == today,
-            Task.status != "done",
-        )
-    )
-    tasks = result.scalars().all()
-
-    for task in tasks:
-        if await _already_sent(db, "task", task.id, today):
-            continue
-
-        recipient_id = task.assigned_to or task.created_by
-        user = await _get_user(db, recipient_id)
-        if not user or not user.reminders_tasks:
-            await _record_sent(db, "task", task.id, today)  # skip, don't retry
-            continue
-
-        await _record_sent(db, "task", task.id, today)  # stamp before send
-
-        if settings.smtp_host:
-            try:
-                await _send_email(
-                    to=user.email,
-                    subject=f"Reminder: {task.title}",
-                    body=(
-                        f"Hi {user.first_name or user.display_name},\n\n"
-                        f"This is a reminder that '{task.title}' is due today.\n\n"
-                        f"— Nesto"
-                    ),
-                )
-                sent += 1
-                logger.info("Task reminder sent: task=%s user=%s", task.id, user.email)
-            except Exception:
-                logger.exception("Failed to send task reminder for task %s", task.id)
-
+async def _notify(db: AsyncSession, user: User, *, subject: str, body: str,
+                  push_title: str, push_body: str, url: str, what: str) -> int:
+    """Email + push one user. Returns 1 if an email went out."""
+    emailed = 0
+    if mailer.is_configured():
         try:
-            await send_push_to_user(
-                db,
-                user.id,
-                title=f"Due today: {task.title}",
-                body=f"Your reminder '{task.title}' is due today.",
-                url="/tasks",
+            await mailer.send_email(
+                to=user.email,
+                subject=subject,
+                text=f"Hi {user.first_name or user.display_name},\n\n{body}\n\n— Nesto",
             )
-            await db.commit()
+            emailed = 1
+            logger.info("Reminder email sent: %s user=%s", what, user.id)
         except Exception:
-            logger.exception("Failed to send push reminder for task %s", task.id)
+            logger.exception("Failed to send reminder email: %s user=%s", what, user.id)
+    try:
+        await send_push_to_user(db, user.id, title=push_title, body=push_body, url=url)
+        await db.commit()
+    except Exception:
+        logger.exception("Failed to send reminder push: %s user=%s", what, user.id)
+    return emailed
 
+
+async def run_task_reminders(db: AsyncSession, now: datetime | None = None) -> int:
+    """Morning-of reminders for tasks due today, in each household's own time zone."""
+    sent = 0
+    for household in await _households(db):
+        local = local_now(household.timezone, now)
+        if local.hour < TASK_REMINDER_HOUR:
+            continue
+        today = local.date()
+
+        result = await db.execute(
+            select(Task).where(
+                Task.household_id == household.id,
+                Task.due_date == today,
+                Task.status != "done",
+            )
+        )
+        for task in result.scalars().all():
+            if await _already_sent(db, "task", task.id, today):
+                continue
+            # Stamp before sending: a missed reminder beats a duplicate one
+            if not await _record_sent(db, "task", task.id, today):
+                continue
+
+            user = await _get_user(db, task.assigned_to or task.created_by)
+            if not user or not user.reminders_tasks:
+                continue
+
+            sent += await _notify(
+                db, user,
+                subject=f"Reminder: {task.title}",
+                body=f"This is a reminder that '{task.title}' is due today.",
+                push_title=f"Due today: {task.title}",
+                push_body=f"Your reminder '{task.title}' is due today.",
+                url="/tasks",
+                what=f"task={task.id}",
+            )
     return sent
 
 
-async def run_event_reminders(db: AsyncSession) -> int:
-    """Send ~1-hour-before reminders (email + push) for upcoming events. Returns count sent."""
-    now = datetime.now(timezone.utc).replace(tzinfo=None)  # naive UTC to match DB
-    window_start = now + timedelta(minutes=45)
-    window_end = now + timedelta(minutes=75)
+async def run_event_reminders(db: AsyncSession, now: datetime | None = None) -> int:
+    """About-an-hour-before reminders, including every occurrence of recurring events.
+
+    Event times are wall-clock times in the household's zone, so the window is
+    computed there too.
+    """
     sent = 0
+    for household in await _households(db):
+        local = local_now(household.timezone, now)
+        window_start = local + EVENT_LEAD_MIN
+        window_end = local + EVENT_LEAD_MAX
 
-    result = await db.execute(
-        select(Event).where(
-            Event.start_time >= window_start,
-            Event.start_time <= window_end,
+        result = await db.execute(
+            select(Event).where(
+                Event.household_id == household.id,
+                Event.all_day.is_(False),
+                Event.recurrence_rule.isnot(None)
+                | ((Event.start_time >= window_start) & (Event.start_time <= window_end)),
+            )
         )
-    )
-    events = result.scalars().all()
-
-    for event in events:
-        occurrence_date = event.start_time.date()
-        if await _already_sent(db, "event", event.id, occurrence_date):
+        events = list(result.scalars().all())
+        if not events:
             continue
 
-        members_result = await db.execute(
-            select(User).join(
-                HouseholdMember,
-                HouseholdMember.user_id == User.id,
-            ).where(
-                HouseholdMember.household_id == event.household_id,
-                User.reminders_events.is_(True),
-            )
-        )
-        users = members_result.scalars().all()
+        users: list[User] | None = None
+        for event, occ_start, _occ_end in expand_event_occurrences(events, window_start, window_end):
+            # expand returns anything overlapping the window; we want starts only
+            if not (window_start <= occ_start <= window_end):
+                continue
+            occurrence_date = occ_start.date()
+            if await _already_sent(db, "event", event.id, occurrence_date):
+                continue
+            if not await _record_sent(db, "event", event.id, occurrence_date):
+                continue
 
-        await _record_sent(db, "event", event.id, occurrence_date)  # stamp before sends
-
-        for user in users:
-            start_local = event.start_time.strftime("%H:%M")
-
-            if settings.smtp_host:
-                try:
-                    await _send_email(
-                        to=user.email,
-                        subject=f"Starting soon: {event.title}",
-                        body=(
-                            f"Hi {user.first_name or user.display_name},\n\n"
-                            f"'{event.title}' starts at {start_local} today.\n\n"
-                            f"— Nesto"
-                        ),
+            if users is None:
+                members = await db.execute(
+                    select(User)
+                    .join(HouseholdMember, HouseholdMember.user_id == User.id)
+                    .where(
+                        HouseholdMember.household_id == household.id,
+                        User.reminders_events.is_(True),
                     )
-                    sent += 1
-                    logger.info("Event reminder sent: event=%s user=%s", event.id, user.email)
-                except Exception:
-                    logger.exception("Failed to send event reminder for event %s to %s", event.id, user.email)
-
-            try:
-                await send_push_to_user(
-                    db,
-                    user.id,
-                    title=f"Starting soon: {event.title}",
-                    body=f"'{event.title}' starts at {start_local} today.",
-                    url="/calendar",
                 )
-                await db.commit()
-            except Exception:
-                logger.exception("Failed to send push reminder for event %s to %s", event.id, user.id)
+                users = list(members.scalars().all())
 
+            start_local = occ_start.strftime("%H:%M")
+            for user in users:
+                sent += await _notify(
+                    db, user,
+                    subject=f"Starting soon: {event.title}",
+                    body=f"'{event.title}' starts at {start_local} today.",
+                    push_title=f"Starting soon: {event.title}",
+                    push_body=f"'{event.title}' starts at {start_local} today.",
+                    url="/calendar",
+                    what=f"event={event.id}",
+                )
     return sent
 
 
-async def run_reminders(db: AsyncSession) -> int:
+async def run_reminders(db: AsyncSession, now: datetime | None = None) -> int:
     """Run all reminder types. Called by the scheduler every 15 minutes."""
-    task_count = await run_task_reminders(db)
-    event_count = await run_event_reminders(db)
+    task_count = await run_task_reminders(db, now)
+    event_count = await run_event_reminders(db, now)
     return task_count + event_count
 
 
 async def cleanup_old_reminders(db: AsyncSession, days: int = 30) -> None:
-    """Delete reminder records older than `days` days."""
+    """Delete sent-log records older than `days` days."""
     cutoff = date.today() - timedelta(days=days)
     await db.execute(
         delete(ReminderSent).where(ReminderSent.occurrence_date < cutoff)

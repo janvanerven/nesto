@@ -5,10 +5,11 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.household import HouseholdMember
+from app.models.household import Household, HouseholdMember
 from app.models.task import Task
 from app.services.comment_service import comment_count_subquery
 from app.services.recurrence import next_occurrence_after
+from app.services.timeutil import local_today
 from app.schemas.task import TaskCreate, TaskResponse, TaskUpdate
 
 
@@ -124,7 +125,8 @@ async def update_task(db: AsyncSession, task_id: str, household_id: str, data: T
             # A double tap on "done" must not skip the next occurrence too
             task.status = "pending"
         elif task.recurrence_rule and task.due_date:
-            next_due = _next_due_date(task, date.today())
+            household = await db.get(Household, household_id)
+            next_due = _next_due_date(task, local_today(household.timezone if household else None))
             # If recurrence_end is set and next date exceeds it, complete normally
             if task.recurrence_end and next_due > task.recurrence_end:
                 task.completed_at = datetime.now(timezone.utc)

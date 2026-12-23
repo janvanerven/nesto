@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
+from app.schemas.common import UtcDatetime
 
 
 BarcodeFormat = Literal["code128", "ean13", "qr", "code39"]
@@ -29,7 +30,7 @@ class LoyaltyCardResponse(BaseModel):
     barcode_format: str
     color: str
     created_by: str
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
     model_config = {"from_attributes": True}

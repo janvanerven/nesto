@@ -1,9 +1,9 @@
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { useCurrentUser, useUpdateUser } from '@/api/user'
-import { useHouseholds, useHouseholdMembers, useCreateInvite, useUpdateHousehold } from '@/api/households'
+import { deviceTimezone, useHouseholds, useHouseholdMembers, useCreateInvite, useUpdateHousehold } from '@/api/households'
 import { Avatar, Button, Card, Input } from '@/components/ui'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import { useThemeStore } from '@/stores/theme-store'
 import {
   useCalendarConnections,
@@ -91,6 +91,7 @@ function SettingsPage() {
         <Card className="mb-4">
           <h2 className="font-bold text-text mb-3">Household</h2>
           <EditHouseholdNameSection householdId={household.id} currentName={household.name} />
+          <TimezoneSection householdId={household.id} timezone={household.timezone} />
           <MembersSection householdId={household.id} />
           <InviteSection householdId={household.id} />
         </Card>
@@ -377,6 +378,68 @@ function IcsSubscriptionSection() {
   )
 }
 
+// "UTC" in the database means "never set" (see HouseholdGate), so choosing UTC
+// on purpose is stored under its other name.
+const EXPLICIT_UTC = 'Etc/UTC'
+
+function timezoneOptions(current: string): string[] {
+  let zones: string[] = []
+  try {
+    zones = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? []
+  } catch {
+    zones = []
+  }
+  const set = new Set(zones.filter((z) => z !== 'UTC'))
+  set.add(EXPLICIT_UTC)
+  const device = deviceTimezone()
+  if (device && device !== 'UTC') set.add(device)
+  if (current !== 'UTC') set.add(current)
+  return [...set].sort()
+}
+
+function TimezoneSection({ householdId, timezone }: { householdId: string; timezone: string }) {
+  const updateHousehold = useUpdateHousehold(householdId)
+  const device = deviceTimezone()
+  const value = timezone === 'UTC' ? EXPLICIT_UTC : timezone
+  const options = useMemo(() => timezoneOptions(timezone), [timezone])
+
+  return (
+    <div className="mb-4">
+      <label className="block text-sm font-medium text-text mb-1" htmlFor="household-timezone">
+        Time zone
+      </label>
+      <select
+        id="household-timezone"
+        value={value}
+        disabled={updateHousehold.isPending}
+        onChange={(e) => updateHousehold.mutate({ timezone: e.target.value })}
+        className="w-full h-10 px-3 rounded-xl bg-background border border-text/10 text-sm text-text"
+      >
+        {options.map((zone) => (
+          <option key={zone} value={zone}>
+            {zone === EXPLICIT_UTC ? 'UTC' : zone.replace(/_/g, ' ')}
+          </option>
+        ))}
+      </select>
+      <p className="text-xs text-text-muted mt-1">
+        Reminders and email digests follow this time zone.
+        {device && device !== value && device !== 'UTC' && (
+          <>
+            {' '}
+            <button
+              type="button"
+              className="text-primary font-medium"
+              onClick={() => updateHousehold.mutate({ timezone: device })}
+            >
+              Use this device's ({device.replace(/_/g, ' ')})
+            </button>
+          </>
+        )}
+      </p>
+    </div>
+  )
+}
+
 function EditHouseholdNameSection({ householdId, currentName }: { householdId: string; currentName: string }) {
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(currentName)
@@ -384,7 +447,7 @@ function EditHouseholdNameSection({ householdId, currentName }: { householdId: s
 
   const handleSave = async () => {
     if (!name.trim()) return
-    await updateHousehold.mutateAsync(name.trim())
+    await updateHousehold.mutateAsync({ name: name.trim() })
     setEditing(false)
   }
 

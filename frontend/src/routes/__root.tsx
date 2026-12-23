@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { setTokenGetter, setTokenRefresher, setSessionExpiredHandler } from '@/api/client'
 import { BottomNav } from '@/components/layout/bottom-nav'
 import { Toaster } from '@/components/ui'
-import { useHouseholds } from '@/api/households'
+import { deviceTimezone, useHouseholds, useUpdateHousehold } from '@/api/households'
 import '@/stores/theme-store'
 
 function GlobalError({ error, reset }: { error: Error; reset: () => void }) {
@@ -49,11 +49,34 @@ function FullScreenLoading() {
  * "no household" used to bounce every reload and deep link back to Home, and
  * showed onboarding to existing users whenever the request failed.
  */
+/**
+ * Households created before time zones existed sit on the "UTC" default, which
+ * nobody chose. Adopt this device's zone once so reminders stop running on UTC.
+ * A deliberate UTC choice is stored as "Etc/UTC" and is left alone.
+ */
+function AdoptTimezone({ householdId, timezone }: { householdId: string; timezone: string }) {
+  const update = useUpdateHousehold(householdId)
+  const attempted = useRef(false)
+  useEffect(() => {
+    const device = deviceTimezone()
+    if (timezone !== 'UTC' || !device || device === 'UTC' || attempted.current) return
+    attempted.current = true
+    update.mutate({ timezone: device })
+  }, [timezone, update])
+  return null
+}
+
 function HouseholdGate() {
   const { data: households, isError, isFetching, refetch } = useHouseholds()
 
   if (households) {
-    return households.length > 0 ? <Outlet /> : <Navigate to="/onboarding" />
+    if (households.length === 0) return <Navigate to="/onboarding" />
+    return (
+      <>
+        <AdoptTimezone householdId={households[0].id} timezone={households[0].timezone} />
+        <Outlet />
+      </>
+    )
   }
   if (isError) {
     return (

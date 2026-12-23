@@ -3,6 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.birthday import validate_birth_date
+from app.schemas.common import UtcDatetime
 
 _EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
@@ -59,8 +60,8 @@ class PersonResponse(BaseModel):
     phone: str
     email: str
     notes: str
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
 
 class AddressFields(BaseModel):
@@ -91,8 +92,8 @@ class AddressResponse(AddressFields):
     household_id: str
     label: str
     people: list[PersonResponse]
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
 
 class ContactsResponse(BaseModel):

@@ -1,28 +1,45 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.services.timeutil import is_valid_timezone
+from app.schemas.common import UtcDatetime
+
+
+def _check_timezone(value: str | None) -> str | None:
+    if value is not None and not is_valid_timezone(value):
+        raise ValueError("Unknown time zone")
+    return value
 
 
 class HouseholdCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
+    # IANA name from the creator's device, e.g. "Europe/Amsterdam"
+    timezone: str | None = Field(default=None, max_length=64)
+
+    _tz = field_validator("timezone")(_check_timezone)
 
 
 class HouseholdResponse(BaseModel):
     id: str
     name: str
-    created_at: datetime
+    created_at: UtcDatetime
     created_by: str
+    timezone: str
 
     model_config = {"from_attributes": True}
 
 
 class HouseholdUpdate(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    timezone: str | None = Field(default=None, max_length=64)
+
+    _tz = field_validator("timezone")(_check_timezone)
 
 
 class InviteResponse(BaseModel):
     code: str
-    expires_at: datetime
+    expires_at: UtcDatetime
 
 
 class JoinRequest(BaseModel):

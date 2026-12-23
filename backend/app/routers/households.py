@@ -23,7 +23,7 @@ async def create(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    return await create_household(db, name=body.name, user_id=user_id)
+    return await create_household(db, name=body.name, user_id=user_id, timezone=body.timezone)
 
 
 @router.patch("/{household_id}", response_model=HouseholdResponse)
@@ -33,7 +33,7 @@ async def update(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    return await update_household(db, household_id, user_id, body.name)
+    return await update_household(db, household_id, user_id, name=body.name, timezone=body.timezone)
 
 
 @router.post("/{household_id}/invite", response_model=InviteResponse)

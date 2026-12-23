@@ -10,8 +10,18 @@ from app.models.household import Household, HouseholdInvite, HouseholdMember
 from app.models.user import User
 
 
-async def create_household(db: AsyncSession, name: str, user_id: str) -> Household:
-    household = Household(id=str(uuid.uuid4()), name=name, created_by=user_id)
+async def _ensure_no_household(db: AsyncSession, user_id: str) -> None:
+    """Nesto is one household per person; a second one would be invisible in the app."""
+    result = await db.execute(
+        select(HouseholdMember.household_id).where(HouseholdMember.user_id == user_id).limit(1)
+    )
+    if result.first() is not None:
+        raise HTTPException(status_code=409, detail="You already belong to a household")
+
+
+async def create_household(db: AsyncSession, name: str, user_id: str, timezone: str | None = None) -> Household:
+    await _ensure_no_household(db, user_id)
+    household = Household(id=str(uuid.uuid4()), name=name, created_by=user_id, timezone=timezone or "UTC")
     db.add(household)
     member = HouseholdMember(household_id=household.id, user_id=user_id)
     db.add(member)
@@ -25,6 +35,7 @@ async def list_user_households(db: AsyncSession, user_id: str) -> list[Household
         select(Household)
         .join(HouseholdMember, Household.id == HouseholdMember.household_id)
         .where(HouseholdMember.user_id == user_id)
+        .order_by(HouseholdMember.joined_at, Household.id)
     )
     return list(result.scalars().all())
 
@@ -46,9 +57,15 @@ async def get_household(db: AsyncSession, household_id: str, user_id: str) -> Ho
     return household
 
 
-async def update_household(db: AsyncSession, household_id: str, user_id: str, name: str) -> Household:
+async def update_household(
+    db: AsyncSession, household_id: str, user_id: str,
+    name: str | None = None, timezone: str | None = None,
+) -> Household:
     household = await get_household(db, household_id, user_id)
-    household.name = name
+    if name is not None:
+        household.name = name
+    if timezone is not None:
+        household.timezone = timezone
     await db.commit()
     await db.refresh(household)
     return household
@@ -89,6 +106,7 @@ async def join_household(db: AsyncSession, code: str, user_id: str) -> Household
     )
     if result.scalar_one_or_none():
         raise HTTPException(status_code=409, detail="Already a member")
+    await _ensure_no_household(db, user_id)
 
     member = HouseholdMember(household_id=invite.household_id, user_id=user_id)
     db.add(member)

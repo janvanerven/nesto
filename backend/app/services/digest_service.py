@@ -2,17 +2,19 @@ import html
 import logging
 from datetime import date, datetime, time, timedelta
 
-import aiosmtplib
-from email.message import EmailMessage
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.models.contact import Person
 from app.models.event import Event
 from app.models.household import Household, HouseholdMember
 from app.models.task import Task
 from app.models.user import User
-from app.services.recurrence import expand_event_occurrences
+from app.services import mailer
+from app.services.recurrence import expand_event_occurrences, occurrence_date
+from app.services.sent_log import already_sent, record_sent
+from app.services.timeutil import local_now, local_today
 
 logger = logging.getLogger(__name__)
 
@@ -26,106 +28,123 @@ async def _get_user_households(db: AsyncSession, user_id: str) -> list[Household
         select(Household)
         .join(HouseholdMember, HouseholdMember.household_id == Household.id)
         .where(HouseholdMember.user_id == user_id)
+        .order_by(HouseholdMember.joined_at, Household.id)
     )
     return list(result.scalars().all())
 
 
-async def get_daily_digest_data(db: AsyncSession, user_id: str) -> list[dict]:
-    """Gather today's events, tasks due today, and yesterday's completions per household."""
-    households = await _get_user_households(db, user_id)
-    today = date.today()
-    yesterday = today - timedelta(days=1)
-    day_start = datetime.combine(today, time.min)
-    day_end = datetime.combine(today, time.max)
-    yesterday_start = datetime.combine(yesterday, time.min)
-    yesterday_end = datetime.combine(yesterday, time.max)
-
-    digest_data = []
-    for hh in households:
-        # Events for today (with recurrence expansion)
-        events_result = await db.execute(
-            select(Event).where(
-                Event.household_id == hh.id,
-                (Event.recurrence_rule.isnot(None)) | (
-                    (Event.end_time >= day_start) & (Event.start_time <= day_end)
-                ),
-            )
+async def _event_occurrences(db: AsyncSession, household_id: str, start: datetime, end: datetime):
+    result = await db.execute(
+        select(Event).where(
+            Event.household_id == household_id,
+            (Event.recurrence_rule.isnot(None)) | (
+                (Event.end_time >= start) & (Event.start_time <= end)
+            ),
         )
-        all_events = list(events_result.scalars().all())
-        today_occurrences = expand_event_occurrences(all_events, day_start, day_end)
+    )
+    return expand_event_occurrences(list(result.scalars().all()), start, end)
 
-        # Tasks due today (not done)
+
+async def _birthdays_between(db: AsyncSession, household_id: str, first: date, last: date) -> list[tuple[date, Person]]:
+    """Birthdays celebrated within [first, last]; 29 Feb falls on 28 Feb in non-leap years."""
+    result = await db.execute(
+        select(Person).where(
+            Person.household_id == household_id,
+            Person.birth_month.isnot(None),
+            Person.birth_day.isnot(None),
+        )
+    )
+    found: list[tuple[date, Person]] = []
+    for person in result.scalars().all():
+        anchor = date(2000, person.birth_month, person.birth_day)  # leap year: 29 Feb is valid
+        for year in {first.year, last.year}:
+            celebrated = occurrence_date(anchor, "yearly", 1, year - 2000)
+            if first <= celebrated <= last:
+                found.append((celebrated, person))
+    found.sort(key=lambda item: (item[0], item[1].name))
+    return found
+
+
+async def get_daily_digest_data(db: AsyncSession, user_id: str, today: date | None = None) -> list[dict]:
+    """Today's events, reminders due or overdue, birthdays and yesterday's completions."""
+    digest_data = []
+    for hh in await _get_user_households(db, user_id):
+        day = today or local_today(hh.timezone)
+        yesterday = day - timedelta(days=1)
+        day_start = datetime.combine(day, time.min)
+        day_end = datetime.combine(day, time.max)
+
+        today_occurrences = await _event_occurrences(db, hh.id, day_start, day_end)
+
         tasks_result = await db.execute(
             select(Task).where(
                 Task.household_id == hh.id,
-                Task.due_date == today,
+                Task.due_date <= day,
                 Task.status != "done",
-            )
+            ).order_by(Task.due_date, Task.priority)
         )
-        tasks_due = list(tasks_result.scalars().all())
+        open_tasks = list(tasks_result.scalars().all())
+        tasks_due = [t for t in open_tasks if t.due_date == day]
+        overdue = [t for t in open_tasks if t.due_date < day]
 
-        # Yesterday's completions
+        # completed_at / last_completed_at are UTC; close enough for "yesterday"
+        y_start = datetime.combine(yesterday, time.min)
+        y_end = datetime.combine(yesterday, time.max)
         completed_result = await db.execute(
             select(Task).where(
                 Task.household_id == hh.id,
-                (
-                    (Task.completed_at >= yesterday_start) & (Task.completed_at <= yesterday_end)
-                ) | (
-                    (Task.last_completed_at >= yesterday_start) & (Task.last_completed_at <= yesterday_end)
-                ),
+                ((Task.completed_at >= y_start) & (Task.completed_at <= y_end))
+                | ((Task.last_completed_at >= y_start) & (Task.last_completed_at <= y_end)),
             )
         )
         completed = list(completed_result.scalars().all())
+        birthdays = await _birthdays_between(db, hh.id, day, day)
 
-        if today_occurrences or tasks_due or completed:
+        if today_occurrences or tasks_due or overdue or completed or birthdays:
             digest_data.append({
                 "household": hh,
+                "today": day,
                 "events": today_occurrences,
                 "tasks_due": tasks_due,
+                "overdue": overdue,
                 "completed": completed,
+                "birthdays": birthdays,
             })
 
     return digest_data
 
 
-async def get_weekly_digest_data(db: AsyncSession, user_id: str) -> list[dict]:
-    """Gather upcoming 7 days of events and tasks per household."""
-    households = await _get_user_households(db, user_id)
-    today = date.today()
-    week_end = today + timedelta(days=7)
-    range_start = datetime.combine(today, time.min)
-    range_end = datetime.combine(week_end, time.max)
-
+async def get_weekly_digest_data(db: AsyncSession, user_id: str, today: date | None = None) -> list[dict]:
+    """The coming 7 days of events, reminders and birthdays per household."""
     digest_data = []
-    for hh in households:
-        # Events for the week
-        events_result = await db.execute(
-            select(Event).where(
-                Event.household_id == hh.id,
-                (Event.recurrence_rule.isnot(None)) | (
-                    (Event.end_time >= range_start) & (Event.start_time <= range_end)
-                ),
-            )
-        )
-        all_events = list(events_result.scalars().all())
-        week_occurrences = expand_event_occurrences(all_events, range_start, range_end)
+    for hh in await _get_user_households(db, user_id):
+        day = today or local_today(hh.timezone)
+        week_end = day + timedelta(days=7)
+        range_start = datetime.combine(day, time.min)
+        range_end = datetime.combine(week_end, time.max)
 
-        # Tasks due this week (not done)
+        week_occurrences = await _event_occurrences(db, hh.id, range_start, range_end)
+
         tasks_result = await db.execute(
             select(Task).where(
                 Task.household_id == hh.id,
-                Task.due_date >= today,
                 Task.due_date <= week_end,
                 Task.status != "done",
-            )
+            ).order_by(Task.due_date, Task.priority)
         )
-        tasks_due = list(tasks_result.scalars().all())
+        open_tasks = list(tasks_result.scalars().all())
+        tasks_due = [t for t in open_tasks if t.due_date >= day]
+        overdue = [t for t in open_tasks if t.due_date < day]
+        birthdays = await _birthdays_between(db, hh.id, day, week_end)
 
-        if week_occurrences or tasks_due:
+        if week_occurrences or tasks_due or overdue or birthdays:
             digest_data.append({
                 "household": hh,
+                "today": day,
                 "events": week_occurrences,
                 "tasks_due": tasks_due,
+                "overdue": overdue,
+                "birthdays": birthdays,
             })
 
     return digest_data
@@ -136,15 +155,34 @@ async def get_weekly_digest_data(db: AsyncSession, user_id: str) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 _PRIORITY_LABELS = {1: "Urgent", 2: "High", 3: "Normal", 4: "Low"}
+_H3 = '<h3 style="font-size:15px;color:#374151;margin:16px 0 8px 0;">{}</h3>'
 
 
-def render_digest_html(user: User, digest_data: list[dict], period: str) -> str:
+def _event_time_label(event: Event, occ_start: datetime, occ_end: datetime, period: str) -> str:
+    day = occ_start.strftime("%a %b %d") if period == "weekly" else ""
+    if event.all_day:
+        return f"{day}, all day" if day else "All day"
+    times = occ_start.strftime("%H:%M") + " – " + occ_end.strftime("%H:%M")
+    return f"{day}, {times}" if day else times
+
+
+def _task_item(task: Task, show_date: bool) -> str:
+    due = ""
+    if show_date and task.due_date:
+        due = f' <span style="color:#9ca3af;font-size:12px;">({task.due_date.strftime("%a %b %d")})</span>'
+    urgent = ""
+    if task.priority <= 2:
+        urgent = f' <span style="color:#ef4444;font-size:12px;">({_PRIORITY_LABELS.get(task.priority, "")})</span>'
+    return f'<li style="font-size:14px;margin:4px 0;">{_esc(task.title)}{due}{urgent}</li>'
+
+
+def render_digest_html(user: User, digest_data: list[dict], period: str, today: date | None = None) -> str:
     """Build an inline-styled HTML email body."""
     greeting_name = user.first_name or user.display_name
+    start = today or (digest_data[0]["today"] if digest_data else date.today())
     if period == "daily":
-        title = f"Your daily digest for {date.today().strftime('%A, %B %d')}"
+        title = f"Your daily digest for {start.strftime('%A, %B %d')}"
     else:
-        start = date.today()
         end = start + timedelta(days=7)
         title = f"Your week ahead: {start.strftime('%b %d')} – {end.strftime('%b %d')}"
 
@@ -153,42 +191,45 @@ def render_digest_html(user: User, digest_data: list[dict], period: str) -> str:
         hh = entry["household"]
         sections_html += f'<h2 style="color:#6366f1;font-size:18px;margin:24px 0 12px 0;">{_esc(hh.name)}</h2>'
 
-        # Events
+        birthdays = entry.get("birthdays", [])
+        if birthdays:
+            sections_html += _H3.format("Birthdays")
+            sections_html += '<ul style="margin:0;padding-left:20px;">'
+            for celebrated, person in birthdays:
+                when = "" if period == "daily" else f' <span style="color:#9ca3af;font-size:12px;">({celebrated.strftime("%a %b %d")})</span>'
+                turns = f" turns {celebrated.year - person.birth_year}" if person.birth_year else ""
+                sections_html += f'<li style="font-size:14px;margin:4px 0;">🎂 {_esc(person.name)}{turns}{when}</li>'
+            sections_html += '</ul>'
+
         events = entry.get("events", [])
         if events:
-            sections_html += '<h3 style="font-size:15px;color:#374151;margin:16px 0 8px 0;">Events</h3>'
+            sections_html += _H3.format("Events")
             sections_html += '<table style="width:100%;border-collapse:collapse;">'
             for event, occ_start, occ_end in events:
-                time_str = occ_start.strftime("%H:%M") + " – " + occ_end.strftime("%H:%M")
-                if period == "weekly":
-                    time_str = occ_start.strftime("%a %b %d, %H:%M") + " – " + occ_end.strftime("%H:%M")
                 sections_html += (
-                    f'<tr><td style="padding:4px 8px 4px 0;color:#6b7280;font-size:13px;white-space:nowrap;">{time_str}</td>'
+                    f'<tr><td style="padding:4px 8px 4px 0;color:#6b7280;font-size:13px;white-space:nowrap;">'
+                    f'{_event_time_label(event, occ_start, occ_end, period)}</td>'
                     f'<td style="padding:4px 0;font-size:14px;">{_esc(event.title)}</td></tr>'
                 )
             sections_html += '</table>'
 
-        # Tasks due
-        tasks_due = entry.get("tasks_due", [])
-        if tasks_due:
-            label = "Reminders due today" if period == "daily" else "Reminders due this week"
-            sections_html += f'<h3 style="font-size:15px;color:#374151;margin:16px 0 8px 0;">{label}</h3>'
+        overdue = entry.get("overdue", [])
+        if overdue:
+            sections_html += _H3.format("Overdue")
             sections_html += '<ul style="margin:0;padding-left:20px;">'
-            for task in tasks_due:
-                priority = _PRIORITY_LABELS.get(task.priority, "")
-                due_str = ""
-                if period == "weekly" and task.due_date:
-                    due_str = f' <span style="color:#9ca3af;font-size:12px;">({task.due_date.strftime("%a %b %d")})</span>'
-                sections_html += f'<li style="font-size:14px;margin:4px 0;">{_esc(task.title)}{due_str}'
-                if priority and task.priority <= 2:
-                    sections_html += f' <span style="color:#ef4444;font-size:12px;">({priority})</span>'
-                sections_html += '</li>'
+            sections_html += "".join(_task_item(t, show_date=True) for t in overdue)
             sections_html += '</ul>'
 
-        # Completed (daily only)
+        tasks_due = entry.get("tasks_due", [])
+        if tasks_due:
+            sections_html += _H3.format("Reminders due today" if period == "daily" else "Reminders due this week")
+            sections_html += '<ul style="margin:0;padding-left:20px;">'
+            sections_html += "".join(_task_item(t, show_date=period == "weekly") for t in tasks_due)
+            sections_html += '</ul>'
+
         completed = entry.get("completed", [])
         if completed:
-            sections_html += '<h3 style="font-size:15px;color:#374151;margin:16px 0 8px 0;">Completed yesterday</h3>'
+            sections_html += _H3.format("Completed yesterday")
             sections_html += '<ul style="margin:0;padding-left:20px;">'
             for task in completed:
                 sections_html += f'<li style="font-size:14px;margin:4px 0;color:#6b7280;text-decoration:line-through;">{_esc(task.title)}</li>'
@@ -216,74 +257,74 @@ def _esc(text: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Email sending
+# Sending
 # ---------------------------------------------------------------------------
 
 async def send_digest_email(to: str, subject: str, html: str) -> None:
-    if not settings.smtp_host:
-        logger.warning("SMTP not configured, skipping email to %s", to)
+    if not mailer.is_configured():
+        logger.warning("SMTP not configured, skipping digest email")
         return
-
-    msg = EmailMessage()
-    msg["From"] = settings.smtp_from
-    msg["To"] = to
-    msg["Subject"] = subject
-    msg.set_content("Your Nesto digest (view in an HTML-capable email client)")
-    msg.add_alternative(html, subtype="html")
-
-    await aiosmtplib.send(
-        msg,
-        hostname=settings.smtp_host,
-        port=settings.smtp_port,
-        username=settings.smtp_user or None,
-        password=settings.smtp_password or None,
-        use_tls=settings.smtp_use_tls,
-        start_tls=not settings.smtp_use_tls,
+    await mailer.send_email(
+        to, subject, "Your Nesto digest (view in an HTML-capable email client)", html=html
     )
-    logger.info("Digest email sent to %s: %s", to, subject)
+    logger.info("Digest email sent: %s", subject)
 
 
-# ---------------------------------------------------------------------------
-# Runner functions
-# ---------------------------------------------------------------------------
+async def _send_digest(db: AsyncSession, user: User, period: str, today: date) -> bool:
+    """Send one digest. Returns False when there was nothing worth sending."""
+    if period == "daily":
+        data = await get_daily_digest_data(db, user.id, today)
+        subject = f"Nesto daily digest — {today.strftime('%A, %b %d')}"
+    else:
+        data = await get_weekly_digest_data(db, user.id, today)
+        end = today + timedelta(days=7)
+        subject = f"Nesto weekly digest — {today.strftime('%b %d')} to {end.strftime('%b %d')}"
+    if not data:
+        return False  # no "nothing planned" emails
+    await send_digest_email(user.email, subject, render_digest_html(user, data, period, today))
+    return True
 
-async def run_daily_digest(db: AsyncSession) -> int:
-    """Send daily digest to all opted-in users. Returns count sent."""
+
+async def run_due_digests(db: AsyncSession, now: datetime | None = None) -> int:
+    """Send any digest that is due. Safe to call every minute.
+
+    "Due" is judged in the user's household time zone: daily from
+    DIGEST_DAILY_HOUR, weekly on Sunday from DIGEST_WEEKLY_HOUR. What was sent
+    is recorded in the database, so a restart neither repeats a digest nor
+    loses one that was due while the app was down earlier that day.
+    """
+    if not mailer.is_configured():
+        return 0
+
     result = await db.execute(
-        select(User).where(User.email_digest_daily == True)  # noqa: E712
+        select(User).where(User.email_digest_daily.is_(True) | User.email_digest_weekly.is_(True))
     )
-    users = list(result.scalars().all())
     sent = 0
-    for user in users:
-        try:
-            data = await get_daily_digest_data(db, user.id)
-            html = render_digest_html(user, data, "daily")
-            subject = f"Nesto daily digest — {date.today().strftime('%A, %b %d')}"
-            await send_digest_email(user.email, subject, html)
-            sent += 1
-        except Exception:
-            logger.exception("Failed to send daily digest to %s", user.email)
-    return sent
+    for user in result.scalars().all():
+        households = await _get_user_households(db, user.id)
+        if not households:
+            continue
+        local = local_now(households[0].timezone, now)
+        today = local.date()
 
+        due = []
+        if user.email_digest_daily and local.hour >= settings.digest_daily_hour:
+            due.append("daily")
+        if user.email_digest_weekly and local.weekday() == 6 and local.hour >= settings.digest_weekly_hour:
+            due.append("weekly")
 
-async def run_weekly_digest(db: AsyncSession) -> int:
-    """Send weekly digest to all opted-in users. Returns count sent."""
-    result = await db.execute(
-        select(User).where(User.email_digest_weekly == True)  # noqa: E712
-    )
-    users = list(result.scalars().all())
-    sent = 0
-    for user in users:
-        try:
-            data = await get_weekly_digest_data(db, user.id)
-            html = render_digest_html(user, data, "weekly")
-            today = date.today()
-            end = today + timedelta(days=7)
-            subject = f"Nesto weekly digest — {today.strftime('%b %d')} to {end.strftime('%b %d')}"
-            await send_digest_email(user.email, subject, html)
-            sent += 1
-        except Exception:
-            logger.exception("Failed to send weekly digest to %s", user.email)
+        for period in due:
+            kind = f"digest_{period}"
+            if await already_sent(db, kind, user.id, today):
+                continue
+            # Stamp before sending: a missed digest beats a duplicate one
+            if not await record_sent(db, kind, user.id, today):
+                continue
+            try:
+                if await _send_digest(db, user, period, today):
+                    sent += 1
+            except Exception:
+                logger.exception("Failed to send %s digest to user %s", period, user.id)
     return sent
 
 

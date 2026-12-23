@@ -2,7 +2,7 @@ import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
 import httpx
 from fastapi import FastAPI
@@ -14,47 +14,22 @@ from app.routers import assistant, auth, birthdays, calendar_sync, comments, con
 
 logger = logging.getLogger(__name__)
 
-# Track last-sent dates to avoid duplicate sends
-_last_daily_sent: date | None = None
-_last_weekly_sent: date | None = None
-
-
 async def _digest_scheduler_loop():
-    """Background loop that checks once per minute whether to send digests."""
-    global _last_daily_sent, _last_weekly_sent
+    """Background loop that checks once per minute whether any digest is due.
+
+    Dedup lives in the database (see digest_service.run_due_digests), so this
+    loop holds no state and a restart cannot double-send.
+    """
     while True:
         try:
             await asyncio.sleep(60)
-            now = datetime.now(timezone.utc)
-            today = now.date()
-
-            # Daily digest: configured hour (any minute — dedup by date)
-            if (
-                now.hour == settings.digest_daily_hour
-                and _last_daily_sent != today
-                and settings.smtp_host
-            ):
-                logger.info("Running daily digest...")
-                from app.services.digest_service import run_daily_digest
-                async with async_session() as db:
-                    sent = await run_daily_digest(db)
-                _last_daily_sent = today
-                logger.info("Daily digest complete: %d emails sent", sent)
-
-            # Weekly digest: Sunday at configured hour (any minute — dedup by date)
-            if (
-                now.weekday() == 6  # Sunday
-                and now.hour == settings.digest_weekly_hour
-                and _last_weekly_sent != today
-                and settings.smtp_host
-            ):
-                logger.info("Running weekly digest...")
-                from app.services.digest_service import run_weekly_digest
-                async with async_session() as db:
-                    sent = await run_weekly_digest(db)
-                _last_weekly_sent = today
-                logger.info("Weekly digest complete: %d emails sent", sent)
-
+            if not settings.smtp_host:
+                continue
+            from app.services.digest_service import run_due_digests
+            async with async_session() as db:
+                sent = await run_due_digests(db)
+            if sent:
+                logger.info("Digest scheduler: %d email(s) sent", sent)
         except asyncio.CancelledError:
             break
         except Exception:
@@ -141,7 +116,7 @@ async def lifespan(app: FastAPI):
     digest_task = asyncio.create_task(_digest_scheduler_loop())
     sync_task = asyncio.create_task(_calendar_sync_loop())
     reminder_task = asyncio.create_task(_reminder_scheduler_loop())
-    logger.info("Digest scheduler started (daily@%02d:00, weekly@Sun %02d:00)",
+    logger.info("Digest scheduler started (household local time: daily from %02d:00, weekly Sun from %02d:00)",
                 settings.digest_daily_hour, settings.digest_weekly_hour)
     logger.info("Calendar sync scheduler started (every 5 minutes)")
     logger.info("Reminder scheduler started (every 15 minutes)")
