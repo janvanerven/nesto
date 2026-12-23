@@ -8,7 +8,7 @@ export function singleLineAddress(a: Pick<ContactAddress, 'street' | 'postcode' 
 }
 
 export function PersonChip({ person }: { person: Person }) {
-  const birthday = formatBirthday(person)
+  const birthday = person.deceased_on ? null : formatBirthday(person)
   return (
     <span
       className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
@@ -19,6 +19,7 @@ export function PersonChip({ person }: { person: Person }) {
       }
     >
       {person.name}
+      {person.deceased_on && ' †'}
       {birthday && ` \u{1F382} ${birthday}`}
     </span>
   )

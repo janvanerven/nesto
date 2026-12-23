@@ -7,9 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.contact import Person
-from app.schemas.birthday import BirthdayCreate, BirthdayResponse, BirthdayUpdate
+from app.schemas.birthday import BirthdayCreate, BirthdayResponse, BirthdayUpdate, age_at, validate_deceased_on
 
-_UPDATABLE_FIELDS = {"person_name", "birth_month", "birth_day", "birth_year"}
+_UPDATABLE_FIELDS = {"person_name", "birth_month", "birth_day", "birth_year", "deceased_on"}
 # BirthdayCreate/BirthdayUpdate field -> Person column
 _FIELD_TO_COLUMN = {"person_name": "name"}
 # Any of these being set means the person is a contact in their own right,
@@ -17,18 +17,14 @@ _FIELD_TO_COLUMN = {"person_name": "name"}
 _CONTACT_FIELDS = ("phone", "email", "notes")
 
 
-def compute_age(birth_year: int | None, birth_month: int, birth_day: int) -> int | None:
-    """Compute current age. Returns None if birth_year is unknown or in the future."""
-    if birth_year is None:
-        return None
-    today = date.today()
-    age = today.year - birth_year
-    if (today.month, today.day) < (birth_month, birth_day):
-        age -= 1
-    # Guard against future birth years (should be rejected by schema, but be safe)
-    if age < 0:
-        return None
-    return age
+def compute_age(
+    birth_year: int | None, birth_month: int, birth_day: int, deceased_on: date | None = None,
+) -> int | None:
+    """Current age, or the age reached by someone who has passed away.
+
+    None if the birth year is unknown or in the future.
+    """
+    return age_at(deceased_on or date.today(), birth_year, birth_month, birth_day)
 
 
 def _birthday_to_response(birthday: Person) -> BirthdayResponse:
@@ -39,7 +35,8 @@ def _birthday_to_response(birthday: Person) -> BirthdayResponse:
         birth_month=birthday.birth_month,
         birth_day=birthday.birth_day,
         birth_year=birthday.birth_year,
-        age=compute_age(birthday.birth_year, birthday.birth_month, birthday.birth_day),
+        age=compute_age(birthday.birth_year, birthday.birth_month, birthday.birth_day, birthday.deceased_on),
+        deceased_on=birthday.deceased_on,
         created_by=birthday.created_by,
         created_at=birthday.created_at,
         updated_at=birthday.updated_at,
@@ -88,6 +85,7 @@ async def create_birthday(
         birth_month=data.birth_month,
         birth_day=data.birth_day,
         birth_year=data.birth_year,
+        deceased_on=data.deceased_on,
     )
     db.add(birthday)
     await db.commit()
@@ -116,6 +114,12 @@ async def update_birthday(
 
     # Validate the resulting combination (catches Feb 31, Apr 31, etc.)
     _validate_month_day(effective_month, effective_day, effective_year)
+    try:
+        validate_deceased_on(
+            updates.get("deceased_on", birthday.deceased_on), effective_month, effective_day, effective_year,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
 
     for key, value in updates.items():
         if key in _UPDATABLE_FIELDS:
@@ -134,6 +138,7 @@ async def delete_birthday(
         birthday.birth_month = None
         birthday.birth_day = None
         birthday.birth_year = None
+        birthday.deceased_on = None
     else:
         await db.delete(birthday)
     await db.commit()

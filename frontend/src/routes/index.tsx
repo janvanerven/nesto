@@ -253,7 +253,7 @@ function UpcomingSummary({ householdId }: { householdId: string }) {
           if (date >= today && date < end) {
             result.push({
               date,
-              label: `🎂 ${b.person_name}'s Birthday`,
+              label: b.deceased_on ? `In memory of ${b.person_name}` : `🎂 ${b.person_name}'s Birthday`,
               allDay: true,
               key: `birthday-${b.id}`,
             })

@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { Card } from '@/components/ui'
 import type { Birthday } from '@/api/birthdays'
 import type { Person } from '@/api/contacts'
+import { lifeSpan } from '@/utils/contacts'
 
 interface BirthdayCardProps {
   birthday: Birthday
@@ -28,6 +29,26 @@ export function BirthdayCard({ birthday, onClick, contact, onOpenPerson }: Birth
   const turnsLabel = birthday.age !== null
     ? (isBirthdayToday ? `Turns ${birthday.age} today!` : `Turns ${birthday.age + 1}`)
     : null
+
+  if (birthday.deceased_on) {
+    const span = lifeSpan(birthday)
+    return (
+      <Card interactive onClick={onClick}>
+        <div className="flex items-center gap-3">
+          <span className="text-2xl shrink-0" aria-hidden="true">{'\u{1F56F}\uFE0F'}</span>
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold text-text truncate">{birthday.person_name}</p>
+            <p className="text-sm text-text-muted mt-0.5">
+              {span}
+              {birthday.age !== null && ` · reached ${birthday.age}`}
+            </p>
+            <p className="text-sm text-text-muted">Birthday {dateLabel}</p>
+            {contact && <OpenContactLink contact={contact} onOpenPerson={onOpenPerson} />}
+          </div>
+        </div>
+      </Card>
+    )
+  }
 
   return (
     <Card

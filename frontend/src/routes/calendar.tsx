@@ -9,7 +9,7 @@ import type { CalendarEvent } from '@/api/events'
 import { CommentsSheet } from '@/components/comments/comments-sheet'
 import { useExternalEvents } from '@/api/calendar-sync'
 import type { ExternalEventOccurrence } from '@/api/calendar-sync'
-import { expandRecurrences, isBirthdayOn } from '@/utils/recurrence'
+import { expandRecurrences, isBirthdayOn, isPassingAnniversaryOn } from '@/utils/recurrence'
 import type { EventOccurrence } from '@/utils/recurrence'
 import { MonthGrid, monthGridStart } from '@/components/calendar/month-grid'
 import { WeekStrip } from '@/components/calendar/week-strip'
@@ -60,7 +60,7 @@ const AGENDA_DAYS = 30
 type DayItem =
   | { type: 'native'; occurrence: EventOccurrence }
   | { type: 'external'; occurrence: ExternalEventOccurrence; occurrenceStart: Date; occurrenceEnd: Date }
-  | { type: 'birthday'; birthday: Birthday }
+  | { type: 'birthday'; birthday: Birthday; passing?: boolean }
 
 function addDays(d: Date, n: number): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
@@ -154,7 +154,12 @@ function CalendarContent({ householdId }: { householdId: string }) {
         }))
       const birthdays: DayItem[] = allBirthdays
         .filter((b) => isBirthdayOn(b.birth_month, b.birth_day, date))
-        .map((birthday) => ({ type: 'birthday' as const, birthday }))
+        .map((birthday): DayItem => ({ type: 'birthday', birthday }))
+        .concat(
+          allBirthdays
+            .filter((b) => b.deceased_on && isPassingAnniversaryOn(b.deceased_on, date))
+            .map((birthday): DayItem => ({ type: 'birthday', birthday, passing: true })),
+        )
 
       const allDay = (i: DayItem) =>
         i.type === 'birthday' ? 0 : i.type === 'native' ? (i.occurrence.event.all_day ? 0 : 1) : (i.occurrence.all_day ? 0 : 1)
@@ -184,7 +189,7 @@ function CalendarContent({ householdId }: { householdId: string }) {
     const birthdayOccs: typeof externalOccs = []
     for (let d = viewStart; d < viewEnd; d = addDays(d, 1)) {
       for (const b of allBirthdays) {
-        if (isBirthdayOn(b.birth_month, b.birth_day, d)) {
+        if (isBirthdayOn(b.birth_month, b.birth_day, d) || (b.deceased_on && isPassingAnniversaryOn(b.deceased_on, d))) {
           birthdayOccs.push({ event: { id: `birthday-${b.id}`, all_day: true } as any, occurrenceStart: d, occurrenceEnd: d })
         }
       }
@@ -221,7 +226,7 @@ function CalendarContent({ householdId }: { householdId: string }) {
     const key = item.type === 'native'
       ? `${item.occurrence.event.id}-${item.occurrence.occurrenceStart.toISOString()}`
       : item.type === 'birthday'
-      ? `birthday-${item.birthday.id}`
+      ? `birthday-${item.birthday.id}${item.passing ? '-passing' : ''}`
       : `ext-${item.occurrence.id}`
     return (
       <motion.div
@@ -240,7 +245,7 @@ function CalendarContent({ householdId }: { householdId: string }) {
             onComments={() => setCommentingEvent(item.occurrence.event)}
           />
         ) : item.type === 'birthday' ? (
-          <CalendarBirthdayCard birthday={item.birthday} date={date} onClick={() => setEditBirthday(item.birthday)} />
+          <CalendarBirthdayCard birthday={item.birthday} date={date} passing={item.passing} onClick={() => setEditBirthday(item.birthday)} />
         ) : (
           <ExternalEventCard
             occurrence={item.occurrence}

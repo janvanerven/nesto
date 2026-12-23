@@ -65,6 +65,34 @@ async def _birthdays_between(db: AsyncSession, household_id: str, first: date, l
     return found
 
 
+def _split_remembrance(
+    people_days: list[tuple[date, Person]], anniversaries: list[tuple[date, Person]],
+) -> tuple[list[tuple[date, Person]], list[tuple[date, Person, str]]]:
+    """Birthdays of the living, and days of remembrance (birthday or day of passing)."""
+    living = [(d, p) for d, p in people_days if p.deceased_on is None]
+    remembered = [(d, p, "birthday") for d, p in people_days if p.deceased_on is not None]
+    remembered += [(d, p, "passing") for d, p in anniversaries]
+    remembered.sort(key=lambda item: (item[0], item[1].name))
+    return living, remembered
+
+
+async def _passing_days_between(db: AsyncSession, household_id: str, first: date, last: date) -> list[tuple[date, Person]]:
+    """Anniversaries of a passing within [first, last] (not the day itself)."""
+    result = await db.execute(
+        select(Person).where(Person.household_id == household_id, Person.deceased_on.isnot(None))
+    )
+    found: list[tuple[date, Person]] = []
+    for person in result.scalars().all():
+        for year in {first.year, last.year}:
+            n = year - person.deceased_on.year
+            if n < 1:
+                continue
+            day = occurrence_date(person.deceased_on, "yearly", 1, n)
+            if first <= day <= last:
+                found.append((day, person))
+    return found
+
+
 async def get_daily_digest_data(db: AsyncSession, user_id: str, today: date | None = None) -> list[dict]:
     """Today's events, reminders due or overdue, birthdays and yesterday's completions."""
     digest_data = []
@@ -98,9 +126,11 @@ async def get_daily_digest_data(db: AsyncSession, user_id: str, today: date | No
             )
         )
         completed = list(completed_result.scalars().all())
-        birthdays = await _birthdays_between(db, hh.id, day, day)
+        birthdays, remembrance = _split_remembrance(
+            await _birthdays_between(db, hh.id, day, day), await _passing_days_between(db, hh.id, day, day),
+        )
 
-        if today_occurrences or tasks_due or overdue or completed or birthdays:
+        if today_occurrences or tasks_due or overdue or completed or birthdays or remembrance:
             digest_data.append({
                 "household": hh,
                 "today": day,
@@ -109,6 +139,7 @@ async def get_daily_digest_data(db: AsyncSession, user_id: str, today: date | No
                 "overdue": overdue,
                 "completed": completed,
                 "birthdays": birthdays,
+                "remembrance": remembrance,
             })
 
     return digest_data
@@ -135,9 +166,12 @@ async def get_weekly_digest_data(db: AsyncSession, user_id: str, today: date | N
         open_tasks = list(tasks_result.scalars().all())
         tasks_due = [t for t in open_tasks if t.due_date >= day]
         overdue = [t for t in open_tasks if t.due_date < day]
-        birthdays = await _birthdays_between(db, hh.id, day, week_end)
+        birthdays, remembrance = _split_remembrance(
+            await _birthdays_between(db, hh.id, day, week_end),
+            await _passing_days_between(db, hh.id, day, week_end),
+        )
 
-        if week_occurrences or tasks_due or overdue or birthdays:
+        if week_occurrences or tasks_due or overdue or birthdays or remembrance:
             digest_data.append({
                 "household": hh,
                 "today": day,
@@ -145,6 +179,7 @@ async def get_weekly_digest_data(db: AsyncSession, user_id: str, today: date | N
                 "tasks_due": tasks_due,
                 "overdue": overdue,
                 "birthdays": birthdays,
+                "remembrance": remembrance,
             })
 
     return digest_data
@@ -199,6 +234,22 @@ def render_digest_html(user: User, digest_data: list[dict], period: str, today: 
                 when = "" if period == "daily" else f' <span style="color:#9ca3af;font-size:12px;">({celebrated.strftime("%a %b %d")})</span>'
                 turns = f" turns {celebrated.year - person.birth_year}" if person.birth_year else ""
                 sections_html += f'<li style="font-size:14px;margin:4px 0;">🎂 {_esc(person.name)}{turns}{when}</li>'
+            sections_html += '</ul>'
+
+        remembered = entry.get("remembrance", [])
+        if remembered:
+            sections_html += _H3.format("In memory")
+            sections_html += '<ul style="margin:0;padding-left:20px;">'
+            for day_, person, kind in remembered:
+                when = "" if period == "daily" else f' <span style="color:#9ca3af;font-size:12px;">({day_.strftime("%a %b %d")})</span>'
+                if kind == "birthday":
+                    would = f", would have turned {day_.year - person.birth_year}" if person.birth_year else ""
+                    text = f"{_esc(person.name)}'s birthday{would}"
+                else:
+                    years = day_.year - person.deceased_on.year
+                    ago = f", {years} year{'s' if years != 1 else ''} ago" if years > 0 else ""
+                    text = f"{_esc(person.name)} passed away{ago}"
+                sections_html += f'<li style="font-size:14px;margin:4px 0;">🕯️ {text}{when}</li>'
             sections_html += '</ul>'
 
         events = entry.get("events", [])

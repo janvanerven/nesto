@@ -2,7 +2,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui'
 import type { Birthday, BirthdayUpdate } from '@/api/birthdays'
-import { BirthdayFormFields } from './birthday-form'
+import { BirthdayFormFields, PassedAwayField } from './birthday-form'
 import { useScrollLock } from '@/utils/use-scroll-lock'
 
 interface EditBirthdaySheetProps {
@@ -20,6 +20,7 @@ export function EditBirthdaySheet({ birthday, open, onClose, onSubmit, onDelete,
   const [birthDay, setBirthDay] = useState(1)
   const [birthYearStr, setBirthYearStr] = useState('')
   const [yearError, setYearError] = useState<string | null>(null)
+  const [deceasedOn, setDeceasedOn] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   useScrollLock(open)
@@ -35,6 +36,7 @@ export function EditBirthdaySheet({ birthday, open, onClose, onSubmit, onDelete,
     setBirthMonth(birthday.birth_month)
     setBirthDay(birthday.birth_day)
     setBirthYearStr(birthday.birth_year?.toString() ?? '')
+    setDeceasedOn(birthday.deceased_on ?? '')
     setYearError(null)
     setConfirmDelete(false)
   }, [open, birthday?.id])
@@ -56,6 +58,7 @@ export function EditBirthdaySheet({ birthday, open, onClose, onSubmit, onDelete,
       birth_month: birthMonth,
       birth_day: birthDay,
       birth_year: birthYear,
+      deceased_on: deceasedOn || null,
     })
   }
 
@@ -113,6 +116,7 @@ export function EditBirthdaySheet({ birthday, open, onClose, onSubmit, onDelete,
                 setBirthYearStr={setBirthYearStr}
                 yearError={yearError}
               />
+              <PassedAwayField key={birthday.id} value={deceasedOn} onChange={setDeceasedOn} />
 
               <div className="flex gap-3">
                 <Button type="submit" disabled={isPending || !personName.trim()} className="flex-1">

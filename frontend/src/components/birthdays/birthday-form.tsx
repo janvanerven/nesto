@@ -1,5 +1,5 @@
 import { Input } from '@/components/ui'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -24,6 +24,45 @@ interface BirthdayFormFieldsProps {
   nameRef?: React.Ref<HTMLInputElement>
   /** Hide month/day/year (for contacts whose birthday is unknown). */
   showDate?: boolean
+}
+
+/** Optional date of passing: collapsed to one quiet link until it is needed. */
+export function PassedAwayField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(value !== '')
+  const id = useId()
+  const today = new Date().toISOString().slice(0, 10)
+  if (!open && value === '') {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="self-start text-sm font-semibold text-text-muted">
+        + Has passed away
+      </button>
+    )
+  }
+  return (
+    <div>
+      <label htmlFor={id} className="text-sm font-medium text-text-muted mb-1.5 block">Date of passing</label>
+      <div className="flex gap-3 items-center">
+        <input
+          id={id}
+          type="date"
+          max={today}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="flex-1 h-12 px-3 rounded-[var(--radius-input)] border-2 border-text/10 bg-surface text-text text-base focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 transition-all"
+        />
+        <button
+          type="button"
+          onClick={() => { onChange(''); setOpen(false) }}
+          className="text-sm font-semibold text-text-muted"
+        >
+          Remove
+        </button>
+      </div>
+      <p className="text-xs text-text-muted mt-1.5">
+        Their birthday and this day stay in the calendar as days of remembrance.
+      </p>
+    </div>
+  )
 }
 
 export function BirthdayFormFields({

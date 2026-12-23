@@ -79,8 +79,13 @@ function BirthdaysContent({
   const { data: contacts } = useContacts(householdId)
   const [personSheet, setPersonSheet] = useState<{ open: boolean; person?: Person }>({ open: false })
 
+  // The living by who is next; those who passed away in their own section below
   const sorted = useMemo(
-    () => (birthdays ? sortByUpcoming(birthdays) : []),
+    () => (birthdays ? sortByUpcoming(birthdays.filter((b) => !b.deceased_on)) : []),
+    [birthdays],
+  )
+  const remembered = useMemo(
+    () => (birthdays ? sortByUpcoming(birthdays.filter((b) => b.deceased_on)) : []),
     [birthdays],
   )
 
@@ -94,7 +99,7 @@ function BirthdaysContent({
             <div key={i} className="h-20 bg-surface rounded-[var(--radius-card)] animate-pulse" />
           ))}
         </div>
-      ) : !sorted.length ? (
+      ) : !sorted.length && !remembered.length ? (
         <Card className="text-center py-8">
           <p className="text-4xl mb-3">{'\u{1F382}'}</p>
           <p className="font-semibold text-text">No birthdays yet</p>
@@ -120,10 +125,24 @@ function BirthdaysContent({
               </motion.div>
             ))}
           </AnimatePresence>
+          {remembered.length > 0 && (
+            <>
+              <h2 className="text-lg font-bold text-text pt-4">In memory</h2>
+              {remembered.map((birthday) => (
+                <BirthdayCard
+                  key={birthday.id}
+                  birthday={birthday}
+                  onClick={() => setEditBirthday(birthday)}
+                  contact={contacts && findPerson(contacts, birthday.id)}
+                  onOpenPerson={(person) => setPersonSheet({ open: true, person })}
+                />
+              ))}
+            </>
+          )}
         </motion.div>
       )}
 
-      <Fab pulse={!sorted.length} onClick={() => setShowCreate(true)}>
+      <Fab pulse={!sorted.length && !remembered.length} onClick={() => setShowCreate(true)}>
         +
       </Fab>
 

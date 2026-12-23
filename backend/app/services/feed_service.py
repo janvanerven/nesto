@@ -65,7 +65,10 @@ def _birthday_to_vevent(birthday: Person) -> ICalEvent:
     # Summary: include birth year if known (static, doesn't go stale in cached feeds)
     # Don't embed "turns N" — it bakes a specific age into the RRULE'd event summary
     # that becomes wrong in subsequent years when the calendar app caches the feed.
-    if birthday.birth_year:
+    if getattr(birthday, "deceased_on", None):
+        years = f" ({birthday.birth_year}–{birthday.deceased_on.year})" if birthday.birth_year else ""
+        vevent.add("summary", f"In memory of {birthday.name}{years}: birthday")
+    elif birthday.birth_year:
         vevent.add("summary", f"\U0001f382 {birthday.name}'s Birthday (born {birthday.birth_year})")
     else:
         vevent.add("summary", f"\U0001f382 {birthday.name}'s Birthday")
@@ -81,6 +84,18 @@ def _birthday_to_vevent(birthday: Person) -> ICalEvent:
     # 29 Feb birthdays fall on 28 Feb in non-leap years instead of vanishing
     vevent.add("rrule", rrule_for(start, "yearly", 1))
 
+    return vevent
+
+
+def _passing_to_vevent(person: Person) -> ICalEvent:
+    """Yearly day of remembrance on the date a person passed away."""
+    vevent = ICalEvent()
+    vevent.add("uid", f"passing-{person.id}@nesto")
+    vevent.add("dtstamp", _dtstamp(person))
+    vevent.add("summary", f"In memory of {person.name} (passed away {person.deceased_on.year})")
+    vevent.add("dtstart", person.deceased_on)
+    vevent.add("dtend", person.deceased_on + timedelta(days=1))
+    vevent.add("rrule", rrule_for(person.deceased_on, "yearly", 1))
     return vevent
 
 
@@ -106,6 +121,8 @@ async def generate_feed(db: AsyncSession, user_id: str, household_id: str) -> st
 
     for birthday in birthdays:
         cal.add_component(_birthday_to_vevent(birthday))
+        if birthday.deceased_on:
+            cal.add_component(_passing_to_vevent(birthday))
 
     return cal.to_ical().decode()
 
