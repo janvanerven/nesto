@@ -426,8 +426,19 @@ than its autonomy.
 ### Progress
 
 - **Release 1 (Stabilise): done.**
-- **Release 2 (Household and hardening): done.** `VERSION` is 1.10.0; the image build
-  publishes it and creates the tag when this branch is merged into `main`. Member management,
+- **Release 3 (Offline and live updates): done.** `VERSION` is 1.11.0; the image build
+  publishes it and creates the tag when this branch is merged into `main`.
+  - Works offline: the app opens without a connection and shows what it last loaded, and
+    everyday data is loaded ahead of time. Reminders, lists and items, events and Board notes
+    can be added, changed, ticked and deleted offline; the changes are sent in order when the
+    connection is back and survive closing the app.
+  - Live: a change by one person shows up on the others' screens within a second.
+  - Not offline yet: contacts, birthdays, cards, comments, documents, the assistant and
+    settings need a connection (they say so). So do adding a recipe or suggestions to a list.
+  - Known limits: if two people change the same thing while one is offline, the change that
+    reaches the server last wins. Ticking the same recurring reminder twice while offline
+    counts once. Live updates rely on the backend running as a single worker.
+- **Release 2 (Household and hardening): done.** Member management,
   invites with links and QR, the hardening items in fix-order step 7, reminders
   undo/reopen/Mine/overdue, interactive Home, Board author/edit/line breaks, and
   integration status in Settings.
