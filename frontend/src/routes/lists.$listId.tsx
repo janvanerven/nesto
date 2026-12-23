@@ -36,7 +36,7 @@ function ListDetailPage() {
   const { listId } = Route.useParams()
   const { suggest } = Route.useSearch()
 
-  if (!auth.isAuthenticated) return <Navigate to="/login" />
+  if (!auth.user) return <Navigate to="/login" />
   if (!households?.length) return <Navigate to="/onboarding" />
 
   const householdId = households[0].id

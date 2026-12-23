@@ -19,7 +19,7 @@ function AddressDetailPage() {
   const { data: households } = useHouseholds()
   const { addressId } = Route.useParams()
 
-  if (!auth.isAuthenticated) return <Navigate to="/login" />
+  if (!auth.user) return <Navigate to="/login" />
   if (!households?.length) return <Navigate to="/onboarding" />
 
   return <AddressDetailContent householdId={households[0].id} addressId={addressId} />

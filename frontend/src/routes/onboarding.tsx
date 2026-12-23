@@ -17,7 +17,7 @@ function OnboardingPage() {
   const [mode, setMode] = useState<'name' | 'choose' | 'create' | 'join'>('name')
   const invited = pendingInvite() !== ''
 
-  if (!auth.isAuthenticated) return <Navigate to="/login" />
+  if (!auth.user) return <Navigate to="/login" />
   if (loadingHouseholds || loadingUser) return <LoadingScreen />
   if (households && households.length > 0) return <Navigate to="/" />
   if (!households && isError) {

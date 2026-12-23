@@ -35,6 +35,19 @@ async def test_item_create_with_client_id_is_idempotent(client):
     assert r.json()["checked"] is True
 
 
+@pytest.mark.parametrize("path,body", [
+    ("/events", {"title": "Dentist", "start_time": "2099-01-05T10:00:00", "end_time": "2099-01-05T11:00:00"}),
+    ("/notices", {"content": "Back at six"}),
+    ("/lists", {"name": "Weekend"}),
+])
+async def test_other_creates_are_idempotent_too(client, path, body):
+    new_id = str(uuid.uuid4())
+    for _ in range(2):
+        r = await client.post(f"{H}{path}", json={"id": new_id, **body})
+        assert r.status_code == 201 and r.json()["id"] == new_id
+    assert len((await client.get(f"{H}{path}")).json()) == 1
+
+
 async def test_client_id_must_look_like_a_uuid(client):
     r = await client.post(f"{H}/tasks", json={"id": "../../etc", "title": "x"})
     assert r.status_code == 422

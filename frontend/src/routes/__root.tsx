@@ -1,7 +1,10 @@
 import { createRootRoute, Navigate, Outlet, useLocation } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { useEffect, useRef, useState } from 'react'
-import { setTokenGetter, setTokenRefresher, setSessionExpiredHandler } from '@/api/client'
+import { isNetworkFailure, setTokenGetter, setTokenRefresher, setSessionExpiredHandler } from '@/api/client'
+import { OfflineBanner } from '@/offline/offline-banner'
+import { claimCacheFor } from '@/offline/query-client'
+import { useWarmCache } from '@/offline/warm-cache'
 import { BottomNav } from '@/components/layout/bottom-nav'
 import { Toaster } from '@/components/ui'
 import { deviceTimezone, useHouseholds, useUpdateHousehold } from '@/api/households'
@@ -70,6 +73,7 @@ function AdoptTimezone({ householdId, timezone }: { householdId: string; timezon
 function HouseholdGate() {
   const { data: households, isError, isFetching, refetch } = useHouseholds()
   useLiveUpdates(households?.[0]?.id)
+  useWarmCache(households?.[0]?.id)
 
   if (households) {
     if (households.length === 0) return <Navigate to="/onboarding" />
@@ -123,6 +127,10 @@ function RootComponent() {
             `[auth] silent renewal failed (stored refresh_token: ${hasRefreshToken})`,
             err,
           )
+          // Offline: keep the stored session and show saved data; the next
+          // request renews it once there is a connection. Otherwise the
+          // sign-in has really ended.
+          if (!isNetworkFailure(err)) void auth.removeUser()
         })
         .finally(() => setIsRenewing(false))
     }
@@ -135,6 +143,12 @@ function RootComponent() {
       console.warn('[auth] no stored OIDC user found — fresh visit or storage was evicted')
     }
   }, [auth.user, auth.user?.expired, auth.isAuthenticated, auth.isLoading, auth.signinSilent])
+
+  // Data saved on this device belongs to one person
+  const userId = auth.user?.profile.sub
+  useEffect(() => {
+    if (userId) claimCacheFor(userId)
+  }, [userId])
 
   useEffect(() => {
     setTokenGetter(() => auth.user?.access_token)
@@ -156,7 +170,9 @@ function RootComponent() {
     )
   }
 
-  const showShell = !SHELL_EXCLUDED.includes(location.pathname) && auth.isAuthenticated
+  // A stored session counts as signed in even when its token has expired:
+  // offline it cannot be renewed, and the saved data is still theirs to see.
+  const showShell = !SHELL_EXCLUDED.includes(location.pathname) && !!auth.user
 
   if (!showShell) {
     return (
@@ -169,6 +185,7 @@ function RootComponent() {
 
   return (
     <div className="min-h-dvh bg-background pb-20">
+      <OfflineBanner />
       <main className="max-w-lg mx-auto px-4 pt-4">
         <HouseholdGate />
       </main>

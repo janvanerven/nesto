@@ -6,6 +6,10 @@ import { VitePWA } from 'vite-plugin-pwa'
 import path from 'path'
 
 export default defineConfig({
+  define: {
+    // Changes with every build; invalidates data cached on devices by an older one
+    __BUILD_ID__: JSON.stringify(String(Date.now())),
+  },
   plugins: [
     TanStackRouterVite({
       target: 'react',
@@ -19,6 +23,8 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
+      // Everything the app needs to start offline, the font included
+      injectManifest: { globPatterns: ['**/*.{js,css,html,woff2,png,svg,ico}'] },
       manifest: {
         name: 'Nesto',
         short_name: 'Nesto',

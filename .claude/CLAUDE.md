@@ -31,6 +31,8 @@ frontend/src/
   api/             # apiFetch client with token refresh + session expiry, React Query hooks per domain (calendar-sync.ts for CalDAV connections + external events, sekura.ts for Sekura document vault, birthdays.ts for birthday CRUD, contacts.ts for addresses + people, assistant.ts for AI assistant + settings, notices.ts, comments.ts, push.ts)
   auth/            # OIDC config and provider
   components/      # ui/ (Button, Card, Input, Avatar, Fab, PriorityDot, BottomSheet, Toaster, CommentButton), notices/, comments/ (comments-sheet with @mentions), layout/ (bottom-nav), tasks/ (task-card, create-task-sheet, edit-task-sheet), calendar/ (week-strip, event-card, external-event-card, birthday-card, create-event-sheet, edit-event-sheet, add-calendar-sheet), lists/ (list-card, create-list-sheet, edit-list-sheet, kind-picker, suggestions-sheet, add-recipe-sheet, recipe-group), cards/ (loyalty-card-card, create-card-sheet, edit-card-sheet, barcode-display), documents/ (folder-contents, breadcrumbs, folder-card, file-card, upload-file-sheet, create-folder-sheet, rename-sheet), birthdays/ (birthday-form, birthday-card, create-birthday-sheet, edit-birthday-sheet), contacts/ (address-card, address-form-sheet, address-picker, person-sheet, person-row, person-draft, delete-address, sheet-parts), assistant/ (assistant-box, proposal-card, contact-proposal), settings/ (assistant-settings, household-members)
+  offline/         # define.ts (offline-capable changes: registry, queue, optimistic apply), query-client.ts (the QueryClient, saved to IndexedDB), warm-cache.ts (pre-loads everyday data), offline-banner.tsx
+  live/            # use-live-updates.ts (server-sent events -> refresh matching queries)
   stores/          # Zustand stores (theme-store, toast-store)
   utils/           # recurrence.ts (recurrence engine, mirrors backend/app/services/recurrence.py), submit.ts (afterSubmit: reset a form only once the save succeeded), dates.ts, contacts.ts (search, envelope text, map link, label suggestion, birthday formatting, person lookup)
   styles/          # Tailwind CSS v4 theme with light/dark mode
@@ -67,7 +69,6 @@ OIDC config is injected at runtime via `window.__NESTO_CONFIG__` (set by `/confi
 - **Token refresh:** API client deduplicates concurrent refresh calls; redirects to OIDC login on session expiry
 - **Queries:** React Query hooks gate on `hasToken()` to avoid pre-auth 401s
 - **UI terminology:** "Reminders" in UI (backed by `tasks` table in DB)
-- **Font:** Outfit (Google Fonts, variable weight 300-700)
 - **Dark mode:** System preference by default, manual toggle in settings, stored in localStorage (`nesto-theme`)
 - **Onboarding:** First name step → household create/join. First name stored on user model.
 - **AI assistant:** Home-page box proposes cards (birthday/task/event/list items/grocery list, new/updated address or person); household contacts (≤300 people) are in its prompt, so known people are updated rather than duplicated; nothing is written until the user taps Save, which calls the normal create/update/bulk endpoints (contact updates PATCH the person/address). Transcript is client-side only. OpenRouter key + model live in per-household settings (`household_ai_settings`, key encrypted), not env vars. In-memory cap of 200 AI calls/household/day.
@@ -81,6 +82,11 @@ OIDC config is injected at runtime via `window.__NESTO_CONFIG__` (set by `/confi
 - **PATCH semantics:** Omitted field = unchanged; explicit `null` clears a nullable field and is ignored for NOT NULL columns (`_NOT_NULLABLE` sets in services). Frontend edit sheets must send `null`, not `undefined`, to clear.
 - **Frontend errors:** Failed mutations show a toast globally (`MutationCache.onError` in `main.tsx`). A mutation whose caller renders its own inline error sets `meta: { silentError: true }`. Create sheets reset via `afterSubmit(onSubmit(x), reset)`.
 - **Route guards:** Pages may assume the households query is loaded (HouseholdGate). Never treat `households === undefined` as "no household".
+- **Offline:** The query cache is saved on the device (IndexedDB, one week, cleared on sign-out or when another person signs in; `sekura`, `ai-settings`, `feed-token` are never stored). Reminders, lists and their items, events and Board notes can be changed offline: each such change is a `defineOffline(...)` entry in its `src/api/*.ts` file and its hook is `useOfflineMutation`. A definition has `request`, `apply` (show it now), `touches` (what to refresh) and, for creates, `provisional`. They run one at a time in order and survive a restart. Everything else needs a connection and fails at once with a toast (`networkMode: 'always'`). Do not put offline logic in components.
+- **Client ids:** Creates for tasks, events, lists, list items and notices accept an `id` (UUID) from the app; a repeat of the same create returns the first one. This is what makes replaying offline changes safe, so keep it when adding an offline-capable create.
+- **Live updates:** `services/live.py` publishes a topic after every successful write under `/api/households/{id}/…` (ASGI middleware, no data in the message); the app listens on `GET …/stream` and invalidates the matching query keys (`TOPIC_KEYS`). A new router segment needs an entry in `live._TOPICS` and in `TOPIC_KEYS`. In-process only: relies on the single backend worker.
+- **Signed in:** Pages check `auth.user`, not `auth.isAuthenticated`: offline an expired token cannot be renewed and the saved data must still show. A refresh that fails for lack of a connection never redirects to login (`isNetworkFailure`).
+- **Font:** Outfit is bundled (`@fontsource-variable/outfit`); the app loads nothing from other origins.
 - **Navigation:** Bottom nav has Home, Reminders, Calendar, Lists, Board and a "More" tab that groups Cards, Documents, Contacts, Birthdays, and Settings into a secondary hub page.
 
 ## Testing
@@ -124,6 +130,7 @@ The `backup` service (backend image, `python -m app.backup loop`) writes a verif
 - `POST /api/households/{id}/invite` — Generate invite code
 - `GET /api/households/{id}/invites`, `DELETE …/invites/{code}` — Open invites / revoke (owner or the invite's creator)
 - `GET /api/households/{id}/members` — List household members (with `role`, `joined_at`)
+- `GET /api/households/{id}/stream` — Server-sent events naming what changed (`{topics: [...]}`); ends after 15 minutes so the app reconnects
 - `DELETE /api/households/{id}/members/{userId}` — Remove a member (owner only)
 - `POST /api/households/{id}/leave` — Leave the household
 - `POST /api/households/{id}/owner` — Transfer ownership `{user_id}` (owner only)

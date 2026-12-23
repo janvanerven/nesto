@@ -28,7 +28,7 @@ function MorePage() {
   // Prefetch connection status on mount — avoids flash of Documents item
   const { data: connection, isLoading: connectionLoading } = useSekuraConnection()
 
-  if (!auth.isAuthenticated) return <Navigate to="/login" />
+  if (!auth.user) return <Navigate to="/login" />
 
   // While loading, hide Documents entirely rather than flash it in then out.
   // Once the query resolves, show Documents only if Sekura is configured.

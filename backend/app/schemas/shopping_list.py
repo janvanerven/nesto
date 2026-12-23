@@ -3,10 +3,8 @@ from datetime import datetime
 from typing import Literal
 from urllib.parse import urlsplit
 
-from typing import Annotated
-
 from pydantic import BaseModel, Field, field_validator
-from app.schemas.common import UtcDatetime
+from app.schemas.common import ClientId, UtcDatetime
 
 
 ListKind = Literal["groceries", "wishlist", "packing", "other"]
@@ -15,6 +13,7 @@ ListKind = Literal["groceries", "wishlist", "packing", "other"]
 # --- Shopping List schemas ---
 
 class ShoppingListCreate(BaseModel):
+    id: ClientId
     name: str = Field(default="", max_length=200)
     priority: int = Field(default=3, ge=1, le=4)
     kind: ListKind = "other"
@@ -44,9 +43,6 @@ class ShoppingListResponse(BaseModel):
 
 
 # --- Shopping Item schemas ---
-
-ClientId = Annotated[str | None, Field(default=None, pattern=r"^[0-9a-fA-F-]{32,36}$")]
-
 
 class ShoppingItemCreate(BaseModel):
     # Chosen by the app so an offline or retried add cannot create a duplicate

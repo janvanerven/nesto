@@ -27,8 +27,16 @@ async def list_notices(
 async def create_notice(
     db: AsyncSession, household_id: str, author_id: str, body: NoticeCreate
 ) -> NoticeResponse:
+    if body.id:
+        # Same create sent twice (offline replay, retry): hand back the first one
+        existing = await db.get(HouseholdNotice, body.id)
+        if existing is not None:
+            if existing.household_id != household_id:
+                raise HTTPException(status_code=409, detail="That id is already in use")
+            return NoticeResponse.model_validate(existing)
+
     notice = HouseholdNotice(
-        id=str(uuid.uuid4()),
+        id=body.id or str(uuid.uuid4()),
         household_id=household_id,
         author_id=author_id,
         content=body.content.strip(),

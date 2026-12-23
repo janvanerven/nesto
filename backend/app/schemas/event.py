@@ -2,10 +2,11 @@ from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
-from app.schemas.common import UtcDatetime
+from app.schemas.common import ClientId, UtcDatetime
 
 
 class EventCreate(BaseModel):
+    id: ClientId
     title: str = Field(min_length=1, max_length=500)
     description: str | None = Field(default=None, max_length=5000)
     start_time: datetime

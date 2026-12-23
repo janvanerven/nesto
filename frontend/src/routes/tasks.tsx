@@ -23,7 +23,7 @@ function TasksPage() {
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [filter, setFilter] = useState<'pending' | 'done'>('pending')
 
-  if (!auth.isAuthenticated) return <Navigate to="/login" />
+  if (!auth.user) return <Navigate to="/login" />
   if (!households?.length) return <Navigate to="/onboarding" />
 
   const householdId = households[0].id

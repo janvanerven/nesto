@@ -32,7 +32,7 @@ function DashboardPage() {
   const { data: user } = useCurrentUser()
   const { data: households, isLoading: loadingHouseholds } = useHouseholds()
 
-  if (!auth.isAuthenticated) return <Navigate to="/login" />
+  if (!auth.user) return <Navigate to="/login" />
   if (loadingHouseholds) {
     return (
       <div className="flex items-center justify-center min-h-[50dvh]">

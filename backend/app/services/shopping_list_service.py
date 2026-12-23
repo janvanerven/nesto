@@ -70,11 +70,29 @@ async def list_shopping_lists(
 async def create_shopping_list(
     db: AsyncSession, household_id: str, user_id: str, data: ShoppingListCreate
 ) -> dict:
+    fields = data.model_dump()
+    client_id = fields.pop("id", None)
+    if client_id:
+        # Same create sent twice (offline replay, retry): hand back the first one
+        existing = await db.get(ShoppingList, client_id)
+        if existing is not None:
+            if existing.household_id != household_id:
+                raise HTTPException(status_code=409, detail="That id is already in use")
+            counts = (await db.execute(
+                select(func.count(ShoppingItem.id), func.coalesce(func.sum(ShoppingItem.checked), 0))
+                .where(ShoppingItem.list_id == existing.id)
+            )).one()
+            return {
+                **{c.key: getattr(existing, c.key) for c in existing.__table__.columns},
+                "item_count": counts[0],
+                "checked_count": int(counts[1]),
+            }
+
     sl = ShoppingList(
-        id=str(uuid.uuid4()),
+        id=client_id or str(uuid.uuid4()),
         household_id=household_id,
         created_by=user_id,
-        **data.model_dump(),
+        **fields,
     )
     db.add(sl)
     await db.commit()

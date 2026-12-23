@@ -1,13 +1,9 @@
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Literal
 
 from pydantic import BaseModel, Field
-from app.schemas.common import UtcDatetime
+from app.schemas.common import ClientId, UtcDatetime
 
-
-# Optional id chosen by the app (a UUID). Lets a create that was queued offline,
-# or retried after a dropped connection, be sent again without making a duplicate.
-ClientId = Annotated[str | None, Field(default=None, pattern=r"^[0-9a-fA-F-]{32,36}$")]
 
 class TaskCreate(BaseModel):
     id: ClientId

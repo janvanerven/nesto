@@ -1,7 +1,7 @@
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { useState, useMemo } from 'react'
-import { formatDateISO } from '@/utils/dates'
+import { calendarWindow, mondayOf } from '@/utils/dates'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useHouseholds, useHouseholdMembers } from '@/api/households'
 import { useEvents, useCreateEvent, useUpdateEvent, useDeleteEvent } from '@/api/events'
@@ -29,21 +29,10 @@ function CalendarPage() {
   const auth = useAuth()
   const { data: households } = useHouseholds()
 
-  if (!auth.isAuthenticated) return <Navigate to="/login" />
+  if (!auth.user) return <Navigate to="/login" />
   if (!households?.length) return <Navigate to="/onboarding" />
 
   return <CalendarContent householdId={households[0].id} />
-}
-
-function getMonday(d: Date): Date {
-  const date = new Date(d)
-  date.setHours(0, 0, 0, 0)
-  const day = date.getDay()
-  // getDay() returns 0 for Sunday, 1 for Monday, etc.
-  // Shift so Monday = 0: (day + 6) % 7
-  const diff = (day + 6) % 7
-  date.setDate(date.getDate() - diff)
-  return date
 }
 
 function formatSelectedLabel(date: Date): string {
@@ -62,22 +51,12 @@ function CalendarContent({ householdId }: { householdId: string }) {
   }, [])
 
   const [selectedDate, setSelectedDate] = useState<Date>(today)
-  const [weekStart, setWeekStart] = useState<Date>(() => getMonday(today))
+  const [weekStart, setWeekStart] = useState<Date>(() => mondayOf(today))
   const [showCreate, setShowCreate] = useState(false)
   const [editEvent, setEditEvent] = useState<CalendarEvent | null>(null)
   const [commentingEvent, setCommentingEvent] = useState<CalendarEvent | null>(null)
 
-  const fetchStart = useMemo(() => {
-    const d = new Date(weekStart)
-    d.setDate(d.getDate() - 7)
-    return formatDateISO(d)
-  }, [weekStart])
-
-  const fetchEnd = useMemo(() => {
-    const d = new Date(weekStart)
-    d.setDate(d.getDate() + 14)
-    return formatDateISO(d)
-  }, [weekStart])
+  const [fetchStart, fetchEnd] = useMemo(() => calendarWindow(weekStart), [weekStart])
 
   const { data: events = [], isLoading } = useEvents(householdId, fetchStart, fetchEnd)
   const { data: externalEvents = [] } = useExternalEvents(householdId, fetchStart, fetchEnd)

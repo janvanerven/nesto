@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { getAccessToken } from '@/api/client'
+import { pendingOfflineChanges } from '@/offline/define'
 
 /** Topic named by the server -> query keys to refresh. */
 const TOPIC_KEYS: Record<string, string[]> = {
@@ -18,6 +19,9 @@ const TOPIC_KEYS: Record<string, string[]> = {
 }
 
 function refresh(qc: QueryClient, topics: string[]) {
+  // While our own changes are still being sent, a refresh would briefly undo
+  // the ones that have not arrived yet. The queue refreshes when it is empty.
+  if (pendingOfflineChanges(qc) > 0) return
   for (const topic of topics) {
     for (const key of TOPIC_KEYS[topic] ?? []) {
       qc.invalidateQueries({ queryKey: [key] })
@@ -63,7 +67,7 @@ export function useLiveUpdates(householdId: string | undefined) {
         if (missedWhileAway) {
           // Anything may have changed while the stream was down
           missedWhileAway = false
-          qc.invalidateQueries()
+          if (pendingOfflineChanges(qc) === 0) qc.invalidateQueries()
         }
         const reader = response.body.getReader()
         const decoder = new TextDecoder()

@@ -23,7 +23,7 @@ function FileDetailPage() {
   const auth = useAuth()
   const { data: households } = useHouseholds()
 
-  if (!auth.isAuthenticated) return <Navigate to="/login" />
+  if (!auth.user) return <Navigate to="/login" />
   if (!households?.length) return <Navigate to="/onboarding" />
 
   return <FileDetail householdId={households[0].id} />

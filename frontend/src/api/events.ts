@@ -1,5 +1,6 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, type QueryKey } from '@tanstack/react-query'
 import { apiFetch, hasToken } from './client'
+import { currentUserId, defineOffline, newId, patchCached, useOfflineMutation } from '@/offline/define'
 
 export interface CalendarEvent {
   id: string
@@ -20,6 +21,8 @@ export interface CalendarEvent {
 }
 
 export interface EventCreate {
+  /** Chosen by the app so a create that is sent twice stays one event. */
+  id?: string
   title: string
   description?: string
   start_time: string
@@ -55,35 +58,85 @@ export function useEvents(householdId: string, start: string, end: string) {
   })
 }
 
-export function useCreateEvent(householdId: string) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (event: EventCreate) =>
-      apiFetch<CalendarEvent>(`/households/${householdId}/events`, {
-        method: 'POST',
-        body: JSON.stringify(event),
-      }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['events', householdId] }),
+/** Could this event show up in the date range a cached query covers? */
+function inRange(event: CalendarEvent, key: QueryKey): boolean {
+  const [, , start, end] = key as [string, string, string | undefined, string | undefined]
+  if (!start || !end) return true
+  if (event.start_time.slice(0, 10) > end) return false
+  if (event.recurrence_rule) {
+    return !event.recurrence_end || event.recurrence_end >= start
+  }
+  return event.end_time.slice(0, 10) >= start
+}
+
+function placeEvent(qc: Parameters<typeof patchCached>[0], householdId: string, event: CalendarEvent) {
+  patchCached<CalendarEvent>(qc, ['events', householdId], (rows, key) => {
+    const others = rows.filter((e) => e.id !== event.id)
+    return inRange(event, key) ? [...others, event] : others
   })
+}
+
+const createEvent = defineOffline<{ householdId: string; event: EventCreate & { id: string } }, CalendarEvent>({
+  name: 'event.create',
+  request: ({ householdId, event }) => ({ method: 'POST', path: `/households/${householdId}/events`, body: event }),
+  provisional: (qc, { householdId, event }) => {
+    const now = new Date().toISOString()
+    return {
+      household_id: householdId,
+      description: null,
+      all_day: false,
+      assigned_to: null,
+      created_by: currentUserId(qc),
+      recurrence_rule: null,
+      recurrence_interval: 1,
+      recurrence_end: null,
+      created_at: now,
+      updated_at: now,
+      comment_count: 0,
+      ...event,
+    }
+  },
+  apply: (qc, v) => placeEvent(qc, v.householdId, createEvent.provisional!(qc, v)),
+  touches: ({ householdId }) => [['events', householdId]],
+})
+
+const updateEvent = defineOffline<{ householdId: string; eventId: string; update: EventUpdate }, CalendarEvent>({
+  name: 'event.update',
+  request: ({ householdId, eventId, update }) => ({
+    method: 'PATCH', path: `/households/${householdId}/events/${eventId}`, body: update,
+  }),
+  apply: (qc, { householdId, eventId, update }) => {
+    let current: CalendarEvent | undefined
+    for (const [, rows] of qc.getQueriesData<CalendarEvent[]>({ queryKey: ['events', householdId] })) {
+      current = Array.isArray(rows) ? rows.find((e) => e.id === eventId) : undefined
+      if (current) break
+    }
+    if (current) placeEvent(qc, householdId, { ...current, ...update } as CalendarEvent)
+  },
+  touches: ({ householdId }) => [['events', householdId]],
+})
+
+const deleteEvent = defineOffline<{ householdId: string; eventId: string }, void>({
+  name: 'event.delete',
+  request: ({ householdId, eventId }) => ({ method: 'DELETE', path: `/households/${householdId}/events/${eventId}` }),
+  apply: (qc, { householdId, eventId }) =>
+    patchCached<CalendarEvent>(qc, ['events', householdId], (rows) => rows.filter((e) => e.id !== eventId)),
+  touches: ({ householdId }) => [['events', householdId]],
+})
+
+export function useCreateEvent(householdId: string) {
+  return useOfflineMutation(createEvent, (event: EventCreate) => ({
+    householdId,
+    event: { ...event, id: event.id ?? newId() },
+  }))
 }
 
 export function useUpdateEvent(householdId: string) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ eventId, ...update }: EventUpdate & { eventId: string }) =>
-      apiFetch<CalendarEvent>(`/households/${householdId}/events/${eventId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(update),
-      }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['events', householdId] }),
-  })
+  return useOfflineMutation(updateEvent, ({ eventId, ...update }: EventUpdate & { eventId: string }) => ({
+    householdId, eventId, update,
+  }))
 }
 
 export function useDeleteEvent(householdId: string) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (eventId: string) =>
-      apiFetch<void>(`/households/${householdId}/events/${eventId}`, { method: 'DELETE' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['events', householdId] }),
-  })
+  return useOfflineMutation(deleteEvent, (eventId: string) => ({ householdId, eventId }))
 }

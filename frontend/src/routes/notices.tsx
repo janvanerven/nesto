@@ -22,7 +22,7 @@ function NoticeBoardPage() {
   const [visible, setVisible] = useState(PAGE_SIZE)
   const [sheetOpen, setSheetOpen] = useState(false)
 
-  if (!auth.isAuthenticated) return <Navigate to="/login" />
+  if (!auth.user) return <Navigate to="/login" />
 
   const household = households?.[0]
   if (!household) return null

@@ -1,10 +1,11 @@
 from datetime import datetime
 
 from pydantic import BaseModel, Field
-from app.schemas.common import UtcDatetime
+from app.schemas.common import ClientId, UtcDatetime
 
 
 class NoticeCreate(BaseModel):
+    id: ClientId
     content: str = Field(min_length=1, max_length=500)
 
 

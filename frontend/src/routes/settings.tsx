@@ -1,3 +1,4 @@
+import { clearLocalData } from '@/offline/query-client'
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { useCurrentUser, useIntegrations, useUpdateUser } from '@/api/user'
@@ -64,7 +65,7 @@ function SettingsPage() {
   const { data: user } = useCurrentUser()
   const { data: households } = useHouseholds()
 
-  if (!auth.isAuthenticated) return <Navigate to="/login" />
+  if (!auth.user) return <Navigate to="/login" />
 
   const household = households?.[0]
 
@@ -138,7 +139,7 @@ function SettingsPage() {
       </Card>
 
       {/* Sign out */}
-      <Button variant="ghost" className="w-full" onClick={() => auth.signoutRedirect()}>
+      <Button variant="ghost" className="w-full" onClick={() => void clearLocalData().finally(() => auth.signoutRedirect())}>
         Sign out
       </Button>
     </div>
