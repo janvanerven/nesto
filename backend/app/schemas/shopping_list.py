@@ -4,7 +4,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, field_validator
-from app.schemas.common import UtcDatetime
+from app.schemas.common import ClientId, UtcDatetime
 
 
 ListKind = Literal["groceries", "wishlist", "packing", "other"]
@@ -13,6 +13,7 @@ ListKind = Literal["groceries", "wishlist", "packing", "other"]
 # --- Shopping List schemas ---
 
 class ShoppingListCreate(BaseModel):
+    id: ClientId
     name: str = Field(default="", max_length=200)
     priority: int = Field(default=3, ge=1, le=4)
     kind: ListKind = "other"
@@ -44,6 +45,8 @@ class ShoppingListResponse(BaseModel):
 # --- Shopping Item schemas ---
 
 class ShoppingItemCreate(BaseModel):
+    # Chosen by the app so an offline or retried add cannot create a duplicate
+    id: ClientId
     name: str = Field(min_length=1, max_length=500)
     quantity: str = Field(default="", max_length=100)
 

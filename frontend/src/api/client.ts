@@ -84,6 +84,16 @@ export function getAccessToken(): string | undefined {
   return getFreshToken()
 }
 
+/**
+ * Did a token refresh fail because there is no connection (as opposed to the
+ * sign-in having really ended)? Offline, the app keeps working from saved
+ * data, so this must not send anyone to the login page.
+ */
+export function isNetworkFailure(err: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
+  return err instanceof TypeError
+}
+
 async function doRefresh(): Promise<string | undefined> {
   if (!refreshToken) return undefined
   // Deduplicate: if a refresh is already in flight, share the same promise
@@ -121,6 +131,8 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     try {
       await doRefresh()
     } catch (err) {
+      // No connection: fail like any other request that cannot get out
+      if (isNetworkFailure(err)) throw new TypeError('offline')
       console.error('[auth] pre-flight token refresh failed', err)
       onSessionExpired?.()
       throw new ApiError(401, 'Session expired')
@@ -147,6 +159,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
         response = await fetch(`/api${path}`, { ...options, headers })
       }
     } catch (err) {
+      if (isNetworkFailure(err)) throw new TypeError('offline')
       console.error('[auth] token refresh after 401 failed', err)
       onSessionExpired?.()
       throw new ApiError(401, 'Session expired')

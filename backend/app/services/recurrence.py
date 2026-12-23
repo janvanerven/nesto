@@ -117,12 +117,15 @@ def expand_event_occurrences(events, range_start: datetime, range_end: datetime)
         until = event.recurrence_end
         if isinstance(until, datetime):
             until = until.date()
+        excluded = event.excluded() if hasattr(event, "excluded") else set()
         # An occurrence that started before the range can still overlap it
         first_day = (range_start - duration).date()
         for day in occurrence_dates_between(
             start.date(), event.recurrence_rule, event.recurrence_interval or 1,
             first_day, range_end.date(), until,
         ):
+            if day in excluded:
+                continue
             occ_start = datetime.combine(day, start.time())
             occ_end = occ_start + duration
             if occ_end >= range_start and occ_start <= range_end:

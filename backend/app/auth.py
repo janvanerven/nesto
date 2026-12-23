@@ -1,5 +1,7 @@
 import asyncio
 import logging
+import threading
+import time
 from typing import Any
 
 import httpx
@@ -53,6 +55,32 @@ async def _get_jwks_client() -> PyJWKClient:
     return _jwks_client
 
 
+# After a key id is not found, the key set is fetched again at most this often.
+# Without it, anyone can make the server call the identity provider on every
+# request by sending tokens with made-up key ids.
+JWKS_REFRESH_COOLDOWN_SECONDS = 60
+_last_jwks_refresh = 0.0
+_jwks_refresh_lock = threading.Lock()
+
+
+def _find_signing_key(client: PyJWKClient, kid: str):
+    """Signing key for a key id, or None. Blocking: run in a thread."""
+    global _last_jwks_refresh
+    for key in client.get_signing_keys():  # cached for 24 hours
+        if key.key_id == kid:
+            return key
+    with _jwks_refresh_lock:
+        now = time.monotonic()
+        if _last_jwks_refresh and now - _last_jwks_refresh < JWKS_REFRESH_COOLDOWN_SECONDS:
+            return None
+        _last_jwks_refresh = now
+    # Keys rotate: look once more before giving up
+    for key in client.get_signing_keys(refresh=True):
+        if key.key_id == kid:
+            return key
+    return None
+
+
 async def decode_token(
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
 ) -> dict[str, Any]:
@@ -62,13 +90,20 @@ async def decode_token(
     token = credentials.credentials
     try:
         client = await _get_jwks_client()
-        signing_key = client.get_signing_key_from_jwt(token)
+        kid = jwt.get_unverified_header(token).get("kid")
+        if not kid:
+            raise PyJWTError("token has no key id")
+        # The key lookup can hit the network: keep it off the event loop
+        signing_key = await asyncio.to_thread(_find_signing_key, client, kid)
+        if signing_key is None:
+            raise PyJWTError("unknown signing key")
         payload = jwt.decode(
             token,
             key=signing_key.key,
             algorithms=["RS256"],
             audience=settings.oidc_client_id,
             issuer=settings.oidc_issuer_url,
+            options={"require": ["exp", "iat", "sub"]},
         )
         return payload
     except (PyJWTError, httpx.HTTPError, KeyError) as e:

@@ -1,3 +1,7 @@
+import asyncio
+import logging
+import re
+import time as time_module
 from datetime import date, datetime, time
 
 from dateutil.rrule import rrulestr
@@ -5,6 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.calendar_sync import CalendarConnection, ExternalEvent
+
+logger = logging.getLogger(__name__)
 
 
 async def list_external_events(
@@ -39,6 +45,11 @@ async def list_external_events(
     range_start = datetime.combine(start, time.min)
     range_end = datetime.combine(end, time.max)
 
+    # Expansion is CPU work: do it off the event loop so other requests keep moving
+    return await asyncio.to_thread(_expand_all, list(events), connections, range_start, range_end)
+
+
+def _expand_all(events, connections, range_start: datetime, range_end: datetime) -> list[dict]:
     occurrences = []
 
     for event in events:
@@ -80,21 +91,36 @@ def _event_to_dict(event: ExternalEvent, start: datetime, end: datetime, source_
     }
 
 
+MAX_OCCURRENCES_PER_EVENT = 200
+# A rule like FREQ=SECONDLY has to be walked from its start date; give up on
+# one event rather than let a careless (or hostile) calendar stall the app.
+EXPANSION_BUDGET_SECONDS = 0.25
+_UNTIL_UTC = re.compile(r"(UNTIL=\d{8}T\d{6})Z", re.IGNORECASE)
+
+
 def _expand_rrule(event: ExternalEvent, range_start: datetime, range_end: datetime) -> list[tuple[datetime, datetime]]:
     """Expand an RRULE string into concrete occurrences within a date range."""
     try:
         duration = event.end_time - event.start_time
-        rule = rrulestr(event.recurrence_rule, dtstart=event.start_time)
+        # Timed external events are stored as naive UTC, so a UTC "UNTIL" (the
+        # form the iCalendar spec requires) is already in the same terms as
+        # dtstart. dateutil refuses to mix the two unless the Z goes.
+        rule_text = _UNTIL_UTC.sub(r"\1", event.recurrence_rule)
+        rule = rrulestr(rule_text, dtstart=event.start_time)
 
         occurrences = []
-        for dt in rule.between(range_start, range_end, inc=True):
-            # Cap at 200 occurrences per event per query
-            if len(occurrences) >= 200:
+        deadline = time_module.monotonic() + EXPANSION_BUDGET_SECONDS
+        for n, dt in enumerate(rule):
+            if dt > range_end or len(occurrences) >= MAX_OCCURRENCES_PER_EVENT:
                 break
-            occurrences.append((dt, dt + duration))
-
+            if dt + duration >= range_start:
+                occurrences.append((dt, dt + duration))
+            elif n % 512 == 511 and time_module.monotonic() > deadline:
+                logger.warning("Gave up expanding recurring external event %s (%s)", event.id, event.recurrence_rule)
+                break
         return occurrences
     except Exception:
+        logger.warning("Could not expand recurrence %r of external event %s", event.recurrence_rule, event.id)
         # If RRULE parsing fails, just return the base event if in range
         if event.end_time >= range_start and event.start_time <= range_end:
             return [(event.start_time, event.end_time)]

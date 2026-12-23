@@ -1,4 +1,6 @@
+import json
 import uuid
+from datetime import date
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -22,7 +24,7 @@ async def _verify_household_member(db: AsyncSession, household_id: str, user_id:
 
 _UPDATABLE_FIELDS = {
     "title", "description", "start_time", "end_time", "all_day",
-    "assigned_to", "recurrence_rule", "recurrence_interval", "recurrence_end",
+    "assigned_to", "recurrence_rule", "recurrence_interval", "recurrence_end", "location",
 }
 # An explicit null for these is ignored rather than written (they are NOT NULL)
 _NOT_NULLABLE = {"title", "start_time", "end_time", "all_day", "recurrence_interval"}
@@ -60,11 +62,21 @@ async def create_event(db: AsyncSession, household_id: str, user_id: str, data: 
     if data.assigned_to:
         await _verify_household_member(db, household_id, data.assigned_to)
 
+    fields = data.model_dump()
+    client_id = fields.pop("id", None)
+    if client_id:
+        # Same create sent twice (offline replay, retry): hand back the first one
+        existing = await db.get(Event, client_id)
+        if existing is not None:
+            if existing.household_id != household_id:
+                raise HTTPException(status_code=409, detail="That id is already in use")
+            return existing
+
     event = Event(
-        id=str(uuid.uuid4()),
+        id=client_id or str(uuid.uuid4()),
         household_id=household_id,
         created_by=user_id,
-        **data.model_dump(),
+        **fields,
     )
     db.add(event)
     await db.commit()
@@ -106,3 +118,22 @@ async def delete_event(db: AsyncSession, event_id: str, household_id: str) -> No
         raise HTTPException(status_code=404, detail="Event not found")
     await db.delete(event)
     await db.commit()
+
+
+async def exclude_occurrence(db: AsyncSession, event_id: str, household_id: str, day: date) -> Event:
+    """Remove one occurrence of a recurring event; the rest of the series stays."""
+    result = await db.execute(
+        select(Event).where(Event.id == event_id, Event.household_id == household_id)
+    )
+    event = result.scalar_one_or_none()
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+    if not event.recurrence_rule:
+        raise HTTPException(status_code=409, detail="This event does not repeat")
+    excluded = event.excluded()
+    excluded.add(day)
+    # Bounded: a series cannot collect exclusions for ever
+    event.excluded_dates = json.dumps(sorted(d.isoformat() for d in excluded)[-500:])
+    await db.commit()
+    await db.refresh(event)
+    return event

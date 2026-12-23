@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     vapid_private_key: str = ""
     vapid_public_key: str = ""
 
+    # CalDAV servers on the home network that calendar sync may connect to:
+    # comma-separated host names and/or CIDR ranges, e.g. "nextcloud.lan,192.168.1.0/24".
+    # Everything else must resolve to a public address.
+    caldav_allowed_hosts: str = ""
+
     @field_validator("secret_key")
     @classmethod
     def validate_secret_key(cls, v: str) -> str:

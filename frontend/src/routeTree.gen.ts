@@ -11,11 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TasksRouteImport } from './routes/tasks'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SearchRouteImport } from './routes/search'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as NoticesRouteImport } from './routes/notices'
 import { Route as MoreRouteImport } from './routes/more'
+import { Route as MealsRouteImport } from './routes/meals'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ListsRouteImport } from './routes/lists'
+import { Route as InboxRouteImport } from './routes/inbox'
+import { Route as ExpensesRouteImport } from './routes/expenses'
 import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as ContactsRouteImport } from './routes/contacts'
 import { Route as CardsRouteImport } from './routes/cards'
@@ -44,6 +48,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
@@ -59,6 +68,11 @@ const MoreRoute = MoreRouteImport.update({
   path: '/more',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MealsRoute = MealsRouteImport.update({
+  id: '/meals',
+  path: '/meals',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -67,6 +81,16 @@ const LoginRoute = LoginRouteImport.update({
 const ListsRoute = ListsRouteImport.update({
   id: '/lists',
   path: '/lists',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InboxRoute = InboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExpensesRoute = ExpensesRouteImport.update({
+  id: '/expenses',
+  path: '/expenses',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocumentsRoute = DocumentsRouteImport.update({
@@ -163,11 +187,15 @@ export interface FileRoutesByFullPath {
   '/cards': typeof CardsRouteWithChildren
   '/contacts': typeof ContactsRouteWithChildren
   '/documents': typeof DocumentsRouteWithChildren
+  '/expenses': typeof ExpensesRoute
+  '/inbox': typeof InboxRoute
   '/lists': typeof ListsRouteWithChildren
   '/login': typeof LoginRoute
+  '/meals': typeof MealsRoute
   '/more': typeof MoreRoute
   '/notices': typeof NoticesRoute
   '/onboarding': typeof OnboardingRoute
+  '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
   '/cards/$cardId': typeof CardsCardIdRoute
@@ -185,10 +213,14 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/calendar': typeof CalendarRoute
   '/callback': typeof CallbackRoute
+  '/expenses': typeof ExpensesRoute
+  '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
+  '/meals': typeof MealsRoute
   '/more': typeof MoreRoute
   '/notices': typeof NoticesRoute
   '/onboarding': typeof OnboardingRoute
+  '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
   '/cards/$cardId': typeof CardsCardIdRoute
@@ -211,11 +243,15 @@ export interface FileRoutesById {
   '/cards': typeof CardsRouteWithChildren
   '/contacts': typeof ContactsRouteWithChildren
   '/documents': typeof DocumentsRouteWithChildren
+  '/expenses': typeof ExpensesRoute
+  '/inbox': typeof InboxRoute
   '/lists': typeof ListsRouteWithChildren
   '/login': typeof LoginRoute
+  '/meals': typeof MealsRoute
   '/more': typeof MoreRoute
   '/notices': typeof NoticesRoute
   '/onboarding': typeof OnboardingRoute
+  '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
   '/cards/$cardId': typeof CardsCardIdRoute
@@ -239,11 +275,15 @@ export interface FileRouteTypes {
     | '/cards'
     | '/contacts'
     | '/documents'
+    | '/expenses'
+    | '/inbox'
     | '/lists'
     | '/login'
+    | '/meals'
     | '/more'
     | '/notices'
     | '/onboarding'
+    | '/search'
     | '/settings'
     | '/tasks'
     | '/cards/$cardId'
@@ -261,10 +301,14 @@ export interface FileRouteTypes {
     | '/'
     | '/calendar'
     | '/callback'
+    | '/expenses'
+    | '/inbox'
     | '/login'
+    | '/meals'
     | '/more'
     | '/notices'
     | '/onboarding'
+    | '/search'
     | '/settings'
     | '/tasks'
     | '/cards/$cardId'
@@ -286,11 +330,15 @@ export interface FileRouteTypes {
     | '/cards'
     | '/contacts'
     | '/documents'
+    | '/expenses'
+    | '/inbox'
     | '/lists'
     | '/login'
+    | '/meals'
     | '/more'
     | '/notices'
     | '/onboarding'
+    | '/search'
     | '/settings'
     | '/tasks'
     | '/cards/$cardId'
@@ -313,11 +361,15 @@ export interface RootRouteChildren {
   CardsRoute: typeof CardsRouteWithChildren
   ContactsRoute: typeof ContactsRouteWithChildren
   DocumentsRoute: typeof DocumentsRouteWithChildren
+  ExpensesRoute: typeof ExpensesRoute
+  InboxRoute: typeof InboxRoute
   ListsRoute: typeof ListsRouteWithChildren
   LoginRoute: typeof LoginRoute
+  MealsRoute: typeof MealsRoute
   MoreRoute: typeof MoreRoute
   NoticesRoute: typeof NoticesRoute
   OnboardingRoute: typeof OnboardingRoute
+  SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
   TasksRoute: typeof TasksRoute
 }
@@ -336,6 +388,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding': {
@@ -359,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MoreRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/meals': {
+      id: '/meals'
+      path: '/meals'
+      fullPath: '/meals'
+      preLoaderRoute: typeof MealsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -371,6 +437,20 @@ declare module '@tanstack/react-router' {
       path: '/lists'
       fullPath: '/lists'
       preLoaderRoute: typeof ListsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/inbox': {
+      id: '/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof InboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/expenses': {
+      id: '/expenses'
+      path: '/expenses'
+      fullPath: '/expenses'
+      preLoaderRoute: typeof ExpensesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/documents': {
@@ -569,11 +649,15 @@ const rootRouteChildren: RootRouteChildren = {
   CardsRoute: CardsRouteWithChildren,
   ContactsRoute: ContactsRouteWithChildren,
   DocumentsRoute: DocumentsRouteWithChildren,
+  ExpensesRoute: ExpensesRoute,
+  InboxRoute: InboxRoute,
   ListsRoute: ListsRouteWithChildren,
   LoginRoute: LoginRoute,
+  MealsRoute: MealsRoute,
   MoreRoute: MoreRoute,
   NoticesRoute: NoticesRoute,
   OnboardingRoute: OnboardingRoute,
+  SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,
   TasksRoute: TasksRoute,
 }

@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui'
-import { useCreateNotice } from '@/api/notices'
+import { useCreateNotice, usePatchNotice, type Notice } from '@/api/notices'
 import { useScrollLock } from '@/utils/use-scroll-lock'
 
 const MAX_CHARS = 500
@@ -11,11 +11,19 @@ interface CreateNoticeSheetProps {
   open: boolean
   onClose: () => void
   householdId: string
+  /** When set, the sheet edits this note instead of posting a new one. */
+  editing?: Notice | null
 }
 
-export function CreateNoticeSheet({ open, onClose, householdId }: CreateNoticeSheetProps) {
+export function CreateNoticeSheet({ open, onClose, householdId, editing = null }: CreateNoticeSheetProps) {
   const [content, setContent] = useState('')
   const createNotice = useCreateNotice(householdId)
+  const patchNotice = usePatchNotice(householdId)
+  const isPending = createNotice.isPending || patchNotice.isPending
+
+  useEffect(() => {
+    if (open) setContent(editing?.content ?? '')
+  }, [open, editing])
 
   useScrollLock(open)
 
@@ -25,15 +33,14 @@ export function CreateNoticeSheet({ open, onClose, householdId }: CreateNoticeSh
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!content.trim()) return
-    createNotice.mutate(
-      { content: content.trim() },
-      {
-        onSuccess: () => {
-          setContent('')
-          onClose()
-        },
-      }
-    )
+    const done = {
+      onSuccess: () => {
+        setContent('')
+        onClose()
+      },
+    }
+    if (editing) patchNotice.mutate({ noticeId: editing.id, content: content.trim() }, done)
+    else createNotice.mutate({ content: content.trim() }, done)
   }
 
   return (
@@ -55,7 +62,7 @@ export function CreateNoticeSheet({ open, onClose, householdId }: CreateNoticeSh
             className="fixed bottom-0 left-0 right-0 bg-surface rounded-t-3xl p-6 pb-[env(safe-area-inset-bottom)] z-50 max-w-lg mx-auto max-h-[85vh] overflow-y-auto"
           >
             <div className="w-12 h-1.5 bg-text/10 rounded-full mx-auto mb-6" />
-            <h2 className="text-xl font-bold text-text mb-4">Post a note</h2>
+            <h2 className="text-xl font-bold text-text mb-4">{editing ? 'Edit note' : 'Post a note'}</h2>
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div className="relative">
@@ -80,9 +87,9 @@ export function CreateNoticeSheet({ open, onClose, householdId }: CreateNoticeSh
 
               <Button
                 type="submit"
-                disabled={!content.trim() || createNotice.isPending}
+                disabled={!content.trim() || isPending}
               >
-                {createNotice.isPending ? 'Posting...' : 'Post note'}
+                {editing ? (isPending ? 'Saving...' : 'Save') : isPending ? 'Posting...' : 'Post note'}
               </Button>
             </form>
           </motion.div>

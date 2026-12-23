@@ -40,7 +40,7 @@ async def db_session(extra_seed):
     async with session_factory() as session:
         session.add(User(id=USER_ID, email="test@example.com", display_name="Test User"))
         session.add(Household(id=HOUSEHOLD_ID, name="Test Home", created_by=USER_ID))
-        session.add(HouseholdMember(household_id=HOUSEHOLD_ID, user_id=USER_ID))
+        session.add(HouseholdMember(household_id=HOUSEHOLD_ID, user_id=USER_ID, role="owner"))
         session.add(Household(id=OTHER_HOUSEHOLD_ID, name="Other Home", created_by=USER_ID))
         extra_seed(session)
         await session.commit()

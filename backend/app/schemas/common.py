@@ -1,7 +1,11 @@
 from datetime import datetime, timezone
 from typing import Annotated
 
-from pydantic import PlainSerializer
+from pydantic import Field, PlainSerializer
+
+# Optional id chosen by the app (a UUID). Lets a create that was queued offline,
+# or retried after a dropped connection, be sent again without making a duplicate.
+ClientId = Annotated[str | None, Field(default=None, pattern=r"^[0-9a-fA-F-]{32,36}$")]
 
 
 def _utc_iso(value: datetime) -> str:

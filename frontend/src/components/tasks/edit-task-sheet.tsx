@@ -1,3 +1,4 @@
+import { RotationPicker } from './rotation-picker'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useState, useEffect } from 'react'
 import { Button, Input, Avatar } from '@/components/ui'
@@ -43,6 +44,7 @@ export function EditReminderSheet({
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState(3)
   const [assignedTo, setAssignedTo] = useState<string | null>(null)
+  const [rotation, setRotation] = useState<string[]>([])
   const [dueDate, setDueDate] = useState<string | null>(null)
   const [recurrence, setRecurrence] = useState<string | null>(null)
   const [recurrenceInterval, setRecurrenceInterval] = useState(1)
@@ -59,6 +61,7 @@ export function EditReminderSheet({
     setDueDate(task.due_date)
     setRecurrence(task.recurrence_rule)
     setRecurrenceInterval(task.recurrence_interval ?? 1)
+    setRotation(task.rotation ?? [])
     setConfirmDelete(false)
   }, [task])
 
@@ -77,6 +80,7 @@ export function EditReminderSheet({
       due_date: dueDate ?? null,
       recurrence_rule: dueDate && recurrence ? recurrence : null,
       recurrence_interval: dueDate && recurrence ? recurrenceInterval : undefined,
+      rotation: dueDate && recurrence && rotation.length > 1 ? rotation : [],
     }
 
     onSubmit(update)
@@ -261,6 +265,10 @@ export function EditReminderSheet({
                   ))}
                 </div>
               </div>
+
+              {dueDate && recurrence && (
+                <RotationPicker members={members} value={rotation} onChange={setRotation} />
+              )}
 
               {/* Recurring reminder note */}
               {task.recurrence_rule && (

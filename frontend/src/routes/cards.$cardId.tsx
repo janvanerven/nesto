@@ -17,7 +17,7 @@ function CardDetailPage() {
   const { data: households } = useHouseholds()
   const { cardId } = Route.useParams()
 
-  if (!auth.isAuthenticated) return <Navigate to="/login" />
+  if (!auth.user) return <Navigate to="/login" />
   if (!households?.length) return <Navigate to="/onboarding" />
 
   const householdId = households[0].id

@@ -14,19 +14,35 @@ export function Toaster() {
     >
       <AnimatePresence>
         {toasts.map((t) => (
-          <motion.button
+          <motion.div
             key={t.id}
-            type="button"
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
-            onClick={() => dismiss(t.id)}
-            className={`pointer-events-auto max-w-sm w-full text-left rounded-xl px-4 py-3 text-sm font-medium shadow-lg break-words ${
+            className={`pointer-events-auto max-w-sm w-full flex items-center rounded-xl text-sm font-medium shadow-lg ${
               t.kind === 'error' ? 'bg-accent text-white' : 'bg-text text-background'
             }`}
           >
-            {t.message}
-          </motion.button>
+            <button
+              type="button"
+              onClick={() => dismiss(t.id)}
+              className="flex-1 min-w-0 text-left px-4 py-3 break-words"
+            >
+              {t.message}
+            </button>
+            {t.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  t.action?.run()
+                  dismiss(t.id)
+                }}
+                className="shrink-0 px-4 py-3 font-bold underline underline-offset-2"
+              >
+                {t.action.label}
+              </button>
+            )}
+          </motion.div>
         ))}
       </AnimatePresence>
     </div>

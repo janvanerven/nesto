@@ -1,8 +1,10 @@
+import { clearLocalData } from '@/offline/query-client'
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
-import { useCurrentUser, useUpdateUser } from '@/api/user'
-import { deviceTimezone, useHouseholds, useHouseholdMembers, useCreateInvite, useUpdateHousehold } from '@/api/households'
+import { useCurrentUser, useIntegrations, useUpdateUser } from '@/api/user'
+import { deviceTimezone, useHouseholds, useUpdateHousehold } from '@/api/households'
 import { Avatar, Button, Card, Input } from '@/components/ui'
+import { InviteSection, MembersSection } from '@/components/settings/household-members'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { useThemeStore } from '@/stores/theme-store'
 import {
@@ -63,7 +65,7 @@ function SettingsPage() {
   const { data: user } = useCurrentUser()
   const { data: households } = useHouseholds()
 
-  if (!auth.isAuthenticated) return <Navigate to="/login" />
+  if (!auth.user) return <Navigate to="/login" />
 
   const household = households?.[0]
 
@@ -92,8 +94,9 @@ function SettingsPage() {
           <h2 className="font-bold text-text mb-3">Household</h2>
           <EditHouseholdNameSection householdId={household.id} currentName={household.name} />
           <TimezoneSection householdId={household.id} timezone={household.timezone} />
-          <MembersSection householdId={household.id} />
-          <InviteSection householdId={household.id} />
+          <CurrencySection householdId={household.id} currency={household.currency} />
+          <MembersSection household={household} currentUserId={user?.id} />
+          <InviteSection household={household} currentUserId={user?.id} />
         </Card>
       )}
 
@@ -137,7 +140,7 @@ function SettingsPage() {
       </Card>
 
       {/* Sign out */}
-      <Button variant="ghost" className="w-full" onClick={() => auth.signoutRedirect()}>
+      <Button variant="ghost" className="w-full" onClick={() => void clearLocalData().finally(() => auth.signoutRedirect())}>
         Sign out
       </Button>
     </div>
@@ -188,51 +191,6 @@ function AvatarUpload({ name, src }: { name: string; src?: string | null }) {
         />
       </button>
       {error && <p className="text-xs text-accent mt-1">{error}</p>}
-    </div>
-  )
-}
-
-function MembersSection({ householdId }: { householdId: string }) {
-  const { data: members = [] } = useHouseholdMembers(householdId)
-
-  if (!members.length) return null
-
-  return (
-    <div className="mb-4">
-      <p className="text-sm font-medium text-text-muted mb-2">Members</p>
-      <div className="space-y-2">
-        {members.map((m) => (
-          <div key={m.id} className="flex items-center gap-3">
-            <Avatar name={m.display_name} src={m.avatar_url} size="sm" />
-            <span className="text-sm font-medium text-text">{m.first_name || m.display_name}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function InviteSection({ householdId }: { householdId: string }) {
-  const inviteMutation = useCreateInvite(householdId)
-  const [code, setCode] = useState<string | null>(null)
-
-  const handleInvite = async () => {
-    const result = await inviteMutation.mutateAsync()
-    setCode(result.code)
-  }
-
-  return (
-    <div>
-      {code ? (
-        <div className="bg-background rounded-xl p-3">
-          <p className="text-xs text-text-muted mb-1">Share this invite code:</p>
-          <p className="font-mono text-sm text-primary break-all">{code}</p>
-        </div>
-      ) : (
-        <Button variant="secondary" size="sm" onClick={handleInvite} disabled={inviteMutation.isPending}>
-          {inviteMutation.isPending ? 'Generating...' : 'Invite member'}
-        </Button>
-      )}
     </div>
   )
 }
@@ -397,6 +355,31 @@ function timezoneOptions(current: string): string[] {
   return [...set].sort()
 }
 
+const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'CAD', 'AUD', 'JPY']
+
+function CurrencySection({ householdId, currency }: { householdId: string; currency: string }) {
+  const updateHousehold = useUpdateHousehold(householdId)
+  const options = CURRENCIES.includes(currency) ? CURRENCIES : [currency, ...CURRENCIES]
+  return (
+    <div className="mb-4">
+      <label className="block text-sm font-medium text-text mb-1" htmlFor="household-currency">
+        Currency for shared expenses
+      </label>
+      <select
+        id="household-currency"
+        value={currency}
+        disabled={updateHousehold.isPending}
+        onChange={(e) => updateHousehold.mutate({ currency: e.target.value })}
+        className="w-full h-10 px-3 rounded-xl bg-background border border-text/10 text-sm text-text"
+      >
+        {options.map((code) => (
+          <option key={code} value={code}>{code}</option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
 function TimezoneSection({ householdId, timezone }: { householdId: string; timezone: string }) {
   const updateHousehold = useUpdateHousehold(householdId)
   const device = deviceTimezone()
@@ -534,38 +517,61 @@ function NotificationsSection({
   remindersEventsEnabled: boolean
 }) {
   const updateUser = useUpdateUser()
+  // Until the answer is in, assume everything works (the common case)
+  const { data: integrations } = useIntegrations()
+  const email = integrations?.email ?? true
+  const push = integrations?.push ?? true
+  const anyChannel = email || push
+  const via = email && push ? 'Email and push' : email ? 'Email' : 'Push notification'
+  const needsEmail = 'Needs email, which is not set up on this server'
 
   return (
     <div className="space-y-3">
-      <BrowserNotificationsToggle />
+      {!anyChannel && (
+        <p className="text-sm text-text-muted bg-background rounded-xl p-3">
+          This server has neither email nor push notifications set up, so nothing can be sent yet. Add
+          the SMTP and VAPID settings to the server's configuration to turn these on.
+        </p>
+      )}
+      {push ? (
+        <BrowserNotificationsToggle />
+      ) : (
+        <ToggleRow
+          label="Browser notifications"
+          description="Not set up on this server"
+          enabled={false}
+          onChange={() => {}}
+          disabled
+        />
+      )}
       <div className="border-t border-text/10 pt-3 space-y-3">
       <ToggleRow
         label="Task reminders"
-        description="Email on the morning a task is due"
-        enabled={remindersTasksEnabled}
+        description={anyChannel ? `${via} on the morning a task is due` : 'Nothing to send them with yet'}
+        enabled={anyChannel && remindersTasksEnabled}
         onChange={(v) => updateUser.mutate({ reminders_tasks: v })}
-        disabled={updateUser.isPending}
+        disabled={updateUser.isPending || !anyChannel}
       />
       <ToggleRow
         label="Event reminders"
-        description="Email 1 hour before an event starts"
-        enabled={remindersEventsEnabled}
+        description={anyChannel ? `${via} 1 hour before an event starts` : 'Nothing to send them with yet'}
+        enabled={anyChannel && remindersEventsEnabled}
         onChange={(v) => updateUser.mutate({ reminders_events: v })}
-        disabled={updateUser.isPending}
+        disabled={updateUser.isPending || !anyChannel}
       />
       <ToggleRow
         label="Daily digest"
-        description="Morning email with today's events and reminders"
-        enabled={dailyEnabled}
+        description={email ? "Morning email with today's events and reminders" : needsEmail}
+        enabled={email && dailyEnabled}
         onChange={(v) => updateUser.mutate({ email_digest_daily: v })}
-        disabled={updateUser.isPending}
+        disabled={updateUser.isPending || !email}
       />
       <ToggleRow
         label="Weekly digest"
-        description="Sunday evening summary of the week ahead"
-        enabled={weeklyEnabled}
+        description={email ? 'Sunday evening summary of the week ahead' : needsEmail}
+        enabled={email && weeklyEnabled}
         onChange={(v) => updateUser.mutate({ email_digest_weekly: v })}
-        disabled={updateUser.isPending}
+        disabled={updateUser.isPending || !email}
       />
       </div>
     </div>
@@ -727,6 +733,15 @@ function SekuraSection() {
 
   if (isLoading) {
     return <div className="h-10 bg-background rounded-xl animate-pulse" />
+  }
+
+  if (connection?.available === false && !connection.configured) {
+    return (
+      <p className="text-sm text-text-muted">
+        Not set up on this server. Add <span className="font-mono text-xs">SEKURA_URL</span> to the server's
+        configuration to use Documents.
+      </p>
+    )
   }
 
   if (connection?.configured) {

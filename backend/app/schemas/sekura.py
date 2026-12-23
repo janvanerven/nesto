@@ -8,6 +8,8 @@ class SekuraConnectionCreate(BaseModel):
 class SekuraConnectionResponse(BaseModel):
     configured: bool
     key_scope: str | None = None
+    # False when this server has no SEKURA_URL: documents cannot work at all
+    available: bool = True
 
 
 class SekuraTestResponse(BaseModel):

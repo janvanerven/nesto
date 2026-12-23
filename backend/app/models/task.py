@@ -26,5 +26,9 @@ class Task(Base):
     # First due date of the current series; next due dates are computed from it
     recurrence_anchor: Mapped[date | None] = mapped_column(Date, nullable=True)
     last_completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Due date of the occurrence that was last ticked off, so the tick can be undone
+    previous_due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # JSON list of user ids who take turns on a repeating reminder (a chore)
+    rotation: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())

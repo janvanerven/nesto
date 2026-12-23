@@ -1,9 +1,8 @@
 name: CI
 
+# Pushes to main are covered by build-and-push.yml, which calls this workflow first.
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_call:
 
 permissions:

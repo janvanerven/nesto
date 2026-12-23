@@ -1,10 +1,13 @@
 import { createFileRoute, Navigate, Link } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
-import { useHouseholds } from '@/api/households'
+import { useHouseholds, useHouseholdMembers } from '@/api/households'
 import { useCurrentUser } from '@/api/user'
-import { useTasks } from '@/api/tasks'
+import { useTasks, useCreateTask, useCompleteTask } from '@/api/tasks'
+import { useNotices } from '@/api/notices'
+import { useInbox } from '@/api/inbox'
+import { CreateReminderSheet } from '@/components/tasks/create-task-sheet'
 import { useEvents } from '@/api/events'
 import { useShoppingLists } from '@/api/lists'
 import { useBirthdays } from '@/api/birthdays'
@@ -29,8 +32,9 @@ function DashboardPage() {
   const auth = useAuth()
   const { data: user } = useCurrentUser()
   const { data: households, isLoading: loadingHouseholds } = useHouseholds()
+  const { data: inbox } = useInbox()
 
-  if (!auth.isAuthenticated) return <Navigate to="/login" />
+  if (!auth.user) return <Navigate to="/login" />
   if (loadingHouseholds) {
     return (
       <div className="flex items-center justify-center min-h-[50dvh]">
@@ -41,6 +45,7 @@ function DashboardPage() {
   if (!households || households.length === 0) return <Navigate to="/onboarding" />
 
   const household = households[0]
+  const unread = inbox?.unread ?? 0
 
   return (
     <div className="pb-4">
@@ -52,12 +57,38 @@ function DashboardPage() {
           </h1>
           <p className="text-xl font-semibold text-text mt-1">{household.name}</p>
         </div>
-        <Avatar name={user?.display_name || '?'} src={user?.avatar_url} />
+        <div className="flex items-center gap-1">
+          <Link
+            to="/search"
+            aria-label="Search"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-text-muted hover:bg-text/5"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />
+            </svg>
+          </Link>
+          <Link
+            to="/inbox"
+            aria-label={unread ? `Inbox, ${unread} unread` : 'Inbox'}
+            className="relative w-10 h-10 rounded-full flex items-center justify-center text-text-muted hover:bg-text/5"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" />
+            </svg>
+            {!!unread && (
+              <span className="absolute top-1 right-1 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-accent text-white text-[0.65rem] font-bold flex items-center justify-center">
+                {unread > 9 ? '9+' : unread}
+              </span>
+            )}
+          </Link>
+          <Avatar name={user?.display_name || '?'} src={user?.avatar_url} />
+        </div>
       </div>
 
       <DashboardAssistant householdId={household.id} />
 
       <div className="space-y-6">
+        <PinnedNotes householdId={household.id} />
         <RemindersSummary householdId={household.id} />
         <UpcomingSummary householdId={household.id} />
         <ListsSummary householdId={household.id} />
@@ -72,8 +103,37 @@ function DashboardAssistant({ householdId }: { householdId: string }) {
   return <AssistantBox householdId={householdId} />
 }
 
+function PinnedNotes({ householdId }: { householdId: string }) {
+  const { data: notices = [] } = useNotices(householdId, { limit: 20, offset: 0 })
+  const { data: members = [] } = useHouseholdMembers(householdId)
+  const pinned = notices.filter((n) => n.pinned).slice(0, 2)
+  if (pinned.length === 0) return null
+
+  return (
+    <section className="space-y-2">
+      {pinned.map((notice) => {
+        const author = members.find((m) => m.id === notice.author_id)
+        return (
+          <Link key={notice.id} to="/notices" className="block">
+            <Card className="ring-2 ring-primary/30">
+              <p className="text-xs font-semibold text-primary mb-1">
+                Pinned{author ? ` · ${author.first_name || author.display_name}` : ''}
+              </p>
+              <p className="text-sm text-text whitespace-pre-wrap line-clamp-3 [overflow-wrap:anywhere]">{notice.content}</p>
+            </Card>
+          </Link>
+        )
+      })}
+    </section>
+  )
+}
+
 function RemindersSummary({ householdId }: { householdId: string }) {
   const { data: tasks, isLoading } = useTasks(householdId)
+  const { data: members = [] } = useHouseholdMembers(householdId)
+  const { complete } = useCompleteTask(householdId)
+  const createTask = useCreateTask(householdId)
+  const [showCreate, setShowCreate] = useState(false)
 
   const pending = (tasks?.filter((t) => t.status !== 'done') || []).sort((a, b) => {
     if (!a.due_date && !b.due_date) return 0
@@ -88,7 +148,12 @@ function RemindersSummary({ householdId }: { householdId: string }) {
     <section>
       <div className="flex items-center justify-between mb-2">
         <h2 className="text-lg font-bold text-text">Reminders</h2>
-        <Link to="/tasks" className="text-sm font-medium text-primary">View all</Link>
+        <div className="flex items-center gap-4">
+          <button type="button" className="text-sm font-medium text-primary" onClick={() => setShowCreate(true)}>
+            + Add
+          </button>
+          <Link to="/tasks" className="text-sm font-medium text-primary">View all</Link>
+        </div>
       </div>
 
       {isLoading ? (
@@ -99,25 +164,51 @@ function RemindersSummary({ householdId }: { householdId: string }) {
         </Card>
       ) : (
         <Card>
-          <p className="text-sm text-text-muted mb-3">
+          <p className="text-sm text-text-muted mb-2">
             <span className="font-semibold text-text">{pending.length}</span> open
             {overdue.length > 0 && (
               <span className="text-accent"> · {overdue.length} overdue</span>
             )}
           </p>
-          <div className="space-y-2.5">
-            {pending.slice(0, 3).map((task) => (
-              <div key={task.id} className="flex items-center gap-2.5">
-                <PriorityDot priority={task.priority} />
-                <p className="flex-1 text-sm font-medium text-text truncate">{task.title}</p>
-                {task.due_date && (
-                  <p className="text-xs text-text-muted shrink-0">{formatDueShort(task.due_date)}</p>
-                )}
-              </div>
-            ))}
+          <div>
+            {pending.slice(0, 4).map((task) => {
+              const late = !!task.due_date && task.due_date < todayStr
+              return (
+                <div key={task.id} className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => complete(task)}
+                    aria-label={`Mark "${task.title}" as done`}
+                    className="w-11 h-11 -ml-2.5 flex items-center justify-center shrink-0"
+                  >
+                    <span className="w-6 h-6 rounded-full border-2 border-text/20" />
+                  </button>
+                  <Link to="/tasks" className="flex-1 min-w-0 flex items-center gap-2.5 py-2">
+                    <PriorityDot priority={task.priority} />
+                    <p className="flex-1 text-sm font-medium text-text truncate">{task.title}</p>
+                    {task.due_date && (
+                      <p className={`text-xs shrink-0 ${late ? 'text-accent font-semibold' : 'text-text-muted'}`}>
+                        {formatDueShort(task.due_date)}
+                      </p>
+                    )}
+                  </Link>
+                </div>
+              )
+            })}
           </div>
         </Card>
       )}
+
+      <CreateReminderSheet
+        open={showCreate}
+        onClose={() => setShowCreate(false)}
+        onSubmit={async (task) => {
+          await createTask.mutateAsync(task)
+          setShowCreate(false)
+        }}
+        isPending={createTask.isPending}
+        members={members}
+      />
     </section>
   )
 }
@@ -192,14 +283,14 @@ function UpcomingSummary({ householdId }: { householdId: string }) {
         <Card>
           <div className="space-y-2.5">
             {items.map((item) => (
-              <div key={item.key} className="flex items-center gap-2.5">
+              <Link key={item.key} to="/calendar" className="flex items-center gap-2.5">
                 <span className="text-xs font-medium text-primary shrink-0 w-20">
                   {item.allDay
                     ? formatOccurrenceDateOnly(item.date)
                     : formatOccurrenceDate(item.date)}
                 </span>
                 <p className="flex-1 text-sm font-medium text-text truncate">{item.label}</p>
-              </div>
+              </Link>
             ))}
           </div>
         </Card>
@@ -254,7 +345,7 @@ function ListsSummary({ householdId }: { householdId: string }) {
           </p>
           <div className="space-y-2.5">
             {lists.slice(0, 3).map((list) => (
-              <div key={list.id} className="flex items-center gap-2.5">
+              <Link key={list.id} to="/lists/$listId" params={{ listId: list.id }} className="flex items-center gap-2.5">
                 <PriorityDot priority={list.priority} />
                 <p className="flex-1 text-sm font-medium text-text truncate">
                   {list.name || 'Untitled list'}
@@ -262,7 +353,7 @@ function ListsSummary({ householdId }: { householdId: string }) {
                 <p className="text-xs text-text-muted shrink-0">
                   {list.item_count > 0 ? `${list.checked_count}/${list.item_count}` : 'Empty'}
                 </p>
-              </div>
+              </Link>
             ))}
           </div>
         </Card>

@@ -145,10 +145,13 @@ export function expandRecurrences(
     // An occurrence that started before the range can still overlap it
     const firstDay = fromDayNumber(dayNumber(ymdOf(rangeStart)) - spanDays)
 
+    const excluded = event.excluded_dates?.length ? new Set(event.excluded_dates) : null
     let n = firstIndexOnOrAfter(anchor, event.recurrence_rule, interval, firstDay)
     for (let count = 0; count < MAX_OCCURRENCES_PER_SERIES; count++, n++) {
       const day = occurrenceDate(anchor, event.recurrence_rule, interval, n)
       if (dayNumber(day) > lastDay) break
+      // A single occurrence that was removed from the series
+      if (excluded?.has(ymdToISO(day))) continue
       const occurrenceStart = new Date(
         day.y, day.m - 1, day.d, start.getHours(), start.getMinutes(), start.getSeconds(),
       )

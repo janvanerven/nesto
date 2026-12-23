@@ -3,12 +3,13 @@ import { useAuth } from 'react-oidc-context'
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useHouseholds, useHouseholdMembers } from '@/api/households'
-import { useTasks, useCreateTask, useUpdateTask, useDeleteTask } from '@/api/tasks'
+import { useTasks, useCreateTask, useUpdateTask, useDeleteTask, useCompleteTask, useTaskStats } from '@/api/tasks'
+import { useCurrentUser } from '@/api/user'
 import { TaskCard } from '@/components/tasks/task-card'
 import { CreateReminderSheet } from '@/components/tasks/create-task-sheet'
 import { EditReminderSheet } from '@/components/tasks/edit-task-sheet'
 import { CommentsSheet } from '@/components/comments/comments-sheet'
-import { Fab, Card } from '@/components/ui'
+import { Avatar, Fab, Card } from '@/components/ui'
 import type { Task } from '@/api/tasks'
 
 export const Route = createFileRoute('/tasks')({
@@ -22,7 +23,7 @@ function TasksPage() {
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [filter, setFilter] = useState<'pending' | 'done'>('pending')
 
-  if (!auth.isAuthenticated) return <Navigate to="/login" />
+  if (!auth.user) return <Navigate to="/login" />
   if (!households?.length) return <Navigate to="/onboarding" />
 
   const householdId = households[0].id
@@ -64,7 +65,15 @@ function TasksContent({
   const updateMutation = useUpdateTask(householdId)
   const deleteMutation = useDeleteTask(householdId)
 
-  const sortedTasks = tasks?.slice().sort((a, b) => {
+  const { data: user } = useCurrentUser()
+  const { complete, reopen } = useCompleteTask(householdId)
+  const { data: stats } = useTaskStats(householdId, filter === 'done')
+  const [mineOnly, setMineOnly] = useState(false)
+  const mineCount = tasks?.filter((t) => t.assigned_to === user?.id).length ?? 0
+
+  const sortedTasks = tasks?.filter((t) => !mineOnly || t.assigned_to === user?.id).sort((a, b) => {
+    // Completed: most recently finished first
+    if (filter === 'done') return (b.completed_at ?? '').localeCompare(a.completed_at ?? '')
     if (!a.due_date && !b.due_date) return 0
     if (!a.due_date) return 1
     if (!b.due_date) return -1
@@ -97,7 +106,39 @@ function TasksContent({
             {f.label}
           </button>
         ))}
+        {members.length > 1 && (
+          <button
+            onClick={() => setMineOnly(!mineOnly)}
+            aria-pressed={mineOnly}
+            className={`
+              ml-auto px-4 py-2 rounded-full text-sm font-medium transition-all
+              ${mineOnly ? 'bg-secondary text-white' : 'bg-text/5 text-text-muted hover:bg-text/10'}
+            `}
+          >
+            Mine{mineCount > 0 ? ` (${mineCount})` : ''}
+          </button>
+        )}
       </div>
+
+      {filter === 'done' && members.length > 1 && !!stats?.members.length && (
+        <Card className="mb-4">
+          <p className="text-sm font-bold text-text mb-2">Ticked off in the last {stats.days} days</p>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {stats.members.map((row) => {
+              const member = members.find((m) => m.id === row.user_id)
+              return (
+                <div key={row.user_id} className="flex items-center gap-2">
+                  <Avatar name={member?.display_name ?? '?'} src={member?.avatar_url} size="sm" />
+                  <span className="text-sm text-text">
+                    {member ? member.first_name || member.display_name.split(' ')[0] : 'Former member'}
+                    <span className="font-bold"> {row.completed}</span>
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        </Card>
+      )}
 
       {/* Task list */}
       {isLoading ? (
@@ -110,10 +151,12 @@ function TasksContent({
         <Card className="text-center py-8">
           <p className="text-4xl mb-3">&#10024;</p>
           <p className="font-semibold text-text">
-            {filter === 'done' ? 'No completed reminders' : 'No reminders yet'}
+            {mineOnly ? 'Nothing assigned to you' : filter === 'done' ? 'No completed reminders' : 'No reminders yet'}
           </p>
           <p className="text-sm text-text-muted mt-1">
-            {filter === 'done' ? 'Complete some reminders to see them here.' : 'Tap + to add your first reminder.'}
+            {mineOnly
+              ? 'Reminders assigned to you show up here.'
+              : filter === 'done' ? 'Complete some reminders to see them here.' : 'Tap + to add your first reminder.'}
           </p>
         </Card>
       ) : (
@@ -131,8 +174,8 @@ function TasksContent({
                   task={task}
                   members={members}
                   commentCount={task.comment_count ?? 0}
-                  onComplete={(id) => updateMutation.mutate({ taskId: id, status: 'done' })}
-                  onDelete={(id) => deleteMutation.mutate(id)}
+                  onComplete={() => (task.status === 'done' ? reopen(task.id) : complete(task))}
+                  onDelete={(id) => void deleteMutation.undoable(id, `Deleted: ${task.title}`)}
                   onEdit={(t) => setEditingTask(t)}
                   onComments={() => setCommentingTask(task)}
                 />
@@ -157,7 +200,7 @@ function TasksContent({
           setEditingTask(null)
         }}
         onDelete={async (id) => {
-          await deleteMutation.mutateAsync(id)
+          await deleteMutation.undoable(id, `Deleted: ${editingTask?.title ?? 'reminder'}`)
           setEditingTask(null)
         }}
         isPending={updateMutation.isPending || deleteMutation.isPending}

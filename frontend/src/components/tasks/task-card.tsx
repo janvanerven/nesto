@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Avatar, Card, CommentButton, PriorityDot } from '@/components/ui'
 import type { Task } from '@/api/tasks'
 import type { HouseholdMember } from '@/api/households'
+import { formatDateISO } from '@/utils/dates'
 
 interface TaskCardProps {
   task: Task
@@ -17,6 +18,7 @@ export function TaskCard({ task, members = [], commentCount = 0, onComplete, onD
   const [confirmDelete, setConfirmDelete] = useState(false)
   const isDone = task.status === 'done'
   const assignee = task.assigned_to ? members.find((m) => m.id === task.assigned_to) : null
+  const overdue = !isDone && !!task.due_date && task.due_date < formatDateISO(new Date())
 
   return (
     <Card className={isDone ? 'opacity-60' : ''}>
@@ -31,7 +33,7 @@ export function TaskCard({ task, members = [], commentCount = 0, onComplete, onD
               : 'border-text/20 hover:border-success hover:bg-success/10'
             }
           `}
-          aria-label={isDone ? 'Completed' : 'Mark as done'}
+          aria-label={isDone ? 'Mark as not done' : 'Mark as done'}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
             <path d="M20 6L9 17l-5-5" />
@@ -45,13 +47,13 @@ export function TaskCard({ task, members = [], commentCount = 0, onComplete, onD
         >
           <div className="flex items-center gap-2">
             <PriorityDot priority={task.priority} />
-            <p className={`font-semibold text-text ${isDone ? 'line-through text-text-muted' : ''}`}>
+            <p className={`font-semibold text-text min-w-0 break-words ${isDone ? 'line-through text-text-muted' : ''}`}>
               {task.title}
             </p>
           </div>
           {task.due_date && (
             <div className="flex items-center gap-2 mt-1 ml-4">
-              <p className="text-xs text-text-muted">
+              <p className={`text-xs ${overdue ? 'text-accent font-semibold' : 'text-text-muted'}`}>
                 {formatDueDate(task.due_date)}
               </p>
               {task.recurrence_rule && (
@@ -60,6 +62,11 @@ export function TaskCard({ task, members = [], commentCount = 0, onComplete, onD
                     <path d="M17 2l4 4-4 4" /><path d="M3 11v-1a4 4 0 014-4h14" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v1a4 4 0 01-4 4H3" />
                   </svg>
                   {formatRecurrence(task.recurrence_rule, task.recurrence_interval)}
+                </span>
+              )}
+              {(task.rotation?.length ?? 0) > 1 && (
+                <span className="text-xs text-secondary bg-secondary/10 px-1.5 py-0.5 rounded-full font-medium">
+                  Takes turns
                 </span>
               )}
             </div>

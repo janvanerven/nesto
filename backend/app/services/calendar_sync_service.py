@@ -1,10 +1,7 @@
 import asyncio
-import ipaddress
 import logging
-import socket
 import uuid
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlparse
 
 import caldav
 from icalendar import Calendar
@@ -13,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.calendar_sync import CalendarConnection, ExternalEvent
 from app.services.crypto_service import decrypt_password
+from app.services.net_guard import check_caldav_url
 
 logger = logging.getLogger(__name__)
 
@@ -21,31 +19,9 @@ MAX_EVENT_SIZE = 655360  # 640KB hard limit per event
 MAX_CONSECUTIVE_ERRORS = 10
 CALDAV_TIMEOUT = 30  # seconds
 
-_BLOCKED_NETWORKS = [
-    ipaddress.ip_network("10.0.0.0/8"),
-    ipaddress.ip_network("172.16.0.0/12"),
-    ipaddress.ip_network("192.168.0.0/16"),
-    ipaddress.ip_network("127.0.0.0/8"),
-    ipaddress.ip_network("169.254.0.0/16"),
-    ipaddress.ip_network("::1/128"),
-    ipaddress.ip_network("fc00::/7"),
-    ipaddress.ip_network("fe80::/10"),
-]
-
-
 def _validate_url_not_internal(url: str) -> None:
-    """Resolve hostname and reject private/internal IP addresses."""
-    host = urlparse(url).hostname
-    if not host:
-        raise ValueError("Invalid URL: no hostname")
-    try:
-        addr_infos = socket.getaddrinfo(host, None)
-    except socket.gaierror:
-        raise ValueError(f"Cannot resolve hostname: {host}")
-    for addr_info in addr_infos:
-        ip = ipaddress.ip_address(addr_info[4][0])
-        if any(ip in net for net in _BLOCKED_NETWORKS):
-            raise ValueError(f"URL resolves to a private/internal address")
+    """Reject URLs that resolve to private/internal addresses (unless allowlisted)."""
+    check_caldav_url(url)
 
 
 def _sanitize_sync_error(e: Exception) -> str:

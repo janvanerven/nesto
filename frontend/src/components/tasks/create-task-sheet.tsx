@@ -1,3 +1,4 @@
+import { RotationPicker } from './rotation-picker'
 import { motion, AnimatePresence } from 'framer-motion'
 import { afterSubmit } from '@/utils/submit'
 import { useEffect, useRef, useState } from 'react'
@@ -41,6 +42,7 @@ export function CreateReminderSheet({ open, onClose, onSubmit, isPending, member
   const [assignedTo, setAssignedTo] = useState<string | null>(null)
   const [dueDate, setDueDate] = useState<string | null>(null)
   const [recurrence, setRecurrence] = useState<string | null>(null)
+  const [rotation, setRotation] = useState<string[]>([])
   const [recurrenceInterval, setRecurrenceInterval] = useState(1)
   const [hidden, setHidden] = useState<HiddenTaskFields>(NO_HIDDEN_FIELDS)
   const titleRef = useRef<HTMLInputElement>(null)
@@ -84,6 +86,7 @@ export function CreateReminderSheet({ open, onClose, onSubmit, isPending, member
       task.recurrence_rule = recurrence
       task.recurrence_interval = recurrenceInterval
       if (hidden.recurrence_end !== undefined) task.recurrence_end = hidden.recurrence_end
+      if (rotation.length > 1) task.rotation = rotation
     }
     if (hidden.description !== undefined) task.description = hidden.description
     if (hidden.category !== undefined) task.category = hidden.category
@@ -93,6 +96,7 @@ export function CreateReminderSheet({ open, onClose, onSubmit, isPending, member
       setAssignedTo(null)
       setDueDate(null)
       setRecurrence(null)
+      setRotation([])
       setRecurrenceInterval(1)
       setHidden(NO_HIDDEN_FIELDS)
     })
@@ -222,6 +226,10 @@ export function CreateReminderSheet({ open, onClose, onSubmit, isPending, member
                     </div>
                   )}
                 </div>
+              )}
+
+              {dueDate && recurrence && (
+                <RotationPicker members={members} value={rotation} onChange={setRotation} />
               )}
 
               {/* Priority selector */}

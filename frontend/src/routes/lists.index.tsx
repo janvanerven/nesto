@@ -18,7 +18,7 @@ function ListsPage() {
   const [showCreate, setShowCreate] = useState(false)
   const [filter, setFilter] = useState<'active' | 'archived'>('active')
 
-  if (!auth.isAuthenticated) return <Navigate to="/login" />
+  if (!auth.user) return <Navigate to="/login" />
   if (!households?.length) return <Navigate to="/onboarding" />
 
   const householdId = households[0].id

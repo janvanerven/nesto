@@ -422,3 +422,37 @@ than its autonomy.
 - **Removed:** multi-household switcher, admin page for third-party operators.
 - **CLAUDE.md** still needs updating: it is the one doc that matters for a
   single-owner project, since it steers every future coding session.
+
+### Progress
+
+- **Release 1 (Stabilise): done.**
+- **Release 3 (Offline and live updates): done.** `VERSION` is 1.11.0; the image build
+  publishes it and creates the tag when this branch is merged into `main`.
+  - Works offline: the app opens without a connection and shows what it last loaded, and
+    everyday data is loaded ahead of time. Reminders, lists and items, events and Board notes
+    can be added, changed, ticked and deleted offline; the changes are sent in order when the
+    connection is back and survive closing the app.
+  - Live: a change by one person shows up on the others' screens within a second.
+  - Not offline yet: contacts, birthdays, cards, comments, documents, the assistant and
+    settings need a connection (they say so). So do adding a recipe or suggestions to a list.
+  - Known limits: if two people change the same thing while one is offline, the change that
+    reaches the server last wins. Ticking the same recurring reminder twice while offline
+    counts once. Live updates rely on the backend running as a single worker.
+- **Release 2 (Household and hardening): done.** Member management,
+  invites with links and QR, the hardening items in fix-order step 7, reminders
+  undo/reopen/Mine/overdue, interactive Home, Board author/edit/line breaks, and
+  integration status in Settings.
+- Left out of release 2 on purpose: a due *time* for reminders and completion history
+  (both need schema and reminder-timing design, better done with the calendar work in
+  release 4), note expiry on the Board, and persisting the AI rate limit across
+  restarts. CalDAV connections still connect by host name after the address check, so
+  DNS rebinding is narrowed, not closed.
+- **Release 4 (Calendar, search, inbox, undo): done.** Month and agenda views, Today,
+  event location, removing or changing a single occurrence of a series, household-wide
+  search, a notification inbox that works without push, and Undo on deletes.
+- **Release 5 (Chores, meals, expenses): done.** `VERSION` is 1.12.0. Repeating reminders
+  can rotate between people with a who-did-what count; a weekly meal plan that can put a
+  recipe's ingredients on a list; shared expenses with equal or exact splits, balances,
+  settle-up suggestions, paybacks, CSV export and a household currency.
+  Left out on purpose: per-type notification preferences, offline use of meals and
+  expenses, budgets, receipts, bank sync.

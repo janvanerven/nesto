@@ -6,6 +6,8 @@ import { apiFetch, hasToken, getAccessToken } from './client'
 export interface SekuraConnection {
   configured: boolean
   key_scope?: 'read' | 'readwrite'
+  /** False when the server has no Sekura configured at all. */
+  available?: boolean
 }
 
 export interface SekuraTestResult {

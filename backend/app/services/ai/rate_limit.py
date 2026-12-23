@@ -1,4 +1,4 @@
-"""In-memory AI call limits: per-household daily cap and per-user burst cap."""
+"""In-memory AI call limits: per-household daily cap (model calls) and per-user burst cap (turns)."""
 
 import time
 from collections import deque
@@ -33,6 +33,17 @@ def check_and_count(household_id: str, user_id: str) -> None:
 
     stamps.append(now)
     _daily[household_id] = (day, d_count + 1)
+
+
+def count_extra_call(household_id: str) -> None:
+    """Count a follow-up model call within a turn that was already let through.
+
+    A turn can make several calls; the daily cap is about cost, so each counts.
+    Never raises: the turn in progress is allowed to finish.
+    """
+    day = int(time.time() // 86400)
+    d_day, d_count = _daily.get(household_id, (day, 0))
+    _daily[household_id] = (day, (d_count if d_day == day else 0) + 1)
 
 
 def reset() -> None:

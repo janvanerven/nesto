@@ -34,3 +34,21 @@ export function useUpdateUser() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['user', 'me'] }),
   })
 }
+
+export interface Integrations {
+  /** SMTP is set up: email reminders and digests can be sent. */
+  email: boolean
+  /** Web Push keys are set up. */
+  push: boolean
+  /** A Sekura server is configured. */
+  documents: boolean
+}
+
+export function useIntegrations() {
+  return useQuery({
+    queryKey: ['integrations'],
+    queryFn: () => apiFetch<Integrations>('/auth/me/integrations'),
+    enabled: hasToken(),
+    staleTime: 5 * 60 * 1000,
+  })
+}
