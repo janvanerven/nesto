@@ -11,7 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import async_session
 from app.models.household import HouseholdMember
+from app.models.notification import Notification
 from app.models.push_subscription import PushSubscription
+from app.services import live
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +37,35 @@ def _send_push_sync(
     )
 
 
+INBOX_KEEP = 100
+
+
+async def _record_in_inbox(db: AsyncSession, user_id: str, title: str, body: str, url: str) -> None:
+    """Everything worth a push is also kept in the person's in-app inbox.
+
+    Push is optional (not set up, not granted, or an iPhone without the app on
+    the home screen), so the inbox is the one place nothing gets lost. Caller
+    commits.
+    """
+    db.add(Notification(id=str(uuid.uuid4()), user_id=user_id, title=title, body=body, url=url))
+    await db.flush()
+    old = (await db.execute(
+        select(Notification.id).where(Notification.user_id == user_id)
+        .order_by(Notification.created_at.desc(), Notification.id).offset(INBOX_KEEP)
+    )).scalars().all()
+    if old:
+        await db.execute(delete(Notification).where(Notification.id.in_(old)))
+    household_id = (await db.execute(
+        select(HouseholdMember.household_id).where(HouseholdMember.user_id == user_id)
+    )).scalars().first()
+    if household_id:
+        # After the caller has committed, tell open apps to refresh the bell
+        try:
+            asyncio.get_running_loop().call_later(1.0, live.publish, household_id, "inbox")
+        except RuntimeError:
+            pass
+
+
 async def send_push_to_user(
     db: AsyncSession,
     user_id: str,
@@ -47,6 +78,7 @@ async def send_push_to_user(
     Returns the number of successful sends. Deletes expired (410) subscriptions
     automatically. Caller is responsible for committing the session.
     """
+    await _record_in_inbox(db, user_id, title, body, url)
     if not settings.vapid_private_key:
         return 0
 

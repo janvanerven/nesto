@@ -214,7 +214,7 @@ function ListDetailContent({
             <button
               onClick={() => {
                 if (confirmDeleteItem === item.id) {
-                  deleteItemMutation.mutate(item.id)
+                  void deleteItemMutation.undoable(item.id, `Removed: ${item.name}`)
                   setConfirmDeleteItem(null)
                 } else {
                   setConfirmDeleteItem(item.id)

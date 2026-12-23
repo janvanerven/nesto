@@ -16,6 +16,7 @@ const TOPIC_KEYS: Record<string, string[]> = {
   households: ['households'],
   'ai-settings': ['ai-settings'],
   documents: ['sekura'],
+  inbox: ['inbox'],
 }
 
 function refresh(qc: QueryClient, topics: string[]) {

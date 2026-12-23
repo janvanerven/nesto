@@ -48,6 +48,11 @@ def _event_to_vevent(event: Event) -> ICalEvent:
             event.start_time.date(), event.recurrence_rule, event.recurrence_interval,
             until=until, all_day=bool(event.all_day),
         ))
+        # Single occurrences that were removed from the series
+        for day in sorted(event.excluded() if hasattr(event, "excluded") else ()):
+            vevent.add("exdate", day if event.all_day else datetime.combine(day, event.start_time.time()))
+    if getattr(event, "location", None):
+        vevent.add("location", event.location)
 
     return vevent
 

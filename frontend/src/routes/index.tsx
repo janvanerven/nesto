@@ -6,6 +6,7 @@ import { useHouseholds, useHouseholdMembers } from '@/api/households'
 import { useCurrentUser } from '@/api/user'
 import { useTasks, useCreateTask, useCompleteTask } from '@/api/tasks'
 import { useNotices } from '@/api/notices'
+import { useInbox } from '@/api/inbox'
 import { CreateReminderSheet } from '@/components/tasks/create-task-sheet'
 import { useEvents } from '@/api/events'
 import { useShoppingLists } from '@/api/lists'
@@ -31,6 +32,7 @@ function DashboardPage() {
   const auth = useAuth()
   const { data: user } = useCurrentUser()
   const { data: households, isLoading: loadingHouseholds } = useHouseholds()
+  const { data: inbox } = useInbox()
 
   if (!auth.user) return <Navigate to="/login" />
   if (loadingHouseholds) {
@@ -43,6 +45,7 @@ function DashboardPage() {
   if (!households || households.length === 0) return <Navigate to="/onboarding" />
 
   const household = households[0]
+  const unread = inbox?.unread ?? 0
 
   return (
     <div className="pb-4">
@@ -54,7 +57,32 @@ function DashboardPage() {
           </h1>
           <p className="text-xl font-semibold text-text mt-1">{household.name}</p>
         </div>
-        <Avatar name={user?.display_name || '?'} src={user?.avatar_url} />
+        <div className="flex items-center gap-1">
+          <Link
+            to="/search"
+            aria-label="Search"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-text-muted hover:bg-text/5"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />
+            </svg>
+          </Link>
+          <Link
+            to="/inbox"
+            aria-label={unread ? `Inbox, ${unread} unread` : 'Inbox'}
+            className="relative w-10 h-10 rounded-full flex items-center justify-center text-text-muted hover:bg-text/5"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" />
+            </svg>
+            {!!unread && (
+              <span className="absolute top-1 right-1 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-accent text-white text-[0.65rem] font-bold flex items-center justify-center">
+                {unread > 9 ? '9+' : unread}
+              </span>
+            )}
+          </Link>
+          <Avatar name={user?.display_name || '?'} src={user?.avatar_url} />
+        </div>
       </div>
 
       <DashboardAssistant householdId={household.id} />

@@ -12,7 +12,7 @@ from app.config import settings
 from app.database import async_session
 from app.logging_config import configure_logging
 from app.services.live import LiveUpdatesMiddleware
-from app.routers import assistant, auth, birthdays, calendar_sync, comments, contacts, documents, events, households, loyalty_cards, notices, push, shopping_lists, tasks
+from app.routers import assistant, auth, birthdays, calendar_sync, comments, contacts, documents, events, households, inbox, loyalty_cards, notices, push, shopping_lists, tasks
 
 configure_logging()
 logger = logging.getLogger(__name__)
@@ -172,6 +172,7 @@ app.include_router(assistant.router)
 app.include_router(notices.router)
 app.include_router(comments.router)
 app.include_router(push.router)
+app.include_router(inbox.router)
 app.include_router(documents.router, prefix="/api")
 app.include_router(calendar_sync.connections_router)
 app.include_router(calendar_sync.external_events_router)

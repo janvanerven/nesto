@@ -95,7 +95,7 @@ function NoticeBoard({
             canDelete={isOwner || notice.author_id === currentUserId}
             onEdit={() => setEditing(notice)}
             onPin={(pinned) => patchNotice.mutate({ noticeId: notice.id, pinned })}
-            onDelete={() => deleteNotice.mutate(notice.id)}
+            onDelete={() => void deleteNotice.undoable(notice.id, 'Note deleted')}
           />
         ))}
       </AnimatePresence>

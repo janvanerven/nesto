@@ -11,11 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TasksRouteImport } from './routes/tasks'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SearchRouteImport } from './routes/search'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as NoticesRouteImport } from './routes/notices'
 import { Route as MoreRouteImport } from './routes/more'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ListsRouteImport } from './routes/lists'
+import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as ContactsRouteImport } from './routes/contacts'
 import { Route as CardsRouteImport } from './routes/cards'
@@ -44,6 +46,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
@@ -67,6 +74,11 @@ const LoginRoute = LoginRouteImport.update({
 const ListsRoute = ListsRouteImport.update({
   id: '/lists',
   path: '/lists',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InboxRoute = InboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocumentsRoute = DocumentsRouteImport.update({
@@ -163,11 +175,13 @@ export interface FileRoutesByFullPath {
   '/cards': typeof CardsRouteWithChildren
   '/contacts': typeof ContactsRouteWithChildren
   '/documents': typeof DocumentsRouteWithChildren
+  '/inbox': typeof InboxRoute
   '/lists': typeof ListsRouteWithChildren
   '/login': typeof LoginRoute
   '/more': typeof MoreRoute
   '/notices': typeof NoticesRoute
   '/onboarding': typeof OnboardingRoute
+  '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
   '/cards/$cardId': typeof CardsCardIdRoute
@@ -185,10 +199,12 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/calendar': typeof CalendarRoute
   '/callback': typeof CallbackRoute
+  '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
   '/more': typeof MoreRoute
   '/notices': typeof NoticesRoute
   '/onboarding': typeof OnboardingRoute
+  '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
   '/cards/$cardId': typeof CardsCardIdRoute
@@ -211,11 +227,13 @@ export interface FileRoutesById {
   '/cards': typeof CardsRouteWithChildren
   '/contacts': typeof ContactsRouteWithChildren
   '/documents': typeof DocumentsRouteWithChildren
+  '/inbox': typeof InboxRoute
   '/lists': typeof ListsRouteWithChildren
   '/login': typeof LoginRoute
   '/more': typeof MoreRoute
   '/notices': typeof NoticesRoute
   '/onboarding': typeof OnboardingRoute
+  '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
   '/cards/$cardId': typeof CardsCardIdRoute
@@ -239,11 +257,13 @@ export interface FileRouteTypes {
     | '/cards'
     | '/contacts'
     | '/documents'
+    | '/inbox'
     | '/lists'
     | '/login'
     | '/more'
     | '/notices'
     | '/onboarding'
+    | '/search'
     | '/settings'
     | '/tasks'
     | '/cards/$cardId'
@@ -261,10 +281,12 @@ export interface FileRouteTypes {
     | '/'
     | '/calendar'
     | '/callback'
+    | '/inbox'
     | '/login'
     | '/more'
     | '/notices'
     | '/onboarding'
+    | '/search'
     | '/settings'
     | '/tasks'
     | '/cards/$cardId'
@@ -286,11 +308,13 @@ export interface FileRouteTypes {
     | '/cards'
     | '/contacts'
     | '/documents'
+    | '/inbox'
     | '/lists'
     | '/login'
     | '/more'
     | '/notices'
     | '/onboarding'
+    | '/search'
     | '/settings'
     | '/tasks'
     | '/cards/$cardId'
@@ -313,11 +337,13 @@ export interface RootRouteChildren {
   CardsRoute: typeof CardsRouteWithChildren
   ContactsRoute: typeof ContactsRouteWithChildren
   DocumentsRoute: typeof DocumentsRouteWithChildren
+  InboxRoute: typeof InboxRoute
   ListsRoute: typeof ListsRouteWithChildren
   LoginRoute: typeof LoginRoute
   MoreRoute: typeof MoreRoute
   NoticesRoute: typeof NoticesRoute
   OnboardingRoute: typeof OnboardingRoute
+  SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
   TasksRoute: typeof TasksRoute
 }
@@ -336,6 +362,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding': {
@@ -371,6 +404,13 @@ declare module '@tanstack/react-router' {
       path: '/lists'
       fullPath: '/lists'
       preLoaderRoute: typeof ListsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/inbox': {
+      id: '/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof InboxRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/documents': {
@@ -569,11 +609,13 @@ const rootRouteChildren: RootRouteChildren = {
   CardsRoute: CardsRouteWithChildren,
   ContactsRoute: ContactsRouteWithChildren,
   DocumentsRoute: DocumentsRouteWithChildren,
+  InboxRoute: InboxRoute,
   ListsRoute: ListsRouteWithChildren,
   LoginRoute: LoginRoute,
   MoreRoute: MoreRoute,
   NoticesRoute: NoticesRoute,
   OnboardingRoute: OnboardingRoute,
+  SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,
   TasksRoute: TasksRoute,
 }

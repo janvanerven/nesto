@@ -1,7 +1,7 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import { useRef, useState, useEffect } from 'react'
 import { Button, Input, Avatar } from '@/components/ui'
-import type { CalendarEvent, EventUpdate } from '@/api/events'
+import type { CalendarEvent, EventCreate, EventUpdate } from '@/api/events'
 import type { HouseholdMember } from '@/api/households'
 import { addDaysISO } from '@/utils/dates'
 import { useScrollLock } from '@/utils/use-scroll-lock'
@@ -12,6 +12,12 @@ interface EditEventSheetProps {
   onClose: () => void
   onSubmit: (update: EventUpdate & { eventId: string }) => void
   onDelete: (eventId: string) => void
+  /** The occurrence that was tapped, for a repeating event. */
+  occurrenceStart?: Date
+  /** Remove only that occurrence (ISO date). */
+  onDeleteOccurrence?: (eventId: string, date: string) => void
+  /** Change only that occurrence: it becomes an event of its own. */
+  onSubmitOccurrence?: (eventId: string, date: string, replacement: EventCreate) => void
   isPending: boolean
   members: HouseholdMember[]
 }
@@ -40,6 +46,9 @@ export function EditEventSheet({
   onClose,
   onSubmit,
   onDelete,
+  occurrenceStart,
+  onDeleteOccurrence,
+  onSubmitOccurrence,
   isPending,
   members,
 }: EditEventSheetProps) {
@@ -54,6 +63,14 @@ export function EditEventSheet({
   const [recurrenceInterval, setRecurrenceInterval] = useState(1)
   const [assignedTo, setAssignedTo] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [location, setLocation] = useState('')
+  // For a repeating event: change every occurrence, or only the one that was tapped
+  const [scope, setScope] = useState<'all' | 'one'>('all')
+  const canScope = !!event?.recurrence_rule && !!occurrenceStart && !!onSubmitOccurrence
+  const single = canScope && scope === 'one'
+  const occurrenceISO = occurrenceStart
+    ? `${occurrenceStart.getFullYear()}-${padTime(occurrenceStart.getMonth() + 1)}-${padTime(occurrenceStart.getDate())}`
+    : ''
 
   const startTimeRef = useRef<HTMLInputElement>(null)
   const endTimeRef = useRef<HTMLInputElement>(null)
@@ -63,8 +80,14 @@ export function EditEventSheet({
   useEffect(() => {
     if (!event) return
 
-    const start = new Date(event.start_time)
-    const end = new Date(event.end_time)
+    let start = new Date(event.start_time)
+    let end = new Date(event.end_time)
+    if (single && occurrenceStart) {
+      // Same times, on the day that was tapped
+      const span = end.getTime() - start.getTime()
+      start = new Date(occurrenceStart)
+      end = new Date(start.getTime() + span)
+    }
 
     setTitle(event.title)
     setDescription(event.description ?? '')
@@ -74,13 +97,17 @@ export function EditEventSheet({
     setStartTime(`${padTime(start.getHours())}:${padTime(start.getMinutes())}`)
     setEndTime(`${padTime(end.getHours())}:${padTime(end.getMinutes())}`)
     setAllDay(event.all_day ?? false)
-    const endD = new Date(event.end_time)
+    const endD = end
     setEndDate(`${endD.getFullYear()}-${padTime(endD.getMonth() + 1)}-${padTime(endD.getDate())}`)
     setRecurrence(event.recurrence_rule)
     setRecurrenceInterval(event.recurrence_interval ?? 1)
     setAssignedTo(event.assigned_to)
+    setLocation(event.location ?? '')
     setConfirmDelete(false)
-  }, [event])
+  }, [event, single, occurrenceStart])
+
+  // Each time another event is opened, start from "all events"
+  useEffect(() => setScope('all'), [event?.id])
 
   if (!event) return null
 
@@ -102,6 +129,19 @@ export function EditEventSheet({
       end_time = `${endDateVal}T${endTime}:00`
     }
 
+    if (single && onSubmitOccurrence) {
+      onSubmitOccurrence(event.id, occurrenceISO, {
+        title: title.trim(),
+        description: description.trim() || undefined,
+        start_time,
+        end_time,
+        all_day: allDay || undefined,
+        location: location.trim() || undefined,
+        assigned_to: assignedTo ?? undefined,
+      })
+      return
+    }
+
     const update: EventUpdate & { eventId: string } = {
       eventId: event.id,
       title: title.trim(),
@@ -109,6 +149,7 @@ export function EditEventSheet({
       start_time,
       end_time,
       all_day: allDay,
+      location: location.trim() || null,
       assigned_to: assignedTo ?? null,
       recurrence_rule: recurrence,
       recurrence_interval: recurrence ? recurrenceInterval : undefined,
@@ -121,7 +162,8 @@ export function EditEventSheet({
     if (!event) return
 
     if (confirmDelete) {
-      onDelete(event.id)
+      if (single && onDeleteOccurrence) onDeleteOccurrence(event.id, occurrenceISO)
+      else onDelete(event.id)
     } else {
       setConfirmDelete(true)
     }
@@ -163,10 +205,33 @@ export function EditEventSheet({
             </div>
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+              {canScope && (
+                <div className="flex gap-1 p-1 rounded-full bg-text/5" role="tablist" aria-label="What to change">
+                  {([['one', 'This event'], ['all', 'All events']] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={scope === key}
+                      onClick={() => { setScope(key); setConfirmDelete(false) }}
+                      className={`flex-1 py-1.5 rounded-full text-sm font-semibold transition-colors
+                        ${scope === key ? 'bg-surface text-text shadow-sm' : 'text-text-muted'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <Input
                 label="Event title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+              />
+              <Input
+                label="Location"
+                value={location}
+                maxLength={300}
+                onChange={(e) => setLocation(e.target.value)}
               />
 
               {/* Description — always visible for edit */}
@@ -264,8 +329,8 @@ export function EditEventSheet({
               </div>
               )}
 
-              {/* Recurrence toggle pills */}
-              <div>
+              {/* Recurrence toggle pills (not when changing a single occurrence) */}
+              <div className={single ? 'hidden' : undefined}>
                 <label className="text-sm font-medium text-text-muted mb-2 block">Repeat</label>
                 <div className="flex gap-2 flex-wrap">
                   {RECURRENCE_OPTIONS.map((opt) => (
@@ -343,7 +408,9 @@ export function EditEventSheet({
               {/* Recurring event note */}
               {event.recurrence_rule && (
                 <p className="text-xs text-text-muted">
-                  Changes apply to all occurrences of this recurring event.
+                  {single
+                    ? 'Only this occurrence changes. It becomes an event of its own; the rest of the series stays.'
+                    : 'Changes apply to all occurrences of this recurring event.'}
                 </p>
               )}
 
@@ -358,7 +425,7 @@ export function EditEventSheet({
                   onClick={handleDeleteClick}
                   disabled={isPending}
                 >
-                  {confirmDelete ? 'Confirm' : 'Delete'}
+                  {confirmDelete ? 'Confirm' : single ? 'Delete this one' : canScope ? 'Delete all' : 'Delete'}
                 </Button>
               </div>
             </form>

@@ -84,6 +84,7 @@ export function CreateEventSheet({
   const [endDate, setEndDate] = useState(formatDateISO(defaultDate))
   // EventCreate fields this sheet doesn't render; carried through to onSubmit
   const [recurrenceEnd, setRecurrenceEnd] = useState<string | undefined>(undefined)
+  const [location, setLocation] = useState('')
 
   const titleRef = useRef<HTMLInputElement>(null)
   const timeInputRef = useRef<HTMLInputElement>(null)
@@ -95,6 +96,7 @@ export function CreateEventSheet({
     setTitle('')
     setDescription('')
     setShowDetails(false)
+    setLocation('')
     setEventDate(formatDateISO(defaultDate))
     setStartTime(null)
     setCustomStart(false)
@@ -188,6 +190,7 @@ export function CreateEventSheet({
     }
 
     if (description.trim()) event.description = description.trim()
+    if (location.trim()) event.location = location.trim()
     if (assignedTo) event.assigned_to = assignedTo
     if (recurrence) {
       event.recurrence_rule = recurrence
@@ -231,6 +234,13 @@ export function CreateEventSheet({
                 label="Event title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+              />
+
+              <Input
+                label="Location"
+                value={location}
+                maxLength={300}
+                onChange={(e) => setLocation(e.target.value)}
               />
 
               {/* Collapsible description */}

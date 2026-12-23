@@ -154,7 +154,7 @@ function TasksContent({
                   members={members}
                   commentCount={task.comment_count ?? 0}
                   onComplete={() => (task.status === 'done' ? reopen(task.id) : complete(task))}
-                  onDelete={(id) => deleteMutation.mutate(id)}
+                  onDelete={(id) => void deleteMutation.undoable(id, `Deleted: ${task.title}`)}
                   onEdit={(t) => setEditingTask(t)}
                   onComments={() => setCommentingTask(task)}
                 />
@@ -179,7 +179,7 @@ function TasksContent({
           setEditingTask(null)
         }}
         onDelete={async (id) => {
-          await deleteMutation.mutateAsync(id)
+          await deleteMutation.undoable(id, `Deleted: ${editingTask?.title ?? 'reminder'}`)
           setEditingTask(null)
         }}
         isPending={updateMutation.isPending || deleteMutation.isPending}

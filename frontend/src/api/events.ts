@@ -15,6 +15,9 @@ export interface CalendarEvent {
   recurrence_rule: string | null
   recurrence_interval: number
   recurrence_end: string | null
+  location?: string | null
+  /** ISO dates of single occurrences removed from a repeating event. */
+  excluded_dates?: string[]
   created_at: string
   updated_at: string
   comment_count?: number
@@ -28,6 +31,7 @@ export interface EventCreate {
   start_time: string
   end_time: string
   all_day?: boolean
+  location?: string
   assigned_to?: string
   recurrence_rule?: string
   recurrence_interval?: number
@@ -41,6 +45,7 @@ export interface EventUpdate {
   start_time?: string
   end_time?: string
   all_day?: boolean
+  location?: string | null
   assigned_to?: string | null
   recurrence_rule?: string | null
   recurrence_interval?: number
@@ -90,6 +95,8 @@ const createEvent = defineOffline<{ householdId: string; event: EventCreate & { 
       recurrence_rule: null,
       recurrence_interval: 1,
       recurrence_end: null,
+      location: null,
+      excluded_dates: [],
       created_at: now,
       updated_at: now,
       comment_count: 0,
@@ -112,6 +119,30 @@ const updateEvent = defineOffline<{ householdId: string; eventId: string; update
       if (current) break
     }
     if (current) placeEvent(qc, householdId, { ...current, ...update } as CalendarEvent)
+  },
+  touches: ({ householdId }) => [['events', householdId]],
+})
+
+function findEvent(qc: Parameters<typeof patchCached>[0], householdId: string, eventId: string) {
+  for (const [, rows] of qc.getQueriesData<CalendarEvent[]>({ queryKey: ['events', householdId] })) {
+    const found = Array.isArray(rows) ? rows.find((e) => e.id === eventId) : undefined
+    if (found) return found
+  }
+  return undefined
+}
+
+/** Remove one occurrence of a repeating event; the rest of the series stays. */
+const excludeOccurrence = defineOffline<{ householdId: string; eventId: string; date: string }, CalendarEvent>({
+  name: 'event.exclude',
+  request: ({ householdId, eventId, date }) => ({
+    method: 'POST', path: `/households/${householdId}/events/${eventId}/exclude`, body: { date },
+  }),
+  apply: (qc, { householdId, eventId, date }) => {
+    const current = findEvent(qc, householdId, eventId)
+    if (!current) return
+    const excluded = new Set(current.excluded_dates ?? [])
+    excluded.add(date)
+    placeEvent(qc, householdId, { ...current, excluded_dates: [...excluded].sort() })
   },
   touches: ({ householdId }) => [['events', householdId]],
 })
@@ -139,4 +170,10 @@ export function useUpdateEvent(householdId: string) {
 
 export function useDeleteEvent(householdId: string) {
   return useOfflineMutation(deleteEvent, (eventId: string) => ({ householdId, eventId }))
+}
+
+export function useExcludeOccurrence(householdId: string) {
+  return useOfflineMutation(excludeOccurrence, ({ eventId, date }: { eventId: string; date: string }) => ({
+    householdId, eventId, date,
+  }))
 }

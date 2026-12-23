@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_user_id
 from app.database import get_db
 from app.schemas.household import HouseholdCreate, HouseholdUpdate, HouseholdResponse, InviteResponse, JoinRequest, MemberResponse, TransferRequest
-from app.services import live
+from app.services import live, search_service
 from app.services.household_service import (
     get_household,
     create_household, create_invite, join_household, leave_household, list_household_members,
@@ -113,6 +114,25 @@ async def join(
     db: AsyncSession = Depends(get_db),
 ):
     return await join_household(db, code=body.code, user_id=user_id)
+
+
+class SearchHit(BaseModel):
+    kind: str
+    id: str
+    title: str
+    subtitle: str
+    url: str
+
+
+@router.get("/{household_id}/search", response_model=list[SearchHit])
+async def search_household(
+    household_id: str,
+    q: str = Query(min_length=2, max_length=100),
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    await get_household(db, household_id, user_id)
+    return await search_service.search(db, household_id, q)
 
 
 @router.get("/{household_id}/stream")

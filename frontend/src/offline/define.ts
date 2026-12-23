@@ -21,6 +21,7 @@ import {
   type QueryKey,
 } from '@tanstack/react-query'
 import { ApiError, apiFetch } from '@/api/client'
+import { useToastStore } from '@/stores/toast-store'
 
 export const OFFLINE_KEY = 'offline'
 
@@ -91,6 +92,9 @@ export function registerOfflineMutations(qc: QueryClient) {
   }
 }
 
+/** Matches how long a toast stays up. */
+const UNDO_WINDOW_MS = 5000
+
 /** How long a caller waits for the server before the change counts as queued. */
 const QUEUED_AFTER_MS = 4000
 
@@ -138,9 +142,40 @@ export function useOfflineMutation<V, R, Input>(def: OfflineDef<V, R>, toVariabl
         (error: Error) => options?.onError?.(error, input, undefined, undefined as never),
       )
     }
+    /**
+     * Do it on screen now, send it in a few seconds, and offer Undo meanwhile.
+     * For deletes: nothing has left the device until the toast is gone, so
+     * Undo simply puts back what was there.
+     */
+    const undoable = async (input: Input, message: string): Promise<void> => {
+      const qc = qcOf()
+      const variables = toVariables(input)
+      const keys = def.touches(variables)
+      await Promise.all(keys.map((queryKey) => qc.cancelQueries({ queryKey })))
+      const before = keys.flatMap((queryKey) => qc.getQueriesData({ queryKey }))
+      def.apply(qc, variables)
+      let undone = false
+      const commit = () => {
+        if (undone) return
+        undone = true // only once
+        for (const key of keys) dirty.set(JSON.stringify(key), key)
+        send(variables).catch(() => {})
+      }
+      const timer = setTimeout(commit, UNDO_WINDOW_MS)
+      useToastStore.getState().show(message, 'info', {
+        label: 'Undo',
+        run: () => {
+          if (undone) return
+          undone = true
+          clearTimeout(timer)
+          for (const [key, data] of before) qc.setQueryData(key, data)
+        },
+      })
+    }
     return {
       mutate,
       mutateAsync,
+      undoable,
       // "Saving..." only while we are actually talking to the server
       isPending: isPending && !isPaused,
     }
