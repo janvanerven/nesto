@@ -23,6 +23,8 @@ class HouseholdMember(Base):
     user_id: Mapped[str] = mapped_column(Text, ForeignKey("users.id"), primary_key=True)
     joined_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     feed_token: Mapped[str | None] = mapped_column(Text, nullable=True, unique=True)
+    # "owner" (exactly one per household) or "member"
+    role: Mapped[str] = mapped_column(Text, nullable=False, default="member", server_default="member")
 
 
 class HouseholdInvite(Base):

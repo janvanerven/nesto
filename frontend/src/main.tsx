@@ -4,6 +4,7 @@ import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from '@/auth/provider'
 import { ApiError } from '@/api/client'
+import { capturePendingInvite } from '@/api/households'
 import { showError } from '@/stores/toast-store'
 import { routeTree } from './routeTree.gen'
 import '@/styles/index.css'
@@ -56,6 +57,8 @@ if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
     window.location.reload()
   })
 }
+
+capturePendingInvite()
 
 const router = createRouter({ routeTree })
 

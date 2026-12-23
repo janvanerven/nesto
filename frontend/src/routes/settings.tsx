@@ -1,8 +1,9 @@
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { useCurrentUser, useUpdateUser } from '@/api/user'
-import { deviceTimezone, useHouseholds, useHouseholdMembers, useCreateInvite, useUpdateHousehold } from '@/api/households'
+import { deviceTimezone, useHouseholds, useUpdateHousehold } from '@/api/households'
 import { Avatar, Button, Card, Input } from '@/components/ui'
+import { InviteSection, MembersSection } from '@/components/settings/household-members'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { useThemeStore } from '@/stores/theme-store'
 import {
@@ -92,8 +93,8 @@ function SettingsPage() {
           <h2 className="font-bold text-text mb-3">Household</h2>
           <EditHouseholdNameSection householdId={household.id} currentName={household.name} />
           <TimezoneSection householdId={household.id} timezone={household.timezone} />
-          <MembersSection householdId={household.id} />
-          <InviteSection householdId={household.id} />
+          <MembersSection household={household} currentUserId={user?.id} />
+          <InviteSection household={household} currentUserId={user?.id} />
         </Card>
       )}
 
@@ -188,51 +189,6 @@ function AvatarUpload({ name, src }: { name: string; src?: string | null }) {
         />
       </button>
       {error && <p className="text-xs text-accent mt-1">{error}</p>}
-    </div>
-  )
-}
-
-function MembersSection({ householdId }: { householdId: string }) {
-  const { data: members = [] } = useHouseholdMembers(householdId)
-
-  if (!members.length) return null
-
-  return (
-    <div className="mb-4">
-      <p className="text-sm font-medium text-text-muted mb-2">Members</p>
-      <div className="space-y-2">
-        {members.map((m) => (
-          <div key={m.id} className="flex items-center gap-3">
-            <Avatar name={m.display_name} src={m.avatar_url} size="sm" />
-            <span className="text-sm font-medium text-text">{m.first_name || m.display_name}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function InviteSection({ householdId }: { householdId: string }) {
-  const inviteMutation = useCreateInvite(householdId)
-  const [code, setCode] = useState<string | null>(null)
-
-  const handleInvite = async () => {
-    const result = await inviteMutation.mutateAsync()
-    setCode(result.code)
-  }
-
-  return (
-    <div>
-      {code ? (
-        <div className="bg-background rounded-xl p-3">
-          <p className="text-xs text-text-muted mb-1">Share this invite code:</p>
-          <p className="font-mono text-sm text-primary break-all">{code}</p>
-        </div>
-      ) : (
-        <Button variant="secondary" size="sm" onClick={handleInvite} disabled={inviteMutation.isPending}>
-          {inviteMutation.isPending ? 'Generating...' : 'Invite member'}
-        </Button>
-      )}
     </div>
   )
 }

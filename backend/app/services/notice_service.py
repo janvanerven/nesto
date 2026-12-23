@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.household import Household
+from app.services.household_service import is_owner
 from app.models.notice import HouseholdNotice
 from app.schemas.notice import NoticeCreate, NoticePatch, NoticeResponse
 
@@ -85,15 +85,8 @@ async def delete_notice(
     if not notice:
         raise HTTPException(status_code=404, detail="Notice not found")
 
-    # Check if user is author or household admin (household.created_by)
-    household_result = await db.execute(
-        select(Household).where(Household.id == household_id)
-    )
-    household = household_result.scalar_one_or_none()
-    is_admin = household and household.created_by == user_id
-
-    if notice.author_id != user_id and not is_admin:
-        raise HTTPException(status_code=403, detail="Only the author or household admin can delete this notice")
+    if notice.author_id != user_id and not await is_owner(db, household_id, user_id):
+        raise HTTPException(status_code=403, detail="Only the author or the household owner can delete this note")
 
     await db.delete(notice)
     await db.commit()

@@ -26,6 +26,8 @@ class HouseholdResponse(BaseModel):
     created_at: UtcDatetime
     created_by: str
     timezone: str
+    # The caller's own role in this household: "owner" or "member"
+    role: str = "member"
 
     model_config = {"from_attributes": True}
 
@@ -40,6 +42,8 @@ class HouseholdUpdate(BaseModel):
 class InviteResponse(BaseModel):
     code: str
     expires_at: UtcDatetime
+    created_at: UtcDatetime | None = None
+    created_by: str | None = None
 
 
 class JoinRequest(BaseModel):
@@ -51,5 +55,11 @@ class MemberResponse(BaseModel):
     display_name: str
     first_name: str | None
     avatar_url: str | None
+    role: str = "member"
+    joined_at: UtcDatetime | None = None
 
     model_config = {"from_attributes": True}
+
+
+class TransferRequest(BaseModel):
+    user_id: str = Field(min_length=1, max_length=200)

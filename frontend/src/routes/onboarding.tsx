@@ -3,7 +3,7 @@ import { useAuth } from 'react-oidc-context'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useState } from 'react'
 import { Button, Card, Input } from '@/components/ui'
-import { useCreateHousehold, useHouseholds, useJoinHousehold } from '@/api/households'
+import { clearPendingInvite, pendingInvite, useCreateHousehold, useHouseholds, useJoinHousehold } from '@/api/households'
 import { useCurrentUser, useUpdateUser } from '@/api/user'
 
 export const Route = createFileRoute('/onboarding')({
@@ -15,6 +15,7 @@ function OnboardingPage() {
   const { data: households, isLoading: loadingHouseholds, isError, refetch } = useHouseholds()
   const { data: user, isLoading: loadingUser } = useCurrentUser()
   const [mode, setMode] = useState<'name' | 'choose' | 'create' | 'join'>('name')
+  const invited = pendingInvite() !== ''
 
   if (!auth.isAuthenticated) return <Navigate to="/login" />
   if (loadingHouseholds || loadingUser) return <LoadingScreen />
@@ -30,7 +31,9 @@ function OnboardingPage() {
   }
 
   // Skip name step if user already has a first name
-  const effectiveMode = mode === 'name' && user?.first_name ? 'choose' : mode
+  // ...and go straight to joining when they arrived through an invite link
+  const afterName = invited ? 'join' : 'choose'
+  const effectiveMode = mode === 'name' && user?.first_name ? afterName : mode
 
   return (
     <div className="min-h-dvh flex flex-col items-center justify-center px-6">
@@ -41,7 +44,7 @@ function OnboardingPage() {
       >
         <AnimatePresence mode="wait">
           {effectiveMode === 'name' && (
-            <FirstNameStep key="name" onComplete={() => setMode('choose')} />
+            <FirstNameStep key="name" onComplete={() => setMode(afterName)} />
           )}
           {effectiveMode === 'choose' && (
             <HouseholdStep key="choose" onSelect={setMode} />
@@ -168,9 +171,10 @@ function CreateHousehold({ onBack }: { onBack: () => void }) {
 }
 
 function JoinHousehold({ onBack }: { onBack: () => void }) {
-  const [code, setCode] = useState('')
+  const [code, setCode] = useState(pendingInvite)
   const [error, setError] = useState('')
   const joinMutation = useJoinHousehold()
+  const fromLink = pendingInvite() !== '' && code === pendingInvite()
   const navigate = useNavigate()
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -179,6 +183,7 @@ function JoinHousehold({ onBack }: { onBack: () => void }) {
     setError('')
     try {
       await joinMutation.mutateAsync(code.trim())
+      clearPendingInvite()
       navigate({ to: '/' })
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'Something went wrong. Please try again.')
@@ -193,9 +198,17 @@ function JoinHousehold({ onBack }: { onBack: () => void }) {
       onSubmit={handleSubmit}
       className="flex flex-col gap-4"
     >
+      {fromLink && (
+        <div>
+          <h1 className="text-3xl font-extrabold text-text mb-1">You're invited</h1>
+          <p className="text-text-muted">Join the household you were invited to.</p>
+        </div>
+      )}
       <Input
         label="Invite code"
-        placeholder="Paste your invite code"
+        placeholder="e.g. ABCDE-FGHJK"
+        autoCapitalize="characters"
+        autoComplete="off"
         value={code}
         onChange={(e) => setCode(e.target.value)}
         autoFocus

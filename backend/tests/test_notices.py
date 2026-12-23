@@ -30,7 +30,7 @@ async def db_session():
         session.add(User(id=USER_ID, email="jan@example.com", display_name="Jan"))
         session.add(User(id=OTHER_USER_ID, email="other@example.com", display_name="Other"))
         session.add(Household(id=HOUSEHOLD_ID, name="Home", created_by=USER_ID))
-        session.add(HouseholdMember(household_id=HOUSEHOLD_ID, user_id=USER_ID))
+        session.add(HouseholdMember(household_id=HOUSEHOLD_ID, user_id=USER_ID, role="owner"))
         session.add(HouseholdMember(household_id=HOUSEHOLD_ID, user_id=OTHER_USER_ID))
         await session.commit()
         yield session

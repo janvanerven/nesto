@@ -3,10 +3,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_user_id
 from app.database import get_db
-from app.schemas.household import HouseholdCreate, HouseholdUpdate, HouseholdResponse, InviteResponse, JoinRequest, MemberResponse
-from app.services.household_service import create_household, update_household, create_invite, join_household, list_user_households, list_household_members
+from app.schemas.household import HouseholdCreate, HouseholdUpdate, HouseholdResponse, InviteResponse, JoinRequest, MemberResponse, TransferRequest
+from app.services.household_service import (
+    create_household, create_invite, join_household, leave_household, list_household_members,
+    list_invites, list_user_households, remove_member, revoke_invite, transfer_ownership, update_household,
+)
 
 router = APIRouter(prefix="/api/households", tags=["households"])
+
+
+def _invite_response(inv) -> InviteResponse:
+    return InviteResponse(
+        code=inv.id, expires_at=inv.expires_at, created_at=inv.created_at, created_by=inv.created_by
+    )
 
 
 @router.get("", response_model=list[HouseholdResponse])
@@ -43,7 +52,55 @@ async def invite(
     db: AsyncSession = Depends(get_db),
 ):
     inv = await create_invite(db, household_id, user_id)
-    return InviteResponse(code=inv.id, expires_at=inv.expires_at)
+    return _invite_response(inv)
+
+
+@router.get("/{household_id}/invites", response_model=list[InviteResponse])
+async def invites(
+    household_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    return [_invite_response(inv) for inv in await list_invites(db, household_id, user_id)]
+
+
+@router.delete("/{household_id}/invites/{code}", status_code=204)
+async def revoke(
+    household_id: str,
+    code: str,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    await revoke_invite(db, household_id, user_id, code)
+
+
+@router.post("/{household_id}/leave", status_code=204)
+async def leave(
+    household_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    await leave_household(db, household_id, user_id)
+
+
+@router.post("/{household_id}/owner", status_code=204)
+async def transfer(
+    household_id: str,
+    body: TransferRequest,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    await transfer_ownership(db, household_id, user_id, body.user_id)
+
+
+@router.delete("/{household_id}/members/{member_id}", status_code=204)
+async def remove(
+    household_id: str,
+    member_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    await remove_member(db, household_id, user_id, member_id)
 
 
 @router.post("/join", response_model=HouseholdResponse)
