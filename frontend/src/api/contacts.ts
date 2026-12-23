@@ -96,6 +96,7 @@ function useContactMutation<TVars, TResult>(
 ) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silentError: true },
     mutationFn: fn,
     onSuccess: async () => {
       const refresh = Promise.all([

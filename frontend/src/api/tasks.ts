@@ -34,17 +34,18 @@ export interface TaskCreate {
   recurrence_end?: string
 }
 
+/** `null` clears a field; leaving it out keeps the stored value. */
 export interface TaskUpdate {
   title?: string
-  description?: string
+  description?: string | null
   status?: string
   priority?: number
-  assigned_to?: string
-  due_date?: string
-  category?: string
-  recurrence_rule?: string
+  assigned_to?: string | null
+  due_date?: string | null
+  category?: string | null
+  recurrence_rule?: string | null
   recurrence_interval?: number
-  recurrence_end?: string
+  recurrence_end?: string | null
 }
 
 export function useTasks(householdId: string, filters?: { status?: string; priority?: number; assigned_to?: string }) {

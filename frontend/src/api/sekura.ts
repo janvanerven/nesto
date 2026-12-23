@@ -58,6 +58,7 @@ export function useSekuraConnection() {
 export function useSaveSekuraKey() {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silentError: true },
     mutationFn: (apiKey: string) =>
       apiFetch<SekuraConnection>('/auth/me/sekura', {
         method: 'POST',
@@ -70,6 +71,7 @@ export function useSaveSekuraKey() {
 export function useDeleteSekuraKey() {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silentError: true },
     mutationFn: () => apiFetch<void>('/auth/me/sekura', { method: 'DELETE' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sekura', 'connection'] }),
   })
@@ -77,6 +79,7 @@ export function useDeleteSekuraKey() {
 
 export function useTestSekuraConnection() {
   return useMutation({
+    meta: { silentError: true },
     mutationFn: () => apiFetch<SekuraTestResult>('/auth/me/sekura/test', { method: 'POST' }),
   })
 }
@@ -105,6 +108,7 @@ export function useFolderTree(householdId: string) {
 export function useCreateFolder(householdId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silentError: true },
     mutationFn: ({ name, parentId }: { name: string; parentId?: string }) =>
       apiFetch<FolderItem>(`/households/${householdId}/documents/folders`, {
         method: 'POST',
@@ -120,6 +124,7 @@ export function useCreateFolder(householdId: string) {
 export function useRenameFolder(householdId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silentError: true },
     mutationFn: ({ folderId, name }: { folderId: string; name: string; parentId?: string }) =>
       apiFetch<FolderItem>(`/households/${householdId}/documents/folders/${folderId}`, {
         method: 'PUT',
@@ -135,6 +140,7 @@ export function useRenameFolder(householdId: string) {
 export function useDeleteFolder(householdId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silentError: true },
     mutationFn: ({ folderId }: { folderId: string; parentId?: string }) =>
       apiFetch<void>(`/households/${householdId}/documents/folders/${folderId}`, {
         method: 'DELETE',
@@ -159,6 +165,7 @@ export function useFile(householdId: string, fileId: string) {
 export function useUploadFile(householdId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silentError: true },
     mutationFn: async ({ file, folderId }: { file: File; folderId?: string }) => {
       const formData = new FormData()
       formData.append('file', file)
@@ -185,6 +192,7 @@ export function useUploadFile(householdId: string) {
 export function useRenameFile(householdId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silentError: true },
     mutationFn: ({ fileId, name }: { fileId: string; name: string; folderId?: string }) =>
       apiFetch<FileItem>(`/households/${householdId}/documents/files/${fileId}`, {
         method: 'PUT',
@@ -200,6 +208,7 @@ export function useRenameFile(householdId: string) {
 export function useDeleteFile(householdId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silentError: true },
     mutationFn: ({ fileId }: { fileId: string; folderId?: string }) =>
       apiFetch<void>(`/households/${householdId}/documents/files/${fileId}`, { method: 'DELETE' }),
     onSuccess: (_data, { folderId }) => {

@@ -43,7 +43,8 @@ export default defineConfig({
     port: 5173,
     allowedHosts: ['localhost', 'nestodev.intrareto.com'],
     proxy: {
-      '/api': 'http://backend:8000',
+      // Docker service name by default; set API_PROXY_TARGET to run outside Docker
+      '/api': process.env.API_PROXY_TARGET || 'http://backend:8000',
     },
   },
 })

@@ -71,11 +71,11 @@ export function EditReminderSheet({
     const update: TaskUpdate & { taskId: string } = {
       taskId: task.id,
       title: title.trim(),
-      description: description.trim() || undefined,
+      description: description.trim() || null,
       priority,
-      assigned_to: assignedTo ?? undefined,
-      due_date: dueDate ?? undefined,
-      recurrence_rule: dueDate && recurrence ? recurrence : undefined,
+      assigned_to: assignedTo ?? null,
+      due_date: dueDate ?? null,
+      recurrence_rule: dueDate && recurrence ? recurrence : null,
       recurrence_interval: dueDate && recurrence ? recurrenceInterval : undefined,
     }
 

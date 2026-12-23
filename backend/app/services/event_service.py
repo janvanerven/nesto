@@ -24,6 +24,8 @@ _UPDATABLE_FIELDS = {
     "title", "description", "start_time", "end_time", "all_day",
     "assigned_to", "recurrence_rule", "recurrence_interval", "recurrence_end",
 }
+# An explicit null for these is ignored rather than written (they are NOT NULL)
+_NOT_NULLABLE = {"title", "start_time", "end_time", "all_day", "recurrence_interval"}
 
 
 async def list_events(
@@ -78,7 +80,10 @@ async def update_event(db: AsyncSession, event_id: str, household_id: str, data:
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
 
-    updates = data.model_dump(exclude_unset=True)
+    updates = {
+        k: v for k, v in data.model_dump(exclude_unset=True).items()
+        if not (v is None and k in _NOT_NULLABLE)
+    }
 
     if updates.get("assigned_to") is not None:
         await _verify_household_member(db, household_id, updates["assigned_to"])

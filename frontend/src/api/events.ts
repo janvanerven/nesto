@@ -31,13 +31,14 @@ export interface EventCreate {
   recurrence_end?: string
 }
 
+/** `null` clears a field; leaving it out keeps the stored value. */
 export interface EventUpdate {
   title?: string
-  description?: string
+  description?: string | null
   start_time?: string
   end_time?: string
   all_day?: boolean
-  assigned_to?: string
+  assigned_to?: string | null
   recurrence_rule?: string | null
   recurrence_interval?: number
   recurrence_end?: string | null

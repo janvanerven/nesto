@@ -123,8 +123,13 @@ function ListDetailContent({
   function handleAddItem(e: React.FormEvent) {
     e.preventDefault()
     if (!newItemName.trim()) return
-    createItemMutation.mutate({ name: newItemName.trim() })
+    const name = newItemName.trim()
     setNewItemName('')
+    createItemMutation.mutate(
+      { name },
+      // Put the text back if it didn't save, unless the user already typed more
+      { onError: () => setNewItemName((current) => current || name) },
+    )
   }
 
   async function handleComplete() {

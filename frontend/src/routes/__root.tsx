@@ -1,8 +1,10 @@
-import { createRootRoute, Outlet, useLocation } from '@tanstack/react-router'
+import { createRootRoute, Navigate, Outlet, useLocation } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { useEffect, useRef, useState } from 'react'
 import { setTokenGetter, setTokenRefresher, setSessionExpiredHandler } from '@/api/client'
 import { BottomNav } from '@/components/layout/bottom-nav'
+import { Toaster } from '@/components/ui'
+import { useHouseholds } from '@/api/households'
 import '@/stores/theme-store'
 
 function GlobalError({ error, reset }: { error: Error; reset: () => void }) {
@@ -28,7 +30,52 @@ export const Route = createRootRoute({
   errorComponent: GlobalError,
 })
 
-const SHELL_EXCLUDED = ['/login', '/callback']
+const SHELL_EXCLUDED = ['/login', '/callback', '/onboarding']
+
+function FullScreenLoading() {
+  return (
+    <div className="min-h-[60dvh] flex items-center justify-center">
+      <div className="text-primary text-xl font-bold animate-pulse">Loading...</div>
+    </div>
+  )
+}
+
+/**
+ * The single place that decides "does this user have a household yet?".
+ *
+ * Pages below it can rely on the households query being loaded. Only a
+ * successful, empty answer sends someone to onboarding: while the request is
+ * still loading we wait, and if it failed we say so. Treating "not loaded" as
+ * "no household" used to bounce every reload and deep link back to Home, and
+ * showed onboarding to existing users whenever the request failed.
+ */
+function HouseholdGate() {
+  const { data: households, isError, isFetching, refetch } = useHouseholds()
+
+  if (households) {
+    return households.length > 0 ? <Outlet /> : <Navigate to="/onboarding" />
+  }
+  if (isError) {
+    return (
+      <div className="min-h-[60dvh] flex items-center justify-center p-6">
+        <div className="text-center max-w-sm">
+          <h1 className="text-xl font-bold text-text mb-2">Can't reach Nesto</h1>
+          <p className="text-sm text-text-muted mb-6">
+            Your household couldn't be loaded. Check your connection and try again.
+          </p>
+          <button
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="px-6 py-2.5 rounded-xl bg-primary text-white font-medium text-sm disabled:opacity-60"
+          >
+            {isFetching ? 'Trying...' : 'Try again'}
+          </button>
+        </div>
+      </div>
+    )
+  }
+  return <FullScreenLoading />
+}
 
 function RootComponent() {
   const auth = useAuth()
@@ -87,15 +134,21 @@ function RootComponent() {
   const showShell = !SHELL_EXCLUDED.includes(location.pathname) && auth.isAuthenticated
 
   if (!showShell) {
-    return <Outlet />
+    return (
+      <>
+        <Outlet />
+        <Toaster />
+      </>
+    )
   }
 
   return (
     <div className="min-h-dvh bg-background pb-20">
       <main className="max-w-lg mx-auto px-4 pt-4">
-        <Outlet />
+        <HouseholdGate />
       </main>
       <BottomNav />
+      <Toaster />
     </div>
   )
 }

@@ -26,6 +26,8 @@ _UPDATABLE_FIELDS = {
     "title", "description", "status", "priority", "assigned_to", "due_date",
     "category", "recurrence_rule", "recurrence_interval", "recurrence_end",
 }
+# An explicit null for these is ignored rather than written (they are NOT NULL)
+_NOT_NULLABLE = {"title", "status", "priority", "recurrence_interval"}
 
 
 def _advance_due_date(current_due: date, rule: str, interval: int) -> date:
@@ -92,7 +94,10 @@ async def update_task(db: AsyncSession, task_id: str, household_id: str, data: T
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
 
-    updates = data.model_dump(exclude_unset=True)
+    updates = {
+        k: v for k, v in data.model_dump(exclude_unset=True).items()
+        if not (v is None and k in _NOT_NULLABLE)
+    }
 
     if updates.get("assigned_to") is not None:
         await _verify_household_member(db, household_id, updates["assigned_to"])

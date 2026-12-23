@@ -1,4 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion'
+import { afterSubmit } from '@/utils/submit'
 import { useRef, useState } from 'react'
 import { Button, Input } from '@/components/ui'
 import type { LoyaltyCardCreate } from '@/api/cards'
@@ -8,7 +9,7 @@ import { useScrollLock } from '@/utils/use-scroll-lock'
 interface CreateCardSheetProps {
   open: boolean
   onClose: () => void
-  onSubmit: (card: LoyaltyCardCreate) => void
+  onSubmit: (card: LoyaltyCardCreate) => void | Promise<unknown>
   isPending: boolean
 }
 
@@ -24,16 +25,18 @@ export function CreateCardSheet({ open, onClose, onSubmit, isPending }: CreateCa
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!storeName.trim() || !barcodeNumber.trim()) return
-    onSubmit({
+    const result = onSubmit({
       store_name: storeName.trim(),
       barcode_number: barcodeNumber.trim(),
       barcode_format: barcodeFormat,
       color,
     })
-    setStoreName('')
-    setBarcodeNumber('')
-    setBarcodeFormat('code128')
-    setColor(COLORS[0])
+    afterSubmit(result, () => {
+      setStoreName('')
+      setBarcodeNumber('')
+      setBarcodeFormat('code128')
+      setColor(COLORS[0])
+    })
   }
 
   return (

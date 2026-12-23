@@ -104,11 +104,11 @@ export function EditEventSheet({
     const update: EventUpdate & { eventId: string } = {
       eventId: event.id,
       title: title.trim(),
-      description: description.trim() || undefined,
+      description: description.trim() || null,
       start_time,
       end_time,
       all_day: allDay,
-      assigned_to: assignedTo ?? undefined,
+      assigned_to: assignedTo ?? null,
       recurrence_rule: recurrence,
       recurrence_interval: recurrence ? recurrenceInterval : undefined,
     }
