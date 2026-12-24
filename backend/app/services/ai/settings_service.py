@@ -9,8 +9,8 @@ from app.services import crypto_service
 from app.services.ai import openrouter
 from app.services.ai.models import CURATED_MODELS, DEFAULT_MODEL_ID, is_valid_model
 
-_NOT_SET_UP = "Assistant isn't set up. Add an OpenRouter key in Settings."
-_RE_ENTER = "Assistant key needs to be re-entered in Settings"
+_NOT_SET_UP = "Reading recipes isn't set up. Add an OpenRouter key in Settings."
+_RE_ENTER = "The OpenRouter key needs to be re-entered in Settings"
 
 
 def _models() -> list[AiModelOption]:

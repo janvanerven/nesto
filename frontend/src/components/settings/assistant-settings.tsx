@@ -84,11 +84,10 @@ export function AssistantSettings({ householdId }: { householdId: string }) {
 
   return (
     <div>
-      {celesteOrigin && (
-        <p className="text-sm text-text-muted mb-3">
-          Conversations with Céleste run in Céleste itself. The key below is only for reading recipes.
-        </p>
-      )}
+      <p className="text-sm text-text-muted mb-3">
+        Nesto reads the ingredients out of a recipe page with a language model on your own OpenRouter account.
+        {celesteOrigin && ' Conversations with Céleste run in Céleste itself, with her own settings.'}
+      </p>
 
       {settings.has_key ? (
         <div className="flex items-center gap-2 mb-3">
@@ -96,11 +95,7 @@ export function AssistantSettings({ householdId }: { householdId: string }) {
           <p className="text-sm text-text">Key set · {settings.label}</p>
         </div>
       ) : (
-        !celesteOrigin && (
-          <p className="text-sm text-text-muted mb-3">
-            Add an OpenRouter API key to enable the household assistant.
-          </p>
-        )
+        <p className="text-sm text-text-muted mb-3">Add an OpenRouter API key to read recipes.</p>
       )}
 
       <div className="mb-3">

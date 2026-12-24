@@ -7,27 +7,14 @@ from app.schemas.assistant import (
     AiKeyTestResult,
     AiSettingsUpdate,
     AiSettingsView,
-    AssistantRequest,
-    AssistantResponse,
 )
-from app.services.ai import openrouter, rate_limit
-from app.services.ai.assistant import run_assistant
+from app.services.ai import openrouter
 from app.services.ai import settings_service as svc
 from app.services.household_service import get_household
 
-router = APIRouter(prefix="/api/households/{household_id}/assistant", tags=["assistant"])
-
-
-@router.post("", response_model=AssistantResponse)
-async def ask_assistant(
-    household_id: str,
-    body: AssistantRequest,
-    user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
-):
-    await get_household(db, household_id, user_id)
-    rate_limit.check_and_count(household_id, user_id)  # once per user turn
-    return await run_assistant(db, household_id, user_id, body)
+# The household's OpenRouter key and model, used to read recipes. The path still says
+# "assistant": Nesto had one of its own until Céleste took that over.
+router = APIRouter(prefix="/api/households/{household_id}/assistant", tags=["ai-settings"])
 
 
 @router.get("/settings", response_model=AiSettingsView)

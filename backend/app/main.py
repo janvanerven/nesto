@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import async_session
 from app.logging_config import configure_logging
+from app.services import avizo
 from app.services.live import LiveUpdatesMiddleware
 from app.routers import assistant, auth, birthdays, calendar_sync, comments, contacts, documents, events, households, inbox, loyalty_cards, modules, notices, push, shopping_lists, tasks
 
@@ -116,6 +117,9 @@ async def lifespan(app: FastAPI):
         )
         logger.info("Sekura integration enabled: %s", settings.sekura_url)
 
+    # Not awaited: Avizo being away must not hold up the start
+    avizo_task = asyncio.create_task(avizo.describe())
+
     digest_task = asyncio.create_task(_digest_scheduler_loop())
     sync_task = asyncio.create_task(_calendar_sync_loop())
     reminder_task = asyncio.create_task(_reminder_scheduler_loop())
@@ -124,6 +128,7 @@ async def lifespan(app: FastAPI):
     logger.info("Calendar sync scheduler started (every 5 minutes)")
     logger.info("Reminder scheduler started (every 15 minutes)")
     yield
+    avizo_task.cancel()
     digest_task.cancel()
     sync_task.cancel()
     reminder_task.cancel()

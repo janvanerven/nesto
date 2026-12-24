@@ -23,7 +23,7 @@ def check_and_count(household_id: str, user_id: str) -> None:
     if d_day != day:
         d_count = 0
     if d_count >= DAILY_LIMIT:
-        raise HTTPException(429, "The assistant has reached today's limit for this household. Try again tomorrow.")
+        raise HTTPException(429, "Reading recipes has reached today's limit for this household. Try again tomorrow.")
 
     stamps = _bursts.setdefault(user_id, deque())
     while stamps and now - stamps[0] >= BURST_WINDOW_SECONDS:

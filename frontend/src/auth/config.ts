@@ -14,13 +14,13 @@ export const oidcConfig = {
 }
 
 /**
- * The origin of a usable address for Céleste, or '' when it is not one: https and
- * a plain host name, no path. The two container start scripts,
- * docker-entrypoint.sh and nginx/40-celeste-frame.sh, take only such an https
- * origin. This takes the same and, for development (VITE_CELESTE_URL), http on
- * this machine.
+ * The origin of a usable address for a service shown in a frame (Céleste, Avizo),
+ * or '' when it is not one: https and a plain host name, no path. The two
+ * container start scripts, docker-entrypoint.sh and nginx/40-frame-src.sh, take
+ * only such an https origin. This takes the same and, for development
+ * (VITE_CELESTE_URL, VITE_AVIZO_URL), http on this machine.
  */
-function celesteOriginOf(address: string): string {
+function frameOriginOf(address: string): string {
   const label = '[a-z0-9]([a-z0-9-]*[a-z0-9])?'
   const allowed = new RegExp(
     String.raw`^(https://${label}(\.${label})*|http://(localhost|127\.0\.0\.1))(:[1-9][0-9]{0,4})?/?$`,
@@ -34,8 +34,11 @@ function celesteOriginOf(address: string): string {
   }
 }
 
-/** Where the separate Céleste service runs. Empty: Nesto shows its own assistant box. */
-export const celesteOrigin: string = celesteOriginOf(cfg.CELESTE_URL || import.meta.env.VITE_CELESTE_URL || '')
+/** Where the separate Céleste service runs. Empty: no assistant. */
+export const celesteOrigin: string = frameOriginOf(cfg.CELESTE_URL || import.meta.env.VITE_CELESTE_URL || '')
+
+/** Where Avizo, the shared notification center, runs. Empty: the bell opens Nesto's own inbox. */
+export const avizoOrigin: string = frameOriginOf(cfg.AVIZO_URL || import.meta.env.VITE_AVIZO_URL || '')
 
 export const vapidPublicKey: string =
   cfg.VAPID_PUBLIC_KEY || import.meta.env.VITE_VAPID_PUBLIC_KEY || ''

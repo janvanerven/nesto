@@ -42,8 +42,6 @@ def topic_for(method: str, path: str) -> tuple[str, str] | None:
     if not match or match.group(1) == "join":
         return None
     household_id, segment = match.group(1), match.group(2)
-    if segment == "assistant" and not path.rstrip("/").endswith("/settings"):
-        return None  # an assistant turn writes nothing
     topic = _TOPICS.get(segment)
     return (household_id, topic) if topic else None
 

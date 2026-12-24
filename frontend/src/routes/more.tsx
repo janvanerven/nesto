@@ -3,6 +3,8 @@ import { useAuth } from 'react-oidc-context'
 import { Cake, CircleDollarSign, ContactRound, CreditCard, Folder, Settings, Utensils, type LucideIcon } from 'lucide-react'
 import { Card } from '@/components/ui'
 import { useSekuraConnection } from '@/api/sekura'
+import { CelesteRow } from '@/components/assistant/celeste-panel'
+import { celesteOrigin } from '@/auth/config'
 
 export const Route = createFileRoute('/more')({
   component: MorePage,
@@ -45,6 +47,7 @@ function MorePage() {
   return (
     <div className="pb-4">
       <h1 className="text-2xl font-bold text-text mt-2 mb-4">More</h1>
+      {celesteOrigin && <CelesteRow className="mb-4" />}
       <div className="space-y-2">
         {items.map((item) => (
           <Link key={item.to} to={item.to}>

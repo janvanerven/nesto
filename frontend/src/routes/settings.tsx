@@ -3,7 +3,7 @@ import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { useCurrentUser, useIntegrations, useUpdateUser } from '@/api/user'
 import { deviceTimezone, useHouseholds, useUpdateHousehold } from '@/api/households'
-import { Avatar, Button, Card, Input, Mascot, Switch, Tabs } from '@/components/ui'
+import { Avatar, Button, Card, Input, Switch, Tabs } from '@/components/ui'
 import { InviteSection, MembersSection } from '@/components/settings/household-members'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { useThemeStore } from '@/stores/theme-store'
@@ -31,7 +31,7 @@ import {
 } from '@/api/push'
 import { AssistantSettings } from '@/components/settings/assistant-settings'
 import { PushPermissionSheet } from '@/components/settings/push-permission-sheet'
-import { Bell, CalendarSync, Folder, House, SunMoon, type LucideIcon } from 'lucide-react'
+import { Bell, CalendarSync, ChefHat, Folder, House, SunMoon, type LucideIcon } from 'lucide-react'
 
 export const Route = createFileRoute('/settings')({
   component: SettingsPage,
@@ -115,13 +115,10 @@ function SettingsPage() {
         <SekuraSection />
       </Card>
 
-      {/* Assistant */}
+      {/* The key Nesto reads recipes with */}
       {household && (
         <Card className="mb-4">
-          <div className="flex items-center gap-3 mb-3">
-            <Mascot who="celeste" size={38} />
-            <h2 className="text-base font-semibold text-text">Assistant</h2>
-          </div>
+          <SectionTitle icon={ChefHat}>Recipes</SectionTitle>
           <AssistantSettings householdId={household.id} />
         </Card>
       )}

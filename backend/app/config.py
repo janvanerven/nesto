@@ -28,6 +28,14 @@ class Settings(BaseSettings):
     vapid_private_key: str = ""
     vapid_public_key: str = ""
 
+    # Avizo, the notification center the household's apps share (optional).
+    # The key comes from registering Nesto under Systems in Avizo.
+    avizo_url: str = ""
+    avizo_key: str = ""
+    # Where people open Nesto in the browser, e.g. https://nesto.example.com.
+    # Empty: the first https origin in CORS_ORIGINS.
+    nesto_url: str = ""
+
     # CalDAV servers on the home network that calendar sync may connect to:
     # comma-separated host names and/or CIDR ranges, e.g. "nextcloud.lan,192.168.1.0/24".
     # Everything else must resolve to a public address.
@@ -41,6 +49,14 @@ class Settings(BaseSettings):
                 "SECRET_KEY must be set to a random string of at least 32 characters. "
                 "Generate one with: python -c \"import secrets; print(secrets.token_urlsafe(64))\""
             )
+        return v
+
+    @field_validator("avizo_url")
+    @classmethod
+    def validate_avizo_url(cls, v: str) -> str:
+        v = v.strip().rstrip("/")
+        if v and not v.startswith(("https://", "http://")):
+            raise ValueError("AVIZO_URL must be the address of Avizo, such as https://avizo.example.com")
         return v
 
     @field_validator("oidc_issuer_url")

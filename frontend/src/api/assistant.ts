@@ -1,33 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch, hasToken } from './client'
 
-export interface ChatMessage {
-  role: 'user' | 'assistant'
-  content: string
-}
-
-export type ProposalType = 'birthday' | 'task' | 'event' | 'list_items' | 'grocery_list'
-  | 'address'
-  | 'person'
-  | 'person_update'
-  | 'address_update'
-
-export interface Proposal {
-  id: string
-  type: ProposalType
-  summary: string
-  payload: Record<string, unknown>
-  list_id?: string | null
-  target_id?: string | null
-  replaces?: string | null
-}
-
-export interface AssistantResponse {
-  reply: string
-  assistant_content: string
-  proposals: Proposal[]
-}
-
+/** The household's OpenRouter key and model, used to read recipes. Conversations are Céleste's. */
 export interface AiModelOption {
   id: string
   label: string
@@ -48,20 +22,6 @@ export interface AiSettingsUpdate {
 export interface AiKeyTestResult {
   ok: boolean
   label: string
-}
-
-export function useAssistant(householdId: string) {
-  return useMutation({
-    meta: { silentError: true },
-    mutationFn: ({ messages }: { messages: ChatMessage[] }) =>
-      apiFetch<AssistantResponse>(`/households/${householdId}/assistant`, {
-        method: 'POST',
-        body: JSON.stringify({
-          messages,
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        }),
-      }),
-  })
 }
 
 export function useAiSettings(householdId: string) {

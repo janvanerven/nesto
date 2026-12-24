@@ -85,7 +85,6 @@ async def test_task_response_carries_the_series_anchor(client):
     ("PATCH", "/api/households/h1", ("h1", "households")),
     ("DELETE", "/api/households/h1/members/u2", ("h1", "households")),
     ("PUT", "/api/households/h1/assistant/settings", ("h1", "ai-settings")),
-    ("POST", "/api/households/h1/assistant", None),        # a chat turn writes nothing
     ("GET", "/api/households/h1/tasks", None),
     ("POST", "/api/households/join", None),
     ("POST", "/api/auth/me/sekura", None),
