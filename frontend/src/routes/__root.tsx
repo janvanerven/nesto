@@ -7,6 +7,8 @@ import { claimCacheFor } from '@/offline/query-client'
 import { useWarmCache } from '@/offline/warm-cache'
 import { BottomNav } from '@/components/layout/bottom-nav'
 import { Toaster } from '@/components/ui'
+import { CelesteSheet } from '@/components/assistant/celeste-panel'
+import { celesteOrigin } from '@/auth/config'
 import { deviceTimezone, useHouseholds, useUpdateHousehold } from '@/api/households'
 import { useLiveUpdates } from '@/live/use-live-updates'
 import '@/stores/theme-store'
@@ -191,6 +193,7 @@ function RootComponent() {
         <HouseholdGate />
       </main>
       <BottomNav />
+      {celesteOrigin && <CelesteSheet origin={celesteOrigin} />}
       <Toaster />
     </div>
   )

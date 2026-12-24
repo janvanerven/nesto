@@ -12,8 +12,10 @@ import { useShoppingLists } from '@/api/lists'
 import { useBirthdays, type Birthday } from '@/api/birthdays'
 import { useAiSettings } from '@/api/assistant'
 import { AssistantBox } from '@/components/assistant/assistant-box'
-import { CelestePanel } from '@/components/assistant/celeste-panel'
-import { celesteOrigin } from '@/auth/config'
+import { CelesteRow } from '@/components/assistant/celeste-panel'
+import { AvizoBell } from '@/components/notifications/avizo-bell'
+import { avizoOrigin, celesteOrigin } from '@/auth/config'
+import { useOnline } from '@/offline/offline-banner'
 import { Bell, Cake, Flame, Search } from 'lucide-react'
 import { Avatar, Card, EmptyState, Mascot, PriorityDot } from '@/components/ui'
 import { birthdayInYear, expandRecurrences } from '@/utils/recurrence'
@@ -35,6 +37,7 @@ function DashboardPage() {
   const { data: user } = useCurrentUser()
   const { data: households, isLoading: loadingHouseholds } = useHouseholds()
   const { data: inbox } = useInbox()
+  const online = useOnline()
 
   if (!auth.user) return <Navigate to="/login" />
   if (loadingHouseholds) {
@@ -68,23 +71,28 @@ function DashboardPage() {
           >
             <Search size={20} strokeWidth={1.75} aria-hidden="true" />
           </Link>
-          <Link
-            to="/inbox"
-            aria-label={unread ? `Inbox, ${unread} unread` : 'Inbox'}
-            className="relative w-10 h-10 rounded-lg flex items-center justify-center text-text-muted hover:bg-tint"
-          >
-            <Bell size={20} strokeWidth={1.75} aria-hidden="true" />
-            {!!unread && (
-              <span className="absolute top-1 right-1 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-primary text-on-primary text-[0.65rem] font-bold flex items-center justify-center">
-                {unread > 9 ? '9+' : unread}
-              </span>
-            )}
-          </Link>
+          {/* With Avizo, the bell is the household's shared one. Offline it can't load: then Nesto's own inbox, from this device. */}
+          {avizoOrigin && online ? (
+            <AvizoBell origin={avizoOrigin} />
+          ) : (
+            <Link
+              to="/inbox"
+              aria-label={unread ? `Inbox, ${unread} unread` : 'Inbox'}
+              className="relative w-10 h-10 rounded-lg flex items-center justify-center text-text-muted hover:bg-tint"
+            >
+              <Bell size={20} strokeWidth={1.75} aria-hidden="true" />
+              {!!unread && (
+                <span className="absolute top-1 right-1 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-primary text-on-primary text-[0.65rem] font-bold flex items-center justify-center">
+                  {unread > 9 ? '9+' : unread}
+                </span>
+              )}
+            </Link>
+          )}
           <Avatar name={user?.display_name || '?'} src={user?.avatar_url} />
         </div>
       </div>
 
-      {celesteOrigin ? <CelestePanel origin={celesteOrigin} /> : <DashboardAssistant householdId={household.id} />}
+      {celesteOrigin ? <CelesteRow className="mb-6" /> : <DashboardAssistant householdId={household.id} />}
 
       <div className="space-y-6">
         <PinnedNotes householdId={household.id} />

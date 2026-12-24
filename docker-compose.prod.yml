@@ -30,6 +30,7 @@ services:
       OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       CELESTE_URL: ${CELESTE_URL:-}
+      AVIZO_URL: ${AVIZO_URL:-}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
@@ -45,8 +46,9 @@ services:
   nginx:
     image: ghcr.io/janvanerven/nesto/nginx:${NESTO_VERSION:-latest}
     environment:
-      # The one address the browser may show in a frame; empty = none
+      # The only addresses the browser may show in a frame; empty = none
       CELESTE_URL: ${CELESTE_URL:-}
+      AVIZO_URL: ${AVIZO_URL:-}
     ports:
       # Plain HTTP. If the TLS proxy runs on this same host, set
       # NESTO_BIND=127.0.0.1 in .env so the port is not reachable from the network.

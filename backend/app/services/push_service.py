@@ -13,7 +13,7 @@ from app.database import async_session
 from app.models.household import HouseholdMember
 from app.models.notification import Notification
 from app.models.push_subscription import PushSubscription
-from app.services import live
+from app.services import avizo, live
 
 logger = logging.getLogger(__name__)
 
@@ -72,13 +72,17 @@ async def send_push_to_user(
     title: str,
     body: str,
     url: str,
+    priority: str = "normal",
 ) -> int:
     """Send a push notification to all subscriptions for a user.
 
-    Returns the number of successful sends. Deletes expired (410) subscriptions
-    automatically. Caller is responsible for committing the session.
+    Also keeps it in the inbox and, where Avizo is set up, sends it there with
+    ``priority`` (low, normal, high or urgent). Returns the number of successful
+    sends. Deletes expired (410) subscriptions automatically. Caller is
+    responsible for committing the session.
     """
     await _record_in_inbox(db, user_id, title, body, url)
+    avizo.notify_soon(user_id, title, body, url, priority)
     if not settings.vapid_private_key:
         return 0
 
@@ -136,11 +140,12 @@ async def send_push_to_users(
     title: str,
     body: str,
     url: str,
+    priority: str = "normal",
 ) -> int:
     """Send push notifications to multiple users. Returns total sends."""
     total = 0
     for user_id in user_ids:
-        total += await send_push_to_user(db, user_id, title, body, url)
+        total += await send_push_to_user(db, user_id, title, body, url, priority)
     return total
 
 
@@ -202,6 +207,7 @@ async def notify_household_new_notice(household_id: str, author_id: str, content
                 title="New notice",
                 body=f"{content_preview[:80]}{'…' if len(content_preview) > 80 else ''}",
                 url="/notices",
+                priority="low",
             )
             await db.commit()
             if sent:

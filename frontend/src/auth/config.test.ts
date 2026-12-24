@@ -39,3 +39,21 @@ describe('celesteOrigin', () => {
     'javascript:alert(1)',
   ])('refuses %j', async (address) => expect(await originFor(address)).toBe(''))
 })
+
+describe('avizoOrigin', () => {
+  async function avizoFor(address: string) {
+    vi.resetModules()
+    vi.stubGlobal('window', {
+      __NESTO_CONFIG__: { AVIZO_URL: address },
+      localStorage: {},
+      location: { origin: 'https://nesto.example.com' },
+    })
+    return (await import('./config')).avizoOrigin
+  }
+
+  it('takes an https origin', async () => expect(await avizoFor('https://avizo.example.com/')).toBe('https://avizo.example.com'))
+  it.each(['', 'http://avizo.example.com', 'https://avizo.example.com/widget', "https://avizo.example.com' *"])(
+    'refuses %j',
+    async (address) => expect(await avizoFor(address)).toBe(''),
+  )
+})

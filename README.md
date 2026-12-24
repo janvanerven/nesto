@@ -75,12 +75,44 @@ SMTP_FROM=nesto@example.com
 
 # Céleste, the household's assistant service (optional, see below)
 CELESTE_URL=
+
+# Avizo, the shared notification center (optional, see below)
+AVIZO_URL=
+AVIZO_KEY=
+NESTO_URL=
 ```
+
+#### Avizo (optional)
+
+[Avizo](https://github.com/janvanerven/avizo) is the notification center the household's apps
+share. With it set up, everything Nesto tells a person (a reminder that is due, an event about to
+start, a mention, a new note on the board) is also sent to them in Avizo, and the bell on Home
+becomes Avizo's: one place for the notifications of every app.
+
+1. In Avizo, sign in as an administrator, open **Systems** and register a system called Nesto.
+   Avizo shows its key once.
+2. Set `AVIZO_URL` (for example `https://avizo.example.com`) and `AVIZO_KEY` in `.env`, and
+   `NESTO_URL` to the address people use for Nesto in the browser.
+3. Restart. Nesto tells Avizo its name, address and icon by itself; the address is what lets it
+   show the bell.
+
+- Only the address in `AVIZO_URL`: `https`, no path. The frontend and nginx containers stop when
+  it is not valid. The key stays on the server and never reaches the browser.
+- Both must be `https` on the same site, such as `nesto.example.com` and `avizo.example.com`,
+  or the bell asks you to sign in however often you do.
+- People are found by the user ID of their sign-in. For the same person to have the same ID in
+  both apps, the two providers in Authentik must use the same *Subject mode*.
+- Reminders and events about to start are sent as `high` priority, mentions as `normal`, new
+  notes as `low`.
+- Nesto's own inbox and push notifications keep working. When Avizo doesn't answer, nothing is
+  lost: the notification is still in Nesto's inbox, which is also the bell you see offline.
 
 #### Céleste (optional)
 
 Set `CELESTE_URL` to the address of your Céleste service, for example
-`https://celeste.example.com`, and Home opens her page instead of Nesto's own assistant box.
+`https://celeste.example.com`, and Home and More open her page instead of Nesto's own assistant box.
+There she works with the agent she keeps for Nesto: it reads the household and proposes changes,
+and nothing changes without a yes. The conversation stays while you move between pages.
 Leave it empty and nothing changes.
 
 - Only the address: `https`, no path. The frontend and nginx containers stop with a message
@@ -195,7 +227,7 @@ frontend/
 
 nginx/
   nginx.conf           # Production reverse proxy config
-  40-celeste-frame.sh  # Run at container start: which page may be shown in a frame
+  40-frame-src.sh      # Run at container start: which pages may be shown in a frame
 ```
 
 ## API

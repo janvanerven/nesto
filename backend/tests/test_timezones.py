@@ -27,7 +27,7 @@ def outbox(monkeypatch):
     async def fake_email(to, subject, text, html=None):
         sent["email"].append({"to": to, "subject": subject, "text": text, "html": html})
 
-    async def fake_push(db, user_id, title, body, url):
+    async def fake_push(db, user_id, title, body, url, priority="normal"):
         sent["push"].append({"user_id": user_id, "title": title, "url": url})
         return 1
 

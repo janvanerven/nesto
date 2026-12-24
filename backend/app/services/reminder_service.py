@@ -50,7 +50,7 @@ async def _notify(db: AsyncSession, user: User, *, subject: str, body: str,
         except Exception:
             logger.exception("Failed to send reminder email: %s user=%s", what, user.id)
     try:
-        await send_push_to_user(db, user.id, title=push_title, body=push_body, url=url)
+        await send_push_to_user(db, user.id, title=push_title, body=push_body, url=url, priority="high")
         await db.commit()
     except Exception:
         logger.exception("Failed to send reminder push: %s user=%s", what, user.id)

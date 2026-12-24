@@ -30,7 +30,7 @@ registerRoute(
 /**
  * The saved page keeps the headers it was saved with, the Content-Security-Policy
  * among them, until a release changes index.html. A setting that changes the
- * policy (CELESTE_URL) would not reach a device before that. So after each page
+ * policy (CELESTE_URL, AVIZO_URL) would not reach a device before that. So after each page
  * load, look whether the server now sends another policy with the very same page,
  * and if so save that one for the next load.
  */
