@@ -20,7 +20,7 @@ const STORE_KEY = 'nesto-cache-v1'
 const OWNER_KEY = 'nesto-cache-owner'
 
 /** Never written to the device: secrets, and things that only work online. */
-const NOT_STORED = new Set(['sekura', 'ai-settings', 'feed-token', 'suggestions', 'integrations'])
+const NOT_STORED = new Set(['sekura', 'ai-settings', 'feed-token', 'suggestions', 'integrations', 'server-settings'])
 
 export const queryClient = new QueryClient({
   // Every failed write tells the user why, unless the caller opts out.

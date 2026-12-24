@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { celesteOrigin } from '@/auth/config'
+import { useCelesteOrigin } from '@/api/links'
 import { Button, Input } from '@/components/ui'
 import {
   useAiSettings,
@@ -18,6 +18,7 @@ export function AssistantSettings({ householdId }: { householdId: string }) {
   const deleteMutation = useDeleteAiSettings(householdId)
   const testMutation = useTestAiSettings(householdId)
   const modelId = useId()
+  const celesteOrigin = useCelesteOrigin()
   const [apiKey, setApiKey] = useState('')
   const [modelDraft, setModelDraft] = useState<string | null>(null)
   const [error, setError] = useState('')

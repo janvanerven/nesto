@@ -98,7 +98,7 @@ async def test_connecting_avizo_checks_saves_and_works_at_once(client, db_sessio
     from app.main import app
     app.dependency_overrides[decode_token] = lambda: {"sub": USER_ID}
     assert (await client.get("/api/auth/me/links")).json()["avizo_url"] == "https://avizo.example.com"
-    assert (await client.get("/api/frame-sources")).headers["x-frame-src"] == "https://avizo.example.com"
+    assert (await client.get("/api/page-policy")).headers["x-frame-src"] == "https://avizo.example.com"
 
     assert (await client.post("/api/settings/avizo/test")).json() == {"ok": True}
     assert json.loads(seen[-1].content)["to"] == {"users": [USER_ID]}
@@ -109,7 +109,7 @@ async def test_connecting_avizo_checks_saves_and_works_at_once(client, db_sessio
 
     assert (await client.delete("/api/settings/avizo")).json()["avizo"]["key_set"] is False
     assert not avizo.is_configured()
-    assert (await client.get("/api/frame-sources")).headers["x-frame-src"] == "'none'"
+    assert (await client.get("/api/page-policy")).headers["x-frame-src"] == "'none'"
     assert await db_session.get(ServerSetting, "avizo_key") is None
 
 
@@ -150,7 +150,7 @@ async def test_celeste_address_is_saved_and_served(client, monkeypatch):
     assert (await client.put("/api/settings/celeste", json={"url": "https://celeste.example.com/embed"})).status_code == 400
     assert (await client.put("/api/settings/celeste", json={"url": "https://celeste.example.com/"})).status_code == 200
     assert (await client.get("/api/auth/me/links")).json()["celeste_url"] == "https://celeste.example.com"
-    assert (await client.get("/api/frame-sources")).headers["x-frame-src"] == "https://celeste.example.com"
+    assert (await client.get("/api/page-policy")).headers["x-frame-src"] == "https://celeste.example.com"
 
     monkeypatch.setattr(settings, "celeste_url", "https://env-celeste.example.com")
     assert (await client.get("/api/auth/me/links")).json()["celeste_url"] == "https://env-celeste.example.com"
@@ -393,3 +393,9 @@ def test_public_address_comes_from_sign_in_unless_given(monkeypatch):
     monkeypatch.setattr(settings, "oidc_redirect_uri", "http://localhost:5173/callback")
     monkeypatch.setattr(settings, "cors_origins", ["http://localhost:5173"])
     assert server_settings.public_url() == ""
+
+
+async def test_page_policy_names_the_sign_in_provider(client, monkeypatch):
+    monkeypatch.setattr(settings, "oidc_issuer_url", "https://auth.example.com/application/o/nesto/")
+    headers = (await client.get("/api/page-policy")).headers
+    assert headers["x-connect-src"] == "https://auth.example.com" and headers["x-frame-src"] == "'none'"

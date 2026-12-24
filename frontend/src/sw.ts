@@ -30,7 +30,7 @@ registerRoute(
 /**
  * The saved page keeps the headers it was saved with, the Content-Security-Policy
  * among them, until a release changes index.html. A setting that changes the
- * policy (CELESTE_URL, AVIZO_URL) would not reach a device before that. So after each page
+ * policy (the address of Céleste or Avizo, in Settings) would not reach a device before that. So after each page
  * load, look whether the server now sends another policy with the very same page,
  * and if so save that one for the next load.
  */
@@ -45,6 +45,16 @@ async function refreshPageHeaders() {
   const [savedText, freshText] = await Promise.all([saved.text(), fresh.clone().text()])
   if (savedText === freshText) await cache.put(key, fresh)
 }
+
+// Settings asks for this right after an address changed, so one reload is enough
+self.addEventListener('message', (event) => {
+  if ((event.data as { type?: string } | null)?.type !== 'refresh-page-headers') return
+  event.waitUntil(
+    refreshPageHeaders()
+      .catch(() => undefined)
+      .then(() => event.ports[0]?.postMessage('done')),
+  )
+})
 
 // Sign-in settings written at container start: fresh when online, last known offline
 registerRoute(

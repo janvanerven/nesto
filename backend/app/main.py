@@ -197,16 +197,21 @@ app.include_router(calendar_sync.feed_token_router)
 app.include_router(calendar_sync.feed_router)
 
 
-@app.get("/api/frame-sources", status_code=204)
-async def frame_sources():
-    """For the nginx in front: what the app may show in a frame right now.
+@app.get("/api/page-policy", status_code=204)
+async def page_policy():
+    """For the nginx in front: what the app's pages may reach right now.
 
     nginx asks this for every page it hands out and puts the answer in the
-    Content-Security-Policy, so connecting Céleste or Avizo on the Settings page
-    needs no restart of anything. Only origins that passed clean_origin get here.
+    Content-Security-Policy: where people sign in (the browser talks to the
+    provider itself) and what may be shown in a frame (Céleste, Avizo). So a
+    change on the Settings page needs no restart of anything. Only origins that
+    passed clean_origin get here.
     """
-    sources = " ".join(server_settings.frame_sources()) or "'none'"
-    return Response(status_code=204, headers={"X-Frame-Src": sources, "Cache-Control": "no-store"})
+    return Response(status_code=204, headers={
+        "X-Connect-Src": " ".join(server_settings.connect_sources()),
+        "X-Frame-Src": " ".join(server_settings.frame_sources()) or "'none'",
+        "Cache-Control": "no-store",
+    })
 
 
 @app.get("/api/health")

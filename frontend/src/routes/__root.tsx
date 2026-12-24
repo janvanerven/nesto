@@ -8,7 +8,7 @@ import { useWarmCache } from '@/offline/warm-cache'
 import { BottomNav } from '@/components/layout/bottom-nav'
 import { Toaster } from '@/components/ui'
 import { CelesteSheet } from '@/components/assistant/celeste-panel'
-import { celesteOrigin } from '@/auth/config'
+import { useCelesteOrigin } from '@/api/links'
 import { deviceTimezone, useHouseholds, useUpdateHousehold } from '@/api/households'
 import { useLiveUpdates } from '@/live/use-live-updates'
 import '@/stores/theme-store'
@@ -111,6 +111,7 @@ function HouseholdGate() {
 
 function RootComponent() {
   const auth = useAuth()
+  const celesteOrigin = useCelesteOrigin()
   const location = useLocation()
   const [isRenewing, setIsRenewing] = useState(false)
   const renewAttempted = useRef(false)

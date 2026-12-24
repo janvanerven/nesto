@@ -12,7 +12,7 @@ import { useShoppingLists } from '@/api/lists'
 import { useBirthdays, type Birthday } from '@/api/birthdays'
 import { CelesteRow } from '@/components/assistant/celeste-panel'
 import { AvizoBell } from '@/components/notifications/avizo-bell'
-import { avizoOrigin, celesteOrigin } from '@/auth/config'
+import { useAvizoOrigin, useCelesteOrigin } from '@/api/links'
 import { useOnline } from '@/offline/offline-banner'
 import { Bell, Cake, Flame, Search } from 'lucide-react'
 import { Avatar, Card, EmptyState, Mascot, PriorityDot } from '@/components/ui'
@@ -36,6 +36,8 @@ function DashboardPage() {
   const { data: households, isLoading: loadingHouseholds } = useHouseholds()
   const { data: inbox } = useInbox()
   const online = useOnline()
+  const avizoOrigin = useAvizoOrigin()
+  const celesteOrigin = useCelesteOrigin()
 
   if (!auth.user) return <Navigate to="/login" />
   if (loadingHouseholds) {

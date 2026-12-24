@@ -4,7 +4,7 @@ import { Cake, CircleDollarSign, ContactRound, CreditCard, Folder, Settings, Ute
 import { Card } from '@/components/ui'
 import { useSekuraConnection } from '@/api/sekura'
 import { CelesteRow } from '@/components/assistant/celeste-panel'
-import { celesteOrigin } from '@/auth/config'
+import { useCelesteOrigin } from '@/api/links'
 
 export const Route = createFileRoute('/more')({
   component: MorePage,
@@ -29,6 +29,7 @@ const allItems: MoreItem[] = [
 
 function MorePage() {
   const auth = useAuth()
+  const celesteOrigin = useCelesteOrigin()
   // Prefetch connection status on mount — avoids flash of Documents item
   const { data: connection, isLoading: connectionLoading } = useSekuraConnection()
 

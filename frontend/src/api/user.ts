@@ -42,6 +42,8 @@ export interface Integrations {
   push: boolean
   /** A Sekura server is configured. */
   documents: boolean
+  /** This person may change the settings of Nesto as a whole. */
+  admin: boolean
 }
 
 export function useIntegrations() {

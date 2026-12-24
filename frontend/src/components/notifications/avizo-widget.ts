@@ -8,9 +8,9 @@
  * session does the work. Avizo hears the colours around the button and Nesto's
  * address, nothing else. Nesto hears a count, a height and "close".
  *
- * Needs `frame-src <Avizo>` in the Content-Security-Policy (nginx writes it from
- * AVIZO_URL), and Nesto registered in Avizo with its address, which the backend
- * does at start.
+ * Needs `frame-src <Avizo>` in the Content-Security-Policy (nginx asks the
+ * backend for it), and Nesto registered in Avizo with its address, which the
+ * backend does at start and when Avizo is connected in Settings.
  */
 export type ColourMode = 'light' | 'dark'
 

@@ -278,6 +278,12 @@ def public_url() -> str:
     return ""
 
 
+def connect_sources() -> list[str]:
+    """Origins the app's pages talk to besides Nesto itself: the sign-in provider."""
+    origin = clean_origin(urlsplit(settings.oidc_issuer_url)._replace(path="", query="", fragment="").geturl())
+    return [origin] if origin else []
+
+
 def frame_sources() -> list[str]:
     """The only origins the app may show in a frame: Céleste's page and Avizo's bell."""
     found = []
