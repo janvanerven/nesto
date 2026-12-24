@@ -34,7 +34,7 @@ function frameOriginOf(address: string): string {
   }
 }
 
-/** Where the separate Céleste service runs. Empty: Nesto shows its own assistant box. */
+/** Where the separate Céleste service runs. Empty: no assistant. */
 export const celesteOrigin: string = frameOriginOf(cfg.CELESTE_URL || import.meta.env.VITE_CELESTE_URL || '')
 
 /** Where Avizo, the shared notification center, runs. Empty: the bell opens Nesto's own inbox. */

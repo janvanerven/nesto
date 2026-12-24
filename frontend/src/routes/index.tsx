@@ -10,8 +10,6 @@ import { CreateReminderSheet } from '@/components/tasks/create-task-sheet'
 import { useEvents } from '@/api/events'
 import { useShoppingLists } from '@/api/lists'
 import { useBirthdays, type Birthday } from '@/api/birthdays'
-import { useAiSettings } from '@/api/assistant'
-import { AssistantBox } from '@/components/assistant/assistant-box'
 import { CelesteRow } from '@/components/assistant/celeste-panel'
 import { AvizoBell } from '@/components/notifications/avizo-bell'
 import { avizoOrigin, celesteOrigin } from '@/auth/config'
@@ -92,7 +90,7 @@ function DashboardPage() {
         </div>
       </div>
 
-      {celesteOrigin ? <CelesteRow className="mb-6" /> : <DashboardAssistant householdId={household.id} />}
+      {celesteOrigin && <CelesteRow className="mb-6" />}
 
       <div className="space-y-6">
         <PinnedNotes householdId={household.id} />
@@ -116,12 +114,6 @@ function QuietHouse({ householdId }: { householdId: string }) {
       Nothing to do and nothing to buy. Add a reminder or a list when something comes up.
     </EmptyState>
   )
-}
-
-function DashboardAssistant({ householdId }: { householdId: string }) {
-  const { data: aiSettings } = useAiSettings(householdId)
-  if (!aiSettings?.has_key) return null
-  return <AssistantBox householdId={householdId} />
 }
 
 function PinnedNotes({ householdId }: { householdId: string }) {

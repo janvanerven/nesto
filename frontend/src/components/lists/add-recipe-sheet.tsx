@@ -85,7 +85,7 @@ export function AddRecipeSheet({ open, onClose, householdId, listId, aiEnabled, 
 
       {!aiEnabled ? (
         <div className="flex flex-col gap-4 pb-4">
-          <p className="text-sm text-text-muted">Set up the assistant in Settings to read recipes</p>
+          <p className="text-sm text-text-muted">Add an OpenRouter key in Settings to read recipes</p>
           <Link
             to="/settings"
             onClick={handleClose}

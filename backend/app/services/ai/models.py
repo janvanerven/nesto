@@ -1,4 +1,4 @@
-"""Curated list of OpenRouter models the AI assistant may use.
+"""Curated list of OpenRouter models Nesto may use to read recipes.
 
 Every entry must support tool calling (verified against
 https://openrouter.ai/api/v1/models ``supported_parameters``). The first entry

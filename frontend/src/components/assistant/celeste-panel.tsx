@@ -27,7 +27,7 @@ export function CelesteRow({ className = '', children }: { readonly className?: 
 }
 
 /**
- * The page of the separate Céleste service, in place of Nesto's own assistant:
+ * The page of the separate Céleste service, the only assistant Nesto has:
  * there she works with the agent she keeps for Nesto, which reads the household
  * and proposes changes. Rendered once, at the root of the app, so every page can
  * open it. The frame is made on first open and then kept, so neither closing

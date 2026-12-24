@@ -13,7 +13,7 @@ Manage your household's reminders, calendar, and shopping lists — all in one p
 - **Contacts and birthdays** — Addresses, people and birthdays in one address book
 - **Loyalty cards** — Barcodes and QR codes for store cards
 - **Documents** — Browse and upload to a Sekura document vault
-- **Assistant** — Optional AI box that proposes reminders, events, list items and contacts (nothing is saved until you confirm)
+- **Assistant** — Optional: Céleste, a separate service, looks things up in the household and proposes reminders, events, list items and contacts (nothing changes without a yes). Nesto has no assistant of its own; it only reads recipes, with the household's OpenRouter key
 - **Notifications** — Email reminders and digests (SMTP), web push, in the household's own time zone
 - **Households** — One household per person, joined via single-use invite codes
 - **Dark mode** — System preference detection with manual override
@@ -110,7 +110,7 @@ becomes Avizo's: one place for the notifications of every app.
 #### Céleste (optional)
 
 Set `CELESTE_URL` to the address of your Céleste service, for example
-`https://celeste.example.com`, and Home and More open her page instead of Nesto's own assistant box.
+`https://celeste.example.com`, and Home and More open her page. Nesto has no assistant of its own: without this setting there is none.
 There she works with the agent she keeps for Nesto: it reads the household and proposes changes,
 and nothing changes without a yes. The conversation stays while you move between pages.
 Leave it empty and nothing changes.

@@ -37,7 +37,7 @@ function MealsContent({ householdId }: { householdId: string }) {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [shopFor, setShopFor] = useState<Meal | null>(null)
   const today = formatDateISO(new Date())
-  // Reading a recipe needs the assistant; do not offer it otherwise
+  // Reading a recipe needs the household's OpenRouter key; do not offer it otherwise
   const canShop = useAiSettings(householdId).data?.has_key ?? false
 
   const byDay = useMemo(() => {
