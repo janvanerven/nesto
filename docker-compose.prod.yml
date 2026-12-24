@@ -1,11 +1,18 @@
-# Production: prebuilt images, nginx on port 8080 (put a TLS proxy in front).
-# Set NESTO_VERSION in .env to pin a release (e.g. 1.4.0) instead of "latest".
+# Nesto. This file is all you need: "docker compose -f docker-compose.prod.yml up -d",
+# then open http://<server>:8080 (put a TLS proxy in front for everyday use).
+# Sign in with the backup code from "docker compose -f docker-compose.prod.yml logs backend".
+# Single sign-on and everything else is set in Nesto itself, under Settings.
+#
+# Optional, in a file named .env next to this one:
+#   NESTO_VERSION=1.16.0   pin a release instead of "latest"
+#   NESTO_BIND=127.0.0.1   when the TLS proxy runs on this same host
 services:
   backend:
     image: ghcr.io/janvanerven/nesto/backend:${NESTO_VERSION:-latest}
     volumes:
       - nesto-data:/app/data
-    env_file: .env
+    # No environment is needed. What may be set (LOG_LEVEL, and the variables an
+    # older setup had) is in .env.example.
     init: true
     stop_grace_period: 30s
     restart: unless-stopped
@@ -23,11 +30,6 @@ services:
 
   frontend:
     image: ghcr.io/janvanerven/nesto/frontend:${NESTO_VERSION:-latest}
-    # Only what the browser needs; never the whole .env (SECRET_KEY, SMTP password)
-    environment:
-      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL}
-      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID}
-      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
@@ -44,7 +46,7 @@ services:
     image: ghcr.io/janvanerven/nesto/nginx:${NESTO_VERSION:-latest}
     ports:
       # Plain HTTP. If the TLS proxy runs on this same host, set
-      # NESTO_BIND=127.0.0.1 in .env so the port is not reachable from the network.
+      # NESTO_BIND=127.0.0.1 so the port is not reachable from the network.
       - "${NESTO_BIND:-0.0.0.0}:8080:8080"
     depends_on:
       backend:

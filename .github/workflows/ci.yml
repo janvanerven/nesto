@@ -18,10 +18,7 @@ jobs:
     defaults:
       run:
         working-directory: ./backend
-    env:
-      SECRET_KEY: test-secret-key-for-ci-that-is-at-least-32-characters-long
-      OIDC_ISSUER_URL: https://auth.example.com
-      OIDC_CLIENT_ID: test-client
+    # No environment on purpose: Nesto has to start, migrate and be tested without any.
     steps:
       - uses: actions/checkout@v5
 

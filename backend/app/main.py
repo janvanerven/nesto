@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import httpx
 from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import OperationalError
 
 from app.config import secret_key, settings
 from app.database import async_session
@@ -114,16 +115,20 @@ async def lifespan(app: FastAPI):
     # The key first: without it nothing sealed can be read, and a data folder
     # that can't keep it must stop the start rather than lose data later.
     secret_key()
-    async with async_session() as db:
-        await server_settings.load(db)
-        adopted = await server_settings.adopt_environment(db)
-        if adopted:
-            logger.info(
-                "Taken over from the environment and saved: %s. These lines can now be removed from .env; "
-                "while they are there they win over what is set in Settings.", ", ".join(adopted),
-            )
-        if await server_settings.ensure_vapid_keys(db):
-            logger.info("Made the keys for push notifications")
+    try:
+        async with async_session() as db:
+            await server_settings.load(db)
+            adopted = await server_settings.adopt_environment(db)
+            if adopted:
+                logger.info(
+                    "Taken over from the environment and saved: %s. These can now be removed from the "
+                    "environment; while they are there they win over what is set in Settings.", ", ".join(adopted),
+                )
+            if await server_settings.ensure_vapid_keys(db):
+                logger.info("Made the keys for push notifications")
+    except OperationalError:
+        # A database that was never migrated (development): say so instead of a traceback
+        logger.error("The database has no server_settings table yet. Run: python -m alembic upgrade head")
     if not server_settings.sign_in().ready:
         logger.warning("Single sign-on is not set up yet. Sign in with the backup code below and set it up in Settings.")
     backup.announce()

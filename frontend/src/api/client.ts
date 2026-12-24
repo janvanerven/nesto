@@ -1,3 +1,5 @@
+import { oidcUserKey } from '@/auth/config'
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -24,42 +26,18 @@ export function setSessionExpiredHandler(handler: () => void) {
   onSessionExpired = handler
 }
 
-// Cache the discovered OIDC key so we avoid iterating all localStorage keys
-// on every apiFetch call. The key format is `oidc.user:{authority}:{client_id}`
-// and is stable for the lifetime of a session.
-let cachedOidcKey: string | null = null
-
 // Read user data directly from OIDC localStorage (source of truth,
-// always fresher than the React state closure)
+// always fresher than the React state closure). Only the entry of the provider
+// in use: one left behind by an earlier provider is nobody here.
 function getStoredOidcUser(): { access_token?: string; expires_at?: number } | null {
-  // Fast path: reuse the cached key
-  if (cachedOidcKey) {
-    const item = localStorage.getItem(cachedOidcKey)
-    if (item) {
-      try {
-        return JSON.parse(item)
-      } catch {
-        cachedOidcKey = null
-      }
-    } else {
-      // Key was removed (sign-out); clear the cache
-      cachedOidcKey = null
-    }
+  const key = oidcUserKey()
+  const item = key ? localStorage.getItem(key) : null
+  if (!item) return null
+  try {
+    return JSON.parse(item)
+  } catch {
+    return null
   }
-
-  // Slow path: scan once to find the key, then cache it
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i)
-    if (key?.startsWith('oidc.user:')) {
-      cachedOidcKey = key
-      try {
-        return JSON.parse(localStorage.getItem(key)!)
-      } catch {
-        return null
-      }
-    }
-  }
-  return null
 }
 
 // Get the freshest token: prefer sessionStorage over React state
@@ -115,7 +93,7 @@ const STATUS_MESSAGES: Record<number, string> = {
 // FastAPI validation errors (422) carry a list of {loc, msg}; others a string.
 // Proxy errors (HTML bodies) and HTTP/2 responses have neither, so fall back
 // to something readable rather than an empty message.
-function errorMessage(status: number, detail: unknown): string {
+export function errorMessage(status: number, detail: unknown): string {
   if (Array.isArray(detail) && detail[0]?.msg) {
     const field = [...(detail[0].loc ?? [])].reverse().find((p) => typeof p === 'string' && p !== 'body')
     const label = field ? `${field[0].toUpperCase()}${field.slice(1).replace(/_/g, ' ')}: ` : ''

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { AuthProvider } from '@/auth/provider'
+import { loadSignIn } from '@/auth/config'
 import { capturePendingInvite } from '@/api/households'
 import { onCacheRestored, persistOptions, queryClient } from '@/offline/query-client'
 import { routeTree } from './routeTree.gen'
@@ -38,7 +39,9 @@ declare module '@tanstack/react-router' {
   }
 }
 
-createRoot(document.getElementById('root')!).render(
+// How people sign in is asked of the server first: the sign-in page and every
+// request depend on it. A device that has been here before does not wait.
+void loadSignIn().then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions} onSuccess={onCacheRestored}>
       <AuthProvider>
@@ -46,4 +49,4 @@ createRoot(document.getElementById('root')!).render(
       </AuthProvider>
     </PersistQueryClientProvider>
   </StrictMode>,
-)
+))

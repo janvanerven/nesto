@@ -1,3 +1,5 @@
+# Development: backend on :8000 and the Vite dev server on :5173, both reloading.
+# No .env is needed. Sign in with the backup code from "docker compose logs backend".
 services:
   backend:
     build:
@@ -8,7 +10,9 @@ services:
       - nesto-data:/app/data
     ports:
       - "127.0.0.1:8000:8000"
-    env_file: .env
+    environment:
+      # API docs at /docs, SQL logging, and a sign-in provider on plain http is accepted
+      ENVIRONMENT: development
     restart: unless-stopped
 
   frontend:
@@ -19,10 +23,8 @@ services:
       - ./frontend/src:/app/src
       - ./frontend/index.html:/app/index.html
       - ./frontend/vite.config.ts:/app/vite.config.ts
-      - ./.env:/app/.env:ro
     ports:
       - "127.0.0.1:5173:5173"
-    env_file: .env
     depends_on:
       - backend
     restart: unless-stopped

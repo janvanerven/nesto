@@ -7,7 +7,6 @@ import {
   PrecacheController,
 } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
-import { NetworkFirst } from 'workbox-strategies'
 
 declare const self: ServiceWorkerGlobalScope
 
@@ -23,7 +22,7 @@ precacheAndRoute(self.__WB_MANIFEST)
 // shows the data it saved on this device. The API is never cached here.
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('/index.html'), {
-    denylist: [/^\/api\//, /^\/config\.js$/],
+    denylist: [/^\/api\//],
   }),
 )
 
@@ -55,22 +54,6 @@ self.addEventListener('message', (event) => {
       .then(() => event.ports[0]?.postMessage('done')),
   )
 })
-
-// Sign-in settings written at container start: fresh when online, last known offline
-registerRoute(
-  ({ url }) => url.origin === self.location.origin && url.pathname === '/config.js',
-  new NetworkFirst({
-    cacheName: 'nesto-config',
-    networkTimeoutSeconds: 3,
-    plugins: [
-      {
-        // Only ever keep the real thing, never an error page
-        cacheWillUpdate: async ({ response }) =>
-          response.ok && (response.headers.get('content-type') ?? '').includes('javascript') ? response : null,
-      },
-    ],
-  }),
-)
 
 // Take over as soon as a new version is installed instead of waiting for every
 // tab and the installed app to be closed. The page reloads itself once when

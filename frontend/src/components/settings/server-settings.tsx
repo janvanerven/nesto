@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { BellRing, CalendarCog, FolderCog, Mail, Sparkles, type LucideIcon } from 'lucide-react'
+import { BellRing, CalendarCog, FolderCog, KeyRound, Mail, Sparkles, type LucideIcon } from 'lucide-react'
 import { Button, Card, Input, Switch } from '@/components/ui'
 import { useIntegrations } from '@/api/user'
+import { restartWithNewSignIn } from '@/auth/config'
 import {
   reloadForNewAddresses,
   useConnectAvizo,
@@ -11,29 +12,43 @@ import {
   useSaveDigestHours,
   useSaveEmail,
   useSaveSekuraAddress,
+  useSaveSignIn,
+  useRemoveSignIn,
   useServerSettings,
   useTestAvizo,
   type ServerSettings as Settings,
 } from '@/api/server-settings'
 
 /**
- * The settings of Nesto as a whole: where Avizo, Céleste and Sekura are, the
- * mail server, the calendar servers at home. Shown only to the person who set
- * Nesto up (the owner of its first household). A value the server's
- * environment gives is shown but can't be changed here.
+ * The settings of Nesto as a whole: single sign-on, where Avizo, Céleste and
+ * Sekura are, the mail server, the calendar servers at home. Shown to the
+ * person who set Nesto up (the owner of its first household) on Settings, and
+ * to a set-up session (`setup`: signed in with the backup code) on /setup.
+ * A value the server's environment gives is shown but can't be changed here.
  */
-export function ServerSettings() {
+export function ServerSettings({ setup = false }: { setup?: boolean }) {
   const { data: integrations } = useIntegrations()
-  const { data: settings } = useServerSettings(!!integrations?.admin)
-  if (!integrations?.admin || !settings) return null
+  const allowed = setup || !!integrations?.admin
+  const { data: settings, isError } = useServerSettings(allowed)
+  if (!allowed) return null
+  if (!settings) {
+    return setup ? (
+      <p className="text-sm text-text-muted my-6">
+        {isError ? 'The settings could not be loaded. Check your connection and open this page again.' : 'Loading…'}
+      </p>
+    ) : null
+  }
 
   return (
     <section aria-labelledby="server-settings-title" className="mt-8 mb-4">
       <h2 id="server-settings-title" className="text-lg font-bold text-text">Nesto as a whole</h2>
       <p className="text-sm text-text-muted mt-1 mb-4">
-        These apply to everyone. Only you see them, as the owner of the household that set Nesto up.
+        {setup
+          ? 'These apply to everyone. Start with single sign-on: it is how people get in.'
+          : 'These apply to everyone. Only you see them, as the owner of the household that set Nesto up.'}
       </p>
-      <AvizoCard avizo={settings.avizo} />
+      <SignInCard signIn={settings.sign_in} setup={setup} />
+      <AvizoCard avizo={settings.avizo} setup={setup} />
       <CelesteCard celeste={settings.celeste} />
       <SekuraCard sekura={settings.sekura} />
       <EmailCard email={settings.email} digests={settings.digests} />
@@ -83,9 +98,127 @@ function Done({ text, reload }: { text: string; reload?: boolean }) {
 
 const message = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback)
 
+// --- Single sign-on -----------------------------------------------------------------
+
+function SignInCard({ signIn, setup }: { signIn: Settings['sign_in']; setup: boolean }) {
+  const save = useSaveSignIn()
+  const remove = useRemoveSignIn()
+  const isSet = !!signIn.issuer && !!signIn.client_id
+  const [publicUrl, setPublicUrl] = useState(signIn.public_url || window.location.origin)
+  const [issuer, setIssuer] = useState(signIn.issuer)
+  const [clientId, setClientId] = useState(signIn.client_id)
+  const [problem, setProblem] = useState('')
+  const [done, setDone] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const locked = signIn.from_env
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setProblem('')
+    setDone('')
+    if (!issuer.trim()) return setProblem("Enter the provider's address.")
+    if (!clientId.trim()) return setProblem('Enter the client ID the provider gave for Nesto.')
+    try {
+      await save.mutateAsync({ issuer: issuer.trim(), client_id: clientId.trim(), public_url: publicUrl.trim() })
+      if (setup) {
+        setDone('Saved. People can sign in now.')
+      } else {
+        // The person saving is signed in with the provider as it was
+        await restartWithNewSignIn()
+      }
+    } catch (e) {
+      setProblem(message(e, 'Not saved. Try again.'))
+    }
+  }
+
+  const takeAway = async () => {
+    setConfirming(false)
+    setProblem('')
+    setDone('')
+    try {
+      await remove.mutateAsync()
+      if (setup) {
+        setIssuer('')
+        setClientId('')
+        setDone('Single sign-on was removed. Only the backup code gets in now.')
+      } else {
+        await restartWithNewSignIn()
+      }
+    } catch (e) {
+      setProblem(message(e, 'Not removed. Try again.'))
+    }
+  }
+
+  return (
+    <Card className="mb-4">
+      <Title icon={KeyRound}>Single sign-on</Title>
+      <Intro>
+        People sign in to Nesto through your sign-in provider, such as Authentik. Make a provider there for
+        Nesto, of the public kind (no client secret), then enter its address and client ID here. The
+        provider must send people back to:
+        <span className="block font-mono text-xs break-all mt-1">
+          {(publicUrl.trim() || window.location.origin).replace(/\/+$/, '')}/callback
+        </span>
+      </Intro>
+      <form onSubmit={submit} className="space-y-3" noValidate>
+        <Input label="Nesto's address" type="url" inputMode="url" autoComplete="off" placeholder="https://nesto.example.com"
+          value={locked ? signIn.public_url : publicUrl} onChange={(e) => setPublicUrl(e.target.value)}
+          disabled={locked} className="disabled:opacity-60" />
+        <Input label="Provider's address" type="url" inputMode="url" autoComplete="off"
+          placeholder="https://auth.example.com/application/o/nesto/"
+          value={locked ? signIn.issuer : issuer} onChange={(e) => setIssuer(e.target.value)}
+          disabled={locked} className="disabled:opacity-60" />
+        <Input label="Client ID" autoComplete="off" autoCapitalize="none" spellCheck={false}
+          value={locked ? signIn.client_id : clientId} onChange={(e) => setClientId(e.target.value)}
+          disabled={locked} className="disabled:opacity-60" />
+        {!locked && (
+          <>
+            {isSet && (
+              <p className="text-xs text-text-muted">
+                Nesto knows people by the ID this provider gives them. With another provider, everyone arrives
+                as someone new, without their household.
+                {!setup && ' After saving you sign in again.'}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" type="submit" disabled={save.isPending}>
+                {save.isPending ? 'Checking…' : 'Save'}
+              </Button>
+              {isSet && (confirming ? (
+                <>
+                  <Button size="sm" variant="danger" type="button" onClick={takeAway} disabled={remove.isPending}>
+                    Remove single sign-on
+                  </Button>
+                  <Button size="sm" variant="ghost" type="button" onClick={() => setConfirming(false)}>Keep</Button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setConfirming(true)} className="text-xs text-error font-medium px-2">
+                  Remove
+                </button>
+              ))}
+            </div>
+            {confirming && (
+              <p className="text-xs text-text-muted">
+                Nobody can sign in until it is set up again. That takes the backup code from Nesto's log.
+              </p>
+            )}
+          </>
+        )}
+      </form>
+      <Problem text={problem} />
+      <Done text={done} />
+      {locked && <FromEnvironment />}
+      <p className="text-xs text-text-muted mt-3">
+        The backup code keeps working beside single sign-on. It is in Nesto's log, new after every start,
+        and opens only these settings.
+      </p>
+    </Card>
+  )
+}
+
 // --- Avizo --------------------------------------------------------------------
 
-function AvizoCard({ avizo }: { avizo: Settings['avizo'] }) {
+function AvizoCard({ avizo, setup }: { avizo: Settings['avizo']; setup: boolean }) {
   const connect = useConnectAvizo()
   const disconnect = useDisconnectAvizo()
   const test = useTestAvizo()
@@ -107,7 +240,7 @@ function AvizoCard({ avizo }: { avizo: Settings['avizo'] }) {
       await connect.mutateAsync({ url: url.trim(), key: key.trim() })
       setKey('')
       setEditing(false)
-      setDone({ text: 'Avizo is connected. Reload Nesto to see its bell on Home.', reload: true })
+      setDone(setup ? { text: 'Avizo is connected.' } : { text: 'Avizo is connected. Reload Nesto to see its bell on Home.', reload: true })
     } catch (e) {
       setProblem(message(e, 'Avizo was not connected. Try again.'))
     }
@@ -157,9 +290,11 @@ function AvizoCard({ avizo }: { avizo: Settings['avizo'] }) {
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2 mt-3">
-            <Button size="sm" variant="secondary" onClick={sendTest} disabled={test.isPending}>
-              {test.isPending ? 'Sending…' : 'Send a test'}
-            </Button>
+            {!setup && (
+              <Button size="sm" variant="secondary" onClick={sendTest} disabled={test.isPending}>
+                {test.isPending ? 'Sending…' : 'Send a test'}
+              </Button>
+            )}
             {!avizo.from_env && (
               <>
                 <Button size="sm" variant="ghost" onClick={() => { setEditing(true); setDone(null) }}>

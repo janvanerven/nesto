@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiFetch, hasToken } from './client'
+import { ApiError, apiFetch, errorMessage, hasToken } from './client'
+import { endSetupSession, inSetup, setupToken } from '@/auth/setup-session'
 
 /**
  * The settings of Nesto as a whole, for the person who set it up. A saved
@@ -8,6 +9,7 @@ import { apiFetch, hasToken } from './client'
  * but can't be changed here.
  */
 export interface ServerSettings {
+  sign_in: { issuer: string; client_id: string; public_url: string; from_env: boolean }
   avizo: { url: string; key_set: boolean; from_env: boolean; nesto_url: string }
   celeste: { url: string; from_env: boolean }
   sekura: { url: string; from_env: boolean }
@@ -34,13 +36,36 @@ export type EmailChange = {
   use_tls: boolean
 }
 
-const KEY = ['server-settings']
+/**
+ * Ask the settings routes. As the person signed in, or, on the set-up page, as
+ * the set-up session the backup code gave. That session ends by itself (after
+ * two hours, or when Nesto restarts): then it is back to the sign-in page.
+ */
+async function settingsFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (!inSetup()) return apiFetch<T>(path, options)
+  const response = await fetch(`/api${path}`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${setupToken()}` },
+  })
+  if (response.status === 401) {
+    endSetupSession()
+    window.location.assign('/login')
+    throw new ApiError(401, 'The set-up session is over. Sign in again.')
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new ApiError(response.status, errorMessage(response.status, body?.detail))
+  }
+  return response.json()
+}
+
+const key = () => ['server-settings', inSetup() ? 'setup' : 'person']
 
 export function useServerSettings(enabled: boolean) {
   return useQuery({
-    queryKey: KEY,
-    queryFn: () => apiFetch<ServerSettings>('/settings'),
-    enabled: enabled && hasToken(),
+    queryKey: key(),
+    queryFn: () => settingsFetch<ServerSettings>('/settings'),
+    enabled: enabled && (inSetup() || hasToken()),
   })
 }
 
@@ -51,18 +76,21 @@ function useChange<Input>(request: (input: Input) => Promise<ServerSettings>) {
     meta: { silentError: true },
     mutationFn: request,
     onSuccess: (settings) => {
-      qc.setQueryData(KEY, settings)
+      qc.setQueryData(key(), settings)
       for (const key of ['integrations', 'links', 'sekura']) void qc.invalidateQueries({ queryKey: [key] })
     },
   })
 }
 
 const put = (path: string) => (body: unknown) =>
-  apiFetch<ServerSettings>(`/settings/${path}`, { method: 'PUT', body: JSON.stringify(body) })
+  settingsFetch<ServerSettings>(`/settings/${path}`, { method: 'PUT', body: JSON.stringify(body) })
 
 export const useConnectAvizo = () => useChange<{ url: string; key: string }>(put('avizo'))
 export const useDisconnectAvizo = () =>
-  useChange<void>(() => apiFetch<ServerSettings>('/settings/avizo', { method: 'DELETE' }))
+  useChange<void>(() => settingsFetch<ServerSettings>('/settings/avizo', { method: 'DELETE' }))
+export const useSaveSignIn = () => useChange<{ issuer: string; client_id: string; public_url: string }>(put('sign-in'))
+export const useRemoveSignIn = () =>
+  useChange<void>(() => settingsFetch<ServerSettings>('/settings/sign-in', { method: 'DELETE' }))
 export const useSaveCeleste = () => useChange<{ url: string }>(put('celeste'))
 export const useSaveSekuraAddress = () => useChange<{ url: string }>(put('sekura'))
 export const useSaveEmail = () => useChange<EmailChange>(put('email'))
@@ -72,7 +100,7 @@ export const useSaveCalendarHosts = () => useChange<{ allowed_hosts: string }>(p
 export function useTestAvizo() {
   return useMutation({
     meta: { silentError: true },
-    mutationFn: () => apiFetch<{ ok: boolean }>('/settings/avizo/test', { method: 'POST' }),
+    mutationFn: () => settingsFetch<{ ok: boolean }>('/settings/avizo/test', { method: 'POST' }),
   })
 }
 

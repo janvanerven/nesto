@@ -31,73 +31,95 @@ Manage your household's reminders, calendar, and shopping lists — all in one p
 ## Prerequisites
 
 - Docker and Docker Compose
-- An [Authentik](https://goauthentik.io/) instance (or any OIDC provider)
+- For everyday use: an [Authentik](https://goauthentik.io/) instance (or any OIDC provider) for
+  people to sign in with
 
 ## Setup
 
-### 1. Configure Authentik
+Nesto needs no `.env` and no environment variables. One file, `docker-compose.prod.yml`, is
+enough; everything else is set in Nesto itself.
+
+### 1. Start
+
+```bash
+docker compose -f docker-compose.prod.yml up -d
+```
+
+This runs:
+- **backend** — FastAPI, with auto-migration on startup
+- **frontend** — the built app, served by nginx
+- **nginx** — reverse proxy on port 8080 with security headers (CSP, X-Frame-Options, etc.) and rate limiting
+- **backup** — daily verified SQLite backup with 7-day retention (see [Backups](#backups))
+
+### 2. Sign in with the backup code
+
+At every start the backend prints a backup code in its log:
+
+```bash
+docker compose -f docker-compose.prod.yml logs backend
+```
+
+Open Nesto, enter the code on the sign-in page, and you are on the set-up page.
+
+- The code is new after every start, works for 24 hours, and is never written anywhere but the
+  log. Five wrong tries from one address lock that address out for fifteen minutes.
+- It opens the settings of Nesto as a whole and nothing else. It is not a person: it can't see
+  or change anyone's household. Mind that whoever can change single sign-on decides who gets in,
+  so keep the log to yourself.
+- It keeps working beside single sign-on, and can't be switched off: it is the way back in when
+  the provider is down or its settings are wrong.
+
+### 3. Set up single sign-on
 
 Create an **OAuth2/OpenID Provider** in Authentik:
 
 1. Go to **Applications > Providers > Create** and choose **OAuth2/OpenID Provider**
-2. Set **Client type** to **Public** (the SPA uses PKCE, no client secret needed)
+2. Set **Client type** to **Public** (the app uses PKCE, no client secret needed)
 3. Set the **Redirect URI** to `https://your-nesto-domain.com/callback`
 4. Under **Advanced Protocol Settings**, ensure these scopes are included: `openid`, `email`, `profile`, `offline_access`
 5. Create an **Application** and link it to the provider
-6. Note down the **Client ID** and **Issuer URL** (found under the provider's OpenID Configuration URL, typically `https://auth.example.com/application/o/your-app/`)
 
-### 2. Configure environment
+Then, on Nesto's set-up page under **Single sign-on**, enter Nesto's own address, the provider's
+address (the issuer, typically `https://auth.example.com/application/o/your-app/`) and the client
+ID. Nesto asks the provider whether it answers there before it saves, so a typing mistake is not
+saved. From then on the sign-in page has a **Sign in** button.
 
-```bash
-cp .env.example .env
-```
+Nesto knows people by the ID the provider gives them. If you later point Nesto at another
+provider, everyone arrives as someone new, without their household.
 
-Edit `.env` with your values:
+### 4. Everything else
 
-```env
-# OIDC / Authentik (single provider, shared by backend + frontend)
-OIDC_ISSUER_URL=https://auth.example.com/application/o/nesto/
-OIDC_CLIENT_ID=your-client-id
-OIDC_REDIRECT_URI=https://nesto.example.com/callback
+The first person to make a household is the one who set Nesto up: the owner of that first
+household finds **Nesto as a whole** at the bottom of Settings (and it is all on the set-up page
+too). Nothing there needs a restart.
 
-# App
-SECRET_KEY=          # Generate with: python -c "import secrets; print(secrets.token_urlsafe(64))"
-DATABASE_URL=sqlite+aiosqlite:///./data/nesto.db
-CORS_ORIGINS=["https://nesto.example.com"]
-ENVIRONMENT=production
+| Setting | What it does |
+|---------|--------------|
+| Single sign-on | The provider people sign in with, and Nesto's own address |
+| Avizo | Address and key of the shared notification center (see below) |
+| Céleste | Address of the assistant service (see below) |
+| Sekura | Address of the document vault; each person then connects their own key |
+| Email | The mail server for reminders and digests, and the hours digests go out |
+| Calendar servers at home | CalDAV servers on the home network that calendar sync may connect to. Servers on the internet need no entry |
 
-# SMTP for email digests (optional)
-SMTP_HOST=smtp.example.com
-SMTP_PORT=587
-SMTP_USER=your-email@example.com
-SMTP_PASSWORD=your-smtp-password
-SMTP_FROM=nesto@example.com
-
-# Céleste, the household's assistant service (optional, see below)
-CELESTE_URL=
-
-# Avizo, the shared notification center (optional, see below)
-AVIZO_URL=
-AVIZO_KEY=
-NESTO_URL=
-```
+Nesto makes its own keys at first start: the key that seals stored credentials
+(`data/secret_key` in the data volume) and the keys for push notifications.
 
 #### Avizo (optional)
 
 [Avizo](https://github.com/janvanerven/avizo) is the notification center the household's apps
-share. With it set up, everything Nesto tells a person (a reminder that is due, an event about to
+share. With it connected, everything Nesto tells a person (a reminder that is due, an event about to
 start, a mention, a new note on the board) is also sent to them in Avizo, and the bell on Home
 becomes Avizo's: one place for the notifications of every app.
 
 1. In Avizo, sign in as an administrator, open **Systems** and register a system called Nesto.
    Avizo shows its key once.
-2. Set `AVIZO_URL` (for example `https://avizo.example.com`) and `AVIZO_KEY` in `.env`, and
-   `NESTO_URL` to the address people use for Nesto in the browser.
-3. Restart. Nesto tells Avizo its name, address and icon by itself; the address is what lets it
-   show the bell.
+2. In Nesto, under **Settings > Avizo**, paste Avizo's address (for example
+   `https://avizo.example.com`) and the key, and choose **Connect Avizo**. Nesto checks both with
+   Avizo and tells it its name, address and icon; the address is what lets it show the bell.
+3. **Send a test** sends you a notification through Avizo.
 
-- Only the address in `AVIZO_URL`: `https`, no path. The frontend and nginx containers stop when
-  it is not valid. The key stays on the server and never reaches the browser.
+- The key is sealed in the database and never reaches the browser.
 - Both must be `https` on the same site, such as `nesto.example.com` and `avizo.example.com`,
   or the bell asks you to sign in however often you do.
 - People are found by the user ID of their sign-in. For the same person to have the same ID in
@@ -109,42 +131,40 @@ becomes Avizo's: one place for the notifications of every app.
 
 #### Céleste (optional)
 
-Set `CELESTE_URL` to the address of your Céleste service, for example
+Under **Settings > Céleste**, enter the address of your Céleste service, for example
 `https://celeste.example.com`, and Home and More open her page. Nesto has no assistant of its own: without this setting there is none.
 There she works with the agent she keeps for Nesto: it reads the household and proposes changes,
 and nothing changes without a yes. The conversation stays while you move between pages.
-Leave it empty and nothing changes.
 
-- Only the address: `https`, no path. The frontend and nginx containers stop with a message
-  when it is not valid. (In development, `VITE_CELESTE_URL` may also be `http` on your own
-  machine.)
+- Only the address, no path.
 - Céleste must have `NESTO_URL` set to the address people use for Nesto in the browser.
 - Both must be `https` on the same site, such as `nesto.example.com` and `celeste.example.com`.
   Otherwise she can't sign anyone in inside Nesto.
 - Céleste answers only on the home network. Away from home, Nesto says she can't be reached.
-- After you change the setting, a device that already had Nesto open may need to load it twice.
+- After you change the address, reload Nesto (Settings offers a button). The page's security
+  policy names the addresses it may show in a frame, and is set when the page loads.
 
-### 3. Run
+### Coming from an older version
 
-**Development** (hot reload, ports 8000 + 5173):
+Older versions were set up with an `.env` file. Nothing breaks: a variable that is still given to
+the backend wins over what is saved, and Settings shows that setting as read-only ("Set in the
+environment").
 
-```bash
-docker compose up
-```
+1. Update the images **with the Compose file and `.env` you have** (`pull`, then `up -d`). At this
+   start Nesto copies what the environment holds into its own settings, `SECRET_KEY` included, and
+   lists what it took over in the backend's log.
+2. Replace your Compose file with the current `docker-compose.prod.yml`, which gives the
+   containers no environment, and remove everything from `.env` except `NESTO_VERSION` and
+   `NESTO_BIND` if you use them. Start again. Everything is now changed in Settings.
 
-**Production** (nginx on port 8080):
+Take the steps in this order. Started without `SECRET_KEY` before it was copied, Nesto would make
+a new key and could not read the stored CalDAV, Sekura and OpenRouter credentials until the old
+key is given once more. (If that happens: start once with the old `.env`; the key made in between
+is kept as `data/secret_key.previous`.)
 
-```bash
-docker compose -f docker-compose.prod.yml up -d
-```
+`.env.example` lists every variable Nesto still reads.
 
-The production setup runs:
-- **Backend** — FastAPI with auto-migration on startup
-- **Frontend** — Static build served by nginx
-- **nginx** — Reverse proxy on port 8080 with security headers (CSP, X-Frame-Options, etc.) and rate limiting
-- **backup** — Daily verified SQLite backup with 7-day retention (see [Backups](#backups))
-
-### 4. Reverse proxy (recommended)
+### Reverse proxy (recommended)
 
 In production, put nginx behind a reverse proxy that handles TLS. Example with an external nginx or Caddy:
 
@@ -187,8 +207,9 @@ ghcr.io/janvanerven/nesto/nginx
 
 The version comes from the `VERSION` file. To cut a release, bump it in the pull request: after the
 merge the images are published as `1.4.0`, `1.4` and `latest`, and the git tag `v1.4.0` is created
-for you. A merge that does not bump `VERSION` only moves `latest`. Set `NESTO_VERSION=1.4.0` in
-`.env` to pin production to a release instead of following `latest`.
+for you. A merge that does not bump `VERSION` only moves `latest`. Put `NESTO_VERSION=1.4.0` in a
+file named `.env` next to the Compose file to pin production to a release instead of following
+`latest`.
 
 ## Upgrading
 
@@ -207,7 +228,7 @@ kept), so a bad migration can be undone by restoring that file.
 backend/
   app/
     main.py            # FastAPI app, CORS, background scheduler
-    config.py          # Environment config with validation
+    config.py          # What the environment may give; the key kept in the data folder
     auth.py            # JWT/JWKS validation via PyJWT, user auto-upsert
     database.py        # Async SQLAlchemy + SQLite pragmas
     models/            # ORM models
@@ -227,7 +248,7 @@ frontend/
 
 nginx/
   nginx.conf           # Production reverse proxy config
-  40-frame-src.sh      # Run at container start: which pages may be shown in a frame
+  page-policy.conf     # The parts of the CSP that follow the settings (asked of the backend)
 ```
 
 ## API
@@ -274,8 +295,12 @@ file copy of the database is **not** safe: in WAL mode recent writes live in a s
 
 Two things the database backup does **not** contain:
 
-- **`.env`, in particular `SECRET_KEY`.** It encrypts the stored CalDAV, Sekura and AI credentials.
-  Without it those have to be entered again after a restore. Keep a copy somewhere else.
+- **The key, `data/secret_key` in the data volume.** It seals the stored CalDAV, Sekura, OpenRouter,
+  Avizo and mail credentials and the push keys, and is deliberately not in the database backup.
+  Without it those have to be entered again after a restore (and people have to switch push
+  notifications on again). Keep a copy somewhere else:
+  `docker compose -f docker-compose.prod.yml exec backend cat data/secret_key`.
+  To restore it, put that text back in the same file, or give it once as `SECRET_KEY`.
 - **Documents.** They live in Sekura, not in Nesto.
 
 `./backups/` is on the same disk as the database. Copy it off the machine (rsync, restic, ...) if
@@ -293,8 +318,10 @@ docker compose -f docker-compose.prod.yml up -d
 ## Development
 
 ```bash
-# Start dev containers (hot reload)
+# Start dev containers (hot reload): backend on :8000, Vite on :5173. No .env needed.
 docker compose up
+docker compose exec backend python -m alembic upgrade head   # first time, and after pulling
+docker compose logs backend                                    # the backup code, to sign in
 
 # Run backend tests
 docker compose exec backend pytest tests/ -v

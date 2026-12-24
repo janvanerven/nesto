@@ -37,7 +37,7 @@ export const Route = createRootRoute({
   errorComponent: GlobalError,
 })
 
-const SHELL_EXCLUDED = ['/login', '/callback', '/onboarding']
+const SHELL_EXCLUDED = ['/login', '/callback', '/onboarding', '/setup']
 
 function FullScreenLoading() {
   return (
@@ -161,7 +161,8 @@ function RootComponent() {
       return user?.access_token
     })
     setSessionExpiredHandler(() => {
-      auth.signinRedirect()
+      // Fails when the provider is away or not set up: the sign-in page says so
+      auth.signinRedirect().catch(() => window.location.assign('/login'))
     })
   }, [auth.user, auth.signinSilent, auth.signinRedirect])
 
