@@ -15,8 +15,6 @@ function LoginPage() {
   const auth = useAuth()
   const ready = signInReady()
   const [problem, setProblem] = useState('')
-  // The code is the only way in until single sign-on is set up; after that it stays one tap away
-  const [withCode, setWithCode] = useState(!ready)
 
   if (auth.isAuthenticated) {
     return <Navigate to="/" />
@@ -49,19 +47,14 @@ function LoginPage() {
         )}
         {problem && <p role="alert" className="text-[13px] text-error mt-3">{problem}</p>}
 
-        {withCode ? (
-          <CodeForm firstTime={!ready} />
-        ) : (
-          <button type="button" className="text-sm text-text-muted underline mt-6" onClick={() => setWithCode(true)}>
-            Use the backup code
-          </button>
-        )}
+        {/* The backup code is the way in only until single sign-on is set up */}
+        {!ready && <CodeForm />}
       </motion.div>
     </div>
   )
 }
 
-function CodeForm({ firstTime }: { firstTime: boolean }) {
+function CodeForm() {
   const navigate = useNavigate()
   const [code, setCode] = useState('')
   const [problem, setProblem] = useState('')
@@ -83,11 +76,10 @@ function CodeForm({ firstTime }: { firstTime: boolean }) {
   }
 
   return (
-    <form onSubmit={submit} className={`text-left ${firstTime ? '' : 'mt-8 pt-6 border-t border-line'}`} noValidate>
+    <form onSubmit={submit} className="text-left" noValidate>
       <p className="text-sm text-text-muted mb-4">
-        {firstTime
-          ? 'Single sign-on is not set up yet. Sign in with the backup code to set it up. The code is in Nesto’s log, and new after every start.'
-          : 'The backup code opens the settings of Nesto, for when single sign-on does not work. It is in Nesto’s log, and new after every start.'}
+        Single sign-on is not set up yet. Sign in with the backup code to set it up. The code is in Nesto’s
+        log, and new after every start.
       </p>
       <Input
         label="Backup code"
@@ -100,7 +92,7 @@ function CodeForm({ firstTime }: { firstTime: boolean }) {
         error={problem || undefined}
         className="font-mono"
       />
-      <Button type="submit" size="lg" variant={firstTime ? 'primary' : 'secondary'} className="w-full mt-4" disabled={busy}>
+      <Button type="submit" size="lg" className="w-full mt-4" disabled={busy}>
         {busy ? 'Checking…' : 'Sign in with the code'}
       </Button>
     </form>

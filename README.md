@@ -53,7 +53,7 @@ This runs:
 
 ### 2. Sign in with the backup code
 
-At every start the backend prints a backup code in its log:
+While Nesto has no sign-in provider, the backend prints a backup code in its log at every start:
 
 ```bash
 docker compose -f docker-compose.prod.yml logs backend
@@ -64,10 +64,9 @@ Open Nesto, enter the code on the sign-in page, and you are on the set-up page.
 - The code is new after every start, works for 24 hours, and is never written anywhere but the
   log. Five wrong tries from one address lock that address out for fifteen minutes.
 - It opens the settings of Nesto as a whole and nothing else. It is not a person: it can't see
-  or change anyone's household. Mind that whoever can change single sign-on decides who gets in,
-  so keep the log to yourself.
-- It keeps working beside single sign-on, and can't be switched off: it is the way back in when
-  the provider is down or its settings are wrong.
+  or change anyone's household.
+- It only exists until single sign-on is set up. With a provider in effect, no code is printed
+  and signing in with one is refused.
 
 ### 3. Set up single sign-on
 
@@ -79,19 +78,38 @@ Create an **OAuth2/OpenID Provider** in Authentik:
 4. Under **Advanced Protocol Settings**, ensure these scopes are included: `openid`, `email`, `profile`, `offline_access`
 5. Create an **Application** and link it to the provider
 
-Then, on Nesto's set-up page under **Single sign-on**, enter Nesto's own address, the provider's
-address (the issuer, typically `https://auth.example.com/application/o/your-app/`) and the client
-ID. Nesto asks the provider whether it answers there before it saves, so a typing mistake is not
-saved. From then on the sign-in page has a **Sign in** button.
+Then, at the bottom of Nesto's set-up page under **Single sign-on**, enter Nesto's own address, the
+provider's address (the issuer, typically `https://auth.example.com/application/o/your-app/`) and
+the client ID. Nesto asks the provider whether it answers there before it saves, so a typing
+mistake in the address is not saved. Saving ends set-up: the sign-in page now has a **Sign in**
+button, and the backup code no longer works.
+
+Sign in and make your household. The owner of the first household made in Nesto is the one who
+can change these settings from then on.
 
 Nesto knows people by the ID the provider gives them. If you later point Nesto at another
 provider, everyone arrives as someone new, without their household.
 
+#### When nobody can sign in
+
+If the saved provider turns out wrong (a wrong client ID, say) and nobody can sign in to correct
+it, take it away from the container and restart:
+
+```bash
+docker compose -f docker-compose.prod.yml exec backend python -m app.reset_sign_in
+docker compose -f docker-compose.prod.yml restart backend
+```
+
+Only the saved provider is removed; households and all other settings stay. With no provider,
+the backend prints a backup code again, and you set single sign-on up as in step 2. When the
+provider is merely down for a while, wait for it: there is no other way in.
+
+(A setup that still has `OIDC_*` in its environment corrects them there instead.)
+
 ### 4. Everything else
 
-The first person to make a household is the one who set Nesto up: the owner of that first
-household finds **Nesto as a whole** at the bottom of Settings (and it is all on the set-up page
-too). Nothing there needs a restart.
+The owner of the first household finds **Nesto as a whole** at the bottom of Settings (and it is
+all on the set-up page too). Nothing there needs a restart.
 
 | Setting | What it does |
 |---------|--------------|
@@ -321,7 +339,7 @@ docker compose -f docker-compose.prod.yml up -d
 # Start dev containers (hot reload): backend on :8000, Vite on :5173. No .env needed.
 docker compose up
 docker compose exec backend python -m alembic upgrade head   # first time, and after pulling
-docker compose logs backend                                    # the backup code, to sign in
+docker compose logs backend                                    # the backup code, until single sign-on is set up
 
 # Run backend tests
 docker compose exec backend pytest tests/ -v

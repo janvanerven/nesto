@@ -1,5 +1,6 @@
 # Development: backend on :8000 and the Vite dev server on :5173, both reloading.
-# No .env is needed. Sign in with the backup code from "docker compose logs backend".
+# No .env is needed. Until single sign-on is set up, sign in with the backup code from
+# "docker compose logs backend".
 services:
   backend:
     build:

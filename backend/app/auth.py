@@ -143,8 +143,9 @@ async def settings_actor(
     db=Depends(_get_db),
 ) -> str:
     """Who asks for the settings of Nesto as a whole: a person's id, or SETUP
-    for a set-up session (signed in with the backup code). Only the settings
-    routes take this; everything else wants a person."""
+    for a set-up session (signed in with the backup code, which only works
+    while no sign-in provider is in effect). Only the settings routes take
+    this; everything else wants a person."""
     if credentials is not None and backup.accepts(credentials.credentials):
         return SETUP
     return await get_current_user_id(await decode_token(credentials), db)

@@ -1,8 +1,9 @@
 /**
- * A set-up session: what signing in with the backup code gives. It opens the
- * settings of Nesto as a whole (the /setup page) and nothing else; it is not a
- * person and has no household. Kept for this tab only, and over when Nesto
- * restarts or after two hours, whichever comes first.
+ * A set-up session: what signing in with the backup code gives. The code only
+ * works while Nesto has no sign-in provider. The session opens the settings of
+ * Nesto as a whole (the /setup page) and nothing else; it is not a person and
+ * has no household. Kept for this tab only, and over when single sign-on is
+ * saved, when Nesto restarts, or after two hours, whichever comes first.
  */
 const KEY = 'nesto-setup-session'
 

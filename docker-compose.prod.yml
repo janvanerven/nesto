@@ -1,7 +1,8 @@
 # Nesto. This file is all you need: "docker compose -f docker-compose.prod.yml up -d",
 # then open http://<server>:8080 (put a TLS proxy in front for everyday use).
-# Sign in with the backup code from "docker compose -f docker-compose.prod.yml logs backend".
-# Single sign-on and everything else is set in Nesto itself, under Settings.
+# The first time, sign in with the backup code from
+# "docker compose -f docker-compose.prod.yml logs backend" and set up single sign-on.
+# That and everything else is set in Nesto itself.
 #
 # Optional, in a file named .env next to this one:
 #   NESTO_VERSION=1.16.0   pin a release instead of "latest"

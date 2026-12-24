@@ -1,10 +1,18 @@
-"""The way in that needs nothing else to work: the backup code.
+"""The way in before there is any other: the backup code.
 
-A new code is made at every start and printed in the log, so only someone who
-can read the container's log can use it. It is never written anywhere else and
-works for a day; after that Nesto has to be started again for a new one. It is
-how single sign-on gets set up, and the way in on the day the provider is down
-or its settings are wrong. There is no setting that switches it off.
+It only exists while no sign-in provider is in effect (none saved, none in the
+environment): see ``enabled()``. Then a new code is made at every start and
+printed in the log, so only someone who can read the container's log can use
+it. It is never written anywhere else and works for a day; after that Nesto
+has to be started again for a new one. It is how single sign-on gets set up.
+Once a provider is in effect the code is not printed, signing in with it is
+refused and set-up sessions end; the settings are then in the hands of the
+person who set Nesto up (household_service.is_server_admin).
+
+When the saved provider is wrong and nobody can sign in, the way back is
+``python -m app.reset_sign_in`` in the backend container and a restart: with
+no provider saved, the code is printed again. No setting and no environment
+variable switches the code on beside a provider, or off without one.
 
 Signing in with the code gives a SET-UP session, not a person. It may read and
 change the settings of Nesto as a whole (routers/server_settings.py) and
@@ -46,7 +54,7 @@ class BackupCode:
         return time.time() < self.expires_at
 
     def matches(self, given: str) -> bool:
-        return self.valid and secrets.compare_digest(given.strip().encode(), self.value.encode())
+        return enabled() and self.valid and secrets.compare_digest(given.strip().encode(), self.value.encode())
 
     def announce(self) -> None:
         logger.warning(
@@ -67,7 +75,9 @@ class BackupCode:
         )
 
     def accepts(self, token: str) -> bool:
-        """Is this a set-up session made in this run of Nesto?"""
+        """Is this a set-up session made in this run of Nesto, and is set-up still on?"""
+        if not enabled():
+            return False
         try:
             claims = jwt.decode(
                 token, self._signing_key, algorithms=["HS256"],
@@ -79,6 +89,25 @@ class BackupCode:
 
 
 backup = BackupCode()
+
+
+def enabled() -> bool:
+    """The code and its sessions only work while no sign-in provider is in effect."""
+    from app.services import server_settings
+
+    return not server_settings.sign_in().ready
+
+
+def announce_if_enabled() -> None:
+    """At start, and when single sign-on is removed in Settings: a new code in the log."""
+    if enabled():
+        backup.renew()
+        backup.announce()
+    else:
+        logger.info(
+            "Single sign-on is set up, so there is no backup code. If nobody can sign in because the "
+            "saved provider is wrong: run 'python -m app.reset_sign_in' in this container and restart."
+        )
 
 
 class Throttle:

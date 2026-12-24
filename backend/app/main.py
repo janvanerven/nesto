@@ -14,7 +14,7 @@ from app.database import async_session
 from app.logging_config import configure_logging
 from app.services import avizo, mailer, server_settings
 from app.services.live import LiveUpdatesMiddleware
-from app.services.setup_session import backup
+from app.services.setup_session import announce_if_enabled
 from app.routers import assistant, auth, birthdays, calendar_sync, comments, contacts, documents, events, households, inbox, loyalty_cards, modules, notices, push, server_settings as server_settings_router, shopping_lists, sign_in, tasks
 
 configure_logging()
@@ -130,8 +130,8 @@ async def lifespan(app: FastAPI):
         # A database that was never migrated (development): say so instead of a traceback
         logger.error("The database has no server_settings table yet. Run: python -m alembic upgrade head")
     if not server_settings.sign_in().ready:
-        logger.warning("Single sign-on is not set up yet. Sign in with the backup code below and set it up in Settings.")
-    backup.announce()
+        logger.warning("Single sign-on is not set up yet. Sign in with the backup code below and set it up.")
+    announce_if_enabled()
     if server_settings.sekura_url():
         logger.info("Sekura integration enabled: %s", server_settings.sekura_url())
 

@@ -25,8 +25,8 @@ function SetupPage() {
       <div className="max-w-lg mx-auto px-4 pt-6 pb-10">
         <h1 className="text-2xl font-bold text-text">Set up Nesto</h1>
         <p className="text-sm text-text-muted mt-2">
-          You signed in with the backup code. That opens these settings and nothing else: to see a household,
-          sign in as yourself.
+          You signed in with the backup code. That opens these settings and nothing else. Set up single sign-on
+          last: once it is saved, the code stops working and you sign in as yourself.
         </p>
         <ServerSettings setup />
         <Button variant="secondary" className="w-full" onClick={leave}>

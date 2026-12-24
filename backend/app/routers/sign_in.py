@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.services import server_settings
-from app.services.setup_session import SESSION_MINUTES, backup, client_address, throttle
+from app.services.setup_session import SESSION_MINUTES, backup, client_address, enabled, throttle
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +22,8 @@ async def how_to_sign_in():
     provider = server_settings.sign_in()
     return {
         "oidc": {"authority": provider.issuer, "client_id": provider.client_id} if provider.ready else None,
+        # The backup code is only a way in while there is no provider
+        "code": enabled(),
     }
 
 
@@ -33,6 +35,8 @@ class CodeSignIn(BaseModel):
 async def sign_in_with_code(body: CodeSignIn, request: Request):
     """Start a set-up session with the backup code from the log."""
     address = client_address(request)
+    if not enabled():
+        raise HTTPException(403, "Single sign-on is set up, so the backup code is not in use. Sign in as yourself.")
     if throttle.blocked(address):
         raise HTTPException(429, "Too many wrong codes. Wait 15 minutes and try again.")
     if not backup.matches(body.code):

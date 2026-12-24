@@ -1,9 +1,9 @@
 """The settings of this Nesto as a whole: `/api/settings`.
 
-For the person who set Nesto up (household_service.is_server_admin), and for a
-set-up session: someone who signed in with the backup code from the log
-(services/setup_session.py). That is how single sign-on is set up the first
-time, and how it is put right when it is wrong. A secret
+For the person who set Nesto up (household_service.is_server_admin). While no
+sign-in provider is in effect, also for a set-up session: someone who signed in
+with the backup code from the log (services/setup_session.py). That is how
+single sign-on is set up the first time; saving it ends the set-up session. A secret
 that is saved (Avizo's key, the mail password) is never sent back: the answer
 only says that there is one. A setting the environment gives can't be changed
 here, and the answer says so (`from_env`).
@@ -21,7 +21,7 @@ from app.auth import settings_actor
 from app.config import settings
 from app.database import get_db
 from app.services import avizo, household_service, server_settings
-from app.services.setup_session import SETUP
+from app.services.setup_session import SETUP, announce_if_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -155,9 +155,13 @@ async def save_sign_in(body: SignInChange, actor: str = Depends(require_admin), 
 
 @router.delete("/sign-in")
 async def remove_sign_in(actor: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
-    _editable(server_settings.sign_in().from_env)
+    before = server_settings.sign_in()
+    _editable(before.from_env)
     await server_settings.save(db, {"sign_in": None}, actor)
-    logger.warning("Single sign-on was removed by %s", actor)
+    if before.ready:
+        logger.warning("Single sign-on was removed by %s", actor)
+        # Nobody can sign in as themselves now: the code is the way in again
+        announce_if_enabled()
     return _view()
 
 

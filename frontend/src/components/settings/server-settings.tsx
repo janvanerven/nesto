@@ -3,6 +3,7 @@ import { BellRing, CalendarCog, FolderCog, KeyRound, Mail, Sparkles, type Lucide
 import { Button, Card, Input, Switch } from '@/components/ui'
 import { useIntegrations } from '@/api/user'
 import { restartWithNewSignIn } from '@/auth/config'
+import { endSetupSession } from '@/auth/setup-session'
 import {
   reloadForNewAddresses,
   useConnectAvizo,
@@ -44,15 +45,17 @@ export function ServerSettings({ setup = false }: { setup?: boolean }) {
       <h2 id="server-settings-title" className="text-lg font-bold text-text">Nesto as a whole</h2>
       <p className="text-sm text-text-muted mt-1 mb-4">
         {setup
-          ? 'These apply to everyone. Start with single sign-on: it is how people get in.'
+          ? 'These apply to everyone. Later they are in Settings, for the owner of the first household made in Nesto.'
           : 'These apply to everyone. Only you see them, as the owner of the household that set Nesto up.'}
       </p>
-      <SignInCard signIn={settings.sign_in} setup={setup} />
+      {!setup && <SignInCard signIn={settings.sign_in} setup={setup} />}
       <AvizoCard avizo={settings.avizo} setup={setup} />
       <CelesteCard celeste={settings.celeste} />
       <SekuraCard sekura={settings.sekura} />
       <EmailCard email={settings.email} digests={settings.digests} />
       <CalendarCard calendar={settings.calendar} />
+      {/* Last on the set-up page: saving it ends the set-up session */}
+      {setup && <SignInCard signIn={settings.sign_in} setup={setup} />}
     </section>
   )
 }
@@ -120,12 +123,10 @@ function SignInCard({ signIn, setup }: { signIn: Settings['sign_in']; setup: boo
     if (!clientId.trim()) return setProblem('Enter the client ID the provider gave for Nesto.')
     try {
       await save.mutateAsync({ issuer: issuer.trim(), client_id: clientId.trim(), public_url: publicUrl.trim() })
-      if (setup) {
-        setDone('Saved. People can sign in now.')
-      } else {
-        // The person saving is signed in with the provider as it was
-        await restartWithNewSignIn()
-      }
+      // Set-up is over once there is a provider, and a person saving this is
+      // signed in with the provider as it was: either way, on to the sign-in page
+      if (setup) endSetupSession()
+      await restartWithNewSignIn()
     } catch (e) {
       setProblem(message(e, 'Not saved. Try again.'))
     }
@@ -137,13 +138,7 @@ function SignInCard({ signIn, setup }: { signIn: Settings['sign_in']; setup: boo
     setDone('')
     try {
       await remove.mutateAsync()
-      if (setup) {
-        setIssuer('')
-        setClientId('')
-        setDone('Single sign-on was removed. Only the backup code gets in now.')
-      } else {
-        await restartWithNewSignIn()
-      }
+      await restartWithNewSignIn()
     } catch (e) {
       setProblem(message(e, 'Not removed. Try again.'))
     }
@@ -177,7 +172,7 @@ function SignInCard({ signIn, setup }: { signIn: Settings['sign_in']; setup: boo
               <p className="text-xs text-text-muted">
                 Nesto knows people by the ID this provider gives them. With another provider, everyone arrives
                 as someone new, without their household.
-                {!setup && ' After saving you sign in again.'}
+                {' After saving you sign in again.'}
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2">
@@ -199,7 +194,8 @@ function SignInCard({ signIn, setup }: { signIn: Settings['sign_in']; setup: boo
             </div>
             {confirming && (
               <p className="text-xs text-text-muted">
-                Nobody can sign in until it is set up again. That takes the backup code from Nesto's log.
+                Nobody can sign in until it is set up again. Nesto then prints a backup code in its log, and
+                that code opens the set-up page.
               </p>
             )}
           </>
@@ -208,10 +204,12 @@ function SignInCard({ signIn, setup }: { signIn: Settings['sign_in']; setup: boo
       <Problem text={problem} />
       <Done text={done} />
       {locked && <FromEnvironment />}
-      <p className="text-xs text-text-muted mt-3">
-        The backup code keeps working beside single sign-on. It is in Nesto's log, new after every start,
-        and opens only these settings.
-      </p>
+      {setup && (
+        <p className="text-xs text-text-muted mt-3">
+          Saving this ends set-up: the backup code stops working and you sign in as yourself. The first person
+          to make a household can change these settings from then on.
+        </p>
+      )}
     </Card>
   )
 }
