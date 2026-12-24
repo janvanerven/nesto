@@ -23,6 +23,16 @@ HOUSEHOLD_ID = "test-household-001"
 OTHER_HOUSEHOLD_ID = "test-household-002"
 
 
+@pytest.fixture(autouse=True)
+def no_saved_settings():
+    """Saved server settings live in memory between requests: start every test without any."""
+    from app.services import server_settings
+
+    server_settings.forget_all()
+    yield
+    server_settings.forget_all()
+
+
 @pytest.fixture
 def extra_seed():
     """Override in a test module to add rows before the seed is committed."""

@@ -4,7 +4,7 @@ from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from app.config import settings
+from app.config import secret_key
 
 _fernet_instance: Fernet | None = None
 
@@ -13,12 +13,12 @@ def _get_fernet() -> Fernet:
     """Return a module-level cached Fernet instance.
 
     Key derivation is intentionally expensive (HKDF); doing it on every
-    encrypt/decrypt call is wasteful. The secret_key is fixed for the
+    encrypt/decrypt call is wasteful. The key is fixed for the
     lifetime of the process, so caching is safe.
     """
     global _fernet_instance
     if _fernet_instance is None:
-        key_bytes = settings.secret_key.encode()
+        key_bytes = secret_key().encode()
         derived = HKDF(
             algorithm=SHA256(),
             length=32,

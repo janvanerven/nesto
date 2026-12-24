@@ -8,12 +8,11 @@ from pywebpush import WebPushException, webpush
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
 from app.database import async_session
 from app.models.household import HouseholdMember
 from app.models.notification import Notification
 from app.models.push_subscription import PushSubscription
-from app.services import avizo, live
+from app.services import avizo, live, server_settings
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +82,8 @@ async def send_push_to_user(
     """
     await _record_in_inbox(db, user_id, title, body, url)
     avizo.notify_soon(user_id, title, body, url, priority)
-    if not settings.vapid_private_key:
+    vapid_private_key = server_settings.vapid_private_key()
+    if not vapid_private_key:
         return 0
 
     result = await db.execute(
@@ -95,7 +95,7 @@ async def send_push_to_user(
 
     data = json.dumps({"title": title, "body": body, "url": url})
     vapid_claims = {
-        "sub": f"mailto:{settings.smtp_from or 'noreply@nesto.app'}"
+        "sub": f"mailto:{server_settings.smtp().sender or 'noreply@nesto.app'}"
     }
     sent = 0
     expired_ids = []
@@ -110,7 +110,7 @@ async def send_push_to_user(
                 _send_push_sync,
                 subscription_info,
                 data,
-                settings.vapid_private_key,
+                vapid_private_key,
                 vapid_claims,
             )
             sub.last_used_at = datetime.now(timezone.utc).replace(tzinfo=None)

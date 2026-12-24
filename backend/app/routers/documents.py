@@ -15,6 +15,7 @@ from app.schemas.sekura import (
 )
 from app.services.household_service import get_household
 from app.services.sekura_connection_service import get_decrypted_api_key
+from app.services import sekura_service
 from app.services.sekura_service import SekuraService
 
 logger = logging.getLogger(__name__)
@@ -43,8 +44,8 @@ async def _get_sekura_key(
 
 
 async def _get_sekura(request: Request) -> SekuraService:
-    """Get the SekuraService instance from app state."""
-    sekura = getattr(request.app.state, "sekura", None)
+    """The Sekura proxy for the address set on the Settings page."""
+    sekura = sekura_service.current(request.app)
     if sekura is None:
         raise HTTPException(status_code=503, detail="Sekura not enabled on this server")
     return sekura

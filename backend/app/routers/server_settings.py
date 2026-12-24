@@ -1,0 +1,230 @@
+"""The settings of this Nesto as a whole: `/api/settings`.
+
+For the person who set Nesto up (household_service.is_server_admin). A secret
+that is saved (Avizo's key, the mail password) is never sent back: the answer
+only says that there is one. A setting the environment gives can't be changed
+here, and the answer says so (`from_env`).
+"""
+import re
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.auth import get_current_user_id
+from app.database import get_db
+from app.services import avizo, household_service, server_settings
+
+router = APIRouter(prefix="/api/settings", tags=["server-settings"])
+
+_FROM_ENV = "This is set in the environment of the server, so it can't be changed here."
+
+
+async def require_admin(
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> str:
+    if not await household_service.is_server_admin(db, user_id):
+        raise HTTPException(403, "Only the owner of the household that set Nesto up can change these settings.")
+    return user_id
+
+
+def _view() -> dict:
+    target = server_settings.avizo()
+    mail = server_settings.smtp()
+    return {
+        "avizo": {
+            "url": target.url,
+            "key_set": bool(target.key),
+            "from_env": target.from_env,
+            # What Avizo is told about Nesto; empty when Nesto doesn't know its https address
+            "nesto_url": server_settings.public_url(),
+        },
+        "celeste": {"url": server_settings.celeste_url(), "from_env": server_settings.celeste_from_env()},
+        "sekura": {"url": server_settings.sekura_url(), "from_env": server_settings.sekura_from_env()},
+        "email": {
+            "host": mail.host,
+            "port": mail.port,
+            "user": mail.user,
+            "password_set": bool(mail.password),
+            "sender": mail.sender,
+            "use_tls": mail.use_tls,
+            "from_env": mail.from_env,
+        },
+        "digests": {
+            "daily_hour": server_settings.digest_daily_hour(),
+            "weekly_hour": server_settings.digest_weekly_hour(),
+            "from_env": server_settings.digest_hours_from_env(),
+        },
+        "calendar": {
+            "allowed_hosts": server_settings.caldav_allowed_hosts(),
+            "from_env": server_settings.caldav_from_env(),
+        },
+    }
+
+
+def _editable(from_env: bool) -> None:
+    if from_env:
+        raise HTTPException(409, _FROM_ENV)
+
+
+@router.get("")
+async def get_settings(_admin: str = Depends(require_admin)):
+    return _view()
+
+
+# --- Avizo -------------------------------------------------------------------
+
+class AvizoChange(BaseModel):
+    url: str = Field(max_length=300)
+    # Empty: keep the saved key
+    key: str = Field(default="", max_length=300)
+
+
+@router.put("/avizo")
+async def connect_avizo(
+    body: AvizoChange,
+    admin: str = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Check the address and the key with Avizo, tell it who Nesto is, then save both."""
+    current = server_settings.avizo()
+    _editable(current.from_env)
+    url = server_settings.clean_origin(body.url)
+    if not url:
+        raise HTTPException(400, "Enter Avizo's address, such as https://avizo.example.com.")
+    key = body.key.strip() or current.key
+    try:
+        await avizo.check(url, key)
+    except avizo.AvizoError as exc:
+        raise HTTPException(400, str(exc)) from None
+    await server_settings.save(db, {"avizo_url": url, "avizo_key": key}, admin)
+    return _view()
+
+
+@router.delete("/avizo")
+async def disconnect_avizo(admin: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    _editable(server_settings.avizo().from_env)
+    await server_settings.save(db, {"avizo_url": None, "avizo_key": None}, admin)
+    return _view()
+
+
+@router.post("/avizo/test")
+async def test_avizo(admin: str = Depends(require_admin)):
+    """Send the person asking a notification through Avizo."""
+    if not avizo.is_configured():
+        raise HTTPException(409, "Avizo is not connected yet.")
+    sent = await avizo.notify(
+        [admin], "Test from Nesto", "Nesto can reach you through Avizo.", "/settings", "low",
+    )
+    if not sent:
+        raise HTTPException(409, "Avizo did not take the test notification. Check the address and the key.")
+    return {"ok": True}
+
+
+# --- Céleste and Sekura: only an address ---------------------------------------
+
+class AddressChange(BaseModel):
+    # Empty: not used
+    url: str = Field(max_length=300)
+
+
+@router.put("/celeste")
+async def save_celeste(body: AddressChange, admin: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    _editable(server_settings.celeste_from_env())
+    url = None
+    if body.url.strip():
+        url = server_settings.clean_origin(body.url)
+        if not url:
+            raise HTTPException(400, "Enter Céleste's address, such as https://celeste.example.com, with no path.")
+    await server_settings.save(db, {"celeste_url": url}, admin)
+    return _view()
+
+
+@router.put("/sekura")
+async def save_sekura(body: AddressChange, admin: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    _editable(server_settings.sekura_from_env())
+    url = None
+    if body.url.strip():
+        url = server_settings.clean_base_url(body.url)
+        if not url:
+            raise HTTPException(400, "Enter Sekura's address, such as https://sekura.example.com.")
+    await server_settings.save(db, {"sekura_url": url}, admin)
+    return _view()
+
+
+# --- Email ---------------------------------------------------------------------
+
+_HOST = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+
+
+def _one_line(text: str) -> bool:
+    return text.isprintable()
+
+
+class EmailChange(BaseModel):
+    # Empty host: no email
+    host: str = Field(max_length=253)
+    port: int = Field(default=server_settings.DEFAULT_SMTP_PORT, ge=1, le=65535)
+    user: str = Field(default="", max_length=200)
+    # Empty: keep the saved password
+    password: str = Field(default="", max_length=500)
+    remove_password: bool = False
+    sender: str = Field(default="", max_length=200)
+    use_tls: bool = False
+
+
+@router.put("/email")
+async def save_email(body: EmailChange, admin: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    _editable(server_settings.smtp().from_env)
+    host = body.host.strip()
+    if not host:
+        await server_settings.save(db, dict.fromkeys(
+            ("smtp_host", "smtp_port", "smtp_user", "smtp_password", "smtp_from", "smtp_use_tls")
+        ), admin)
+        return _view()
+    if not _HOST.match(host):
+        raise HTTPException(400, "Enter the name of the mail server, such as smtp.example.com.")
+    user, sender = body.user.strip(), body.sender.strip()
+    if not _one_line(user) or not _one_line(body.password):
+        raise HTTPException(400, "The user name and password can't contain line breaks.")
+    if sender and (not _one_line(sender) or "@" not in sender):
+        raise HTTPException(400, "Enter the address the mail comes from, such as nesto@example.com.")
+    values: dict[str, object] = {
+        "smtp_host": host, "smtp_port": body.port, "smtp_user": user or None,
+        "smtp_from": sender or None, "smtp_use_tls": body.use_tls,
+    }
+    if body.password:
+        values["smtp_password"] = body.password
+    elif body.remove_password:
+        values["smtp_password"] = None
+    await server_settings.save(db, values, admin)
+    return _view()
+
+
+class DigestHours(BaseModel):
+    daily_hour: int = Field(ge=0, le=23)
+    weekly_hour: int = Field(ge=0, le=23)
+
+
+@router.put("/digests")
+async def save_digest_hours(body: DigestHours, admin: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    _editable(server_settings.digest_hours_from_env())
+    await server_settings.save(db, {"digest_daily_hour": body.daily_hour, "digest_weekly_hour": body.weekly_hour}, admin)
+    return _view()
+
+
+# --- Calendar servers on the home network -----------------------------------------
+
+class CalendarHosts(BaseModel):
+    allowed_hosts: str = Field(max_length=2000)
+
+
+@router.put("/calendar")
+async def save_calendar_hosts(body: CalendarHosts, admin: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    _editable(server_settings.caldav_from_env())
+    hosts = server_settings.clean_allowed_hosts(body.allowed_hosts)
+    if hosts is None:
+        raise HTTPException(400, "Enter host names or ranges, such as nextcloud.lan or 192.168.1.0/24, with commas between them.")
+    await server_settings.save(db, {"caldav_allowed_hosts": hosts or None}, admin)
+    return _view()
