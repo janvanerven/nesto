@@ -13,7 +13,8 @@ from app.database import async_session
 from app.logging_config import configure_logging
 from app.services import avizo, mailer, server_settings
 from app.services.live import LiveUpdatesMiddleware
-from app.routers import assistant, auth, birthdays, calendar_sync, comments, contacts, documents, events, households, inbox, loyalty_cards, modules, notices, push, server_settings as server_settings_router, shopping_lists, tasks
+from app.services.setup_session import backup
+from app.routers import assistant, auth, birthdays, calendar_sync, comments, contacts, documents, events, households, inbox, loyalty_cards, modules, notices, push, server_settings as server_settings_router, shopping_lists, sign_in, tasks
 
 configure_logging()
 logger = logging.getLogger(__name__)
@@ -123,6 +124,9 @@ async def lifespan(app: FastAPI):
             )
         if await server_settings.ensure_vapid_keys(db):
             logger.info("Made the keys for push notifications")
+    if not server_settings.sign_in().ready:
+        logger.warning("Single sign-on is not set up yet. Sign in with the backup code below and set it up in Settings.")
+    backup.announce()
     if server_settings.sekura_url():
         logger.info("Sekura integration enabled: %s", server_settings.sekura_url())
 
@@ -188,6 +192,7 @@ app.include_router(comments.router)
 app.include_router(push.router)
 app.include_router(inbox.router)
 app.include_router(server_settings_router.router)
+app.include_router(sign_in.router)
 app.include_router(modules.meals_router)
 app.include_router(modules.expenses_router)
 app.include_router(documents.router, prefix="/api")

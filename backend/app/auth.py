@@ -10,7 +10,8 @@ from jwt import PyJWKClient, PyJWTError
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.config import settings
+from app.services import server_settings
+from app.services.setup_session import SETUP, backup
 
 from app.database import get_db as _get_db
 
@@ -19,26 +20,28 @@ logger = logging.getLogger(__name__)
 security = HTTPBearer(auto_error=False)
 
 _jwks_client: PyJWKClient | None = None
+# The issuer _jwks_client was made for. Another one (changed in Settings) gets its own.
+_jwks_issuer: str | None = None
 _jwks_lock = asyncio.Lock()
 
 
-async def _get_jwks_client() -> PyJWKClient:
+async def _get_jwks_client(issuer_url: str) -> PyJWKClient:
     """Return a cached PyJWKClient, discovering the JWKS URI on first call.
 
     Uses an asyncio.Lock to prevent concurrent initialization races, and
     runs the blocking httpx.get in a thread so the event loop is not blocked.
     """
-    global _jwks_client
-    if _jwks_client is not None:
+    global _jwks_client, _jwks_issuer, _last_jwks_refresh
+    if _jwks_client is not None and _jwks_issuer == issuer_url:
         return _jwks_client
 
     async with _jwks_lock:
         # Re-check after acquiring the lock — another coroutine may have
         # already completed initialization while we were waiting.
-        if _jwks_client is not None:
+        if _jwks_client is not None and _jwks_issuer == issuer_url:
             return _jwks_client
 
-        issuer = settings.oidc_issuer_url.rstrip("/")
+        issuer = issuer_url.rstrip("/")
         discovery_url = f"{issuer}/.well-known/openid-configuration"
 
         def _fetch_jwks_uri() -> str:
@@ -52,6 +55,8 @@ async def _get_jwks_client() -> PyJWKClient:
             cache_jwk_set=True,
             lifespan=86400,  # 24 hours
         )
+        _jwks_issuer = issuer_url
+        _last_jwks_refresh = 0.0
     return _jwks_client
 
 
@@ -88,11 +93,17 @@ async def decode_token(
         raise HTTPException(status_code=401, detail="Not authenticated")
 
     token = credentials.credentials
+    provider = server_settings.sign_in()
+    if not provider.ready:
+        # Single sign-on is not set up yet: nobody is a person here
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
     try:
-        client = await _get_jwks_client()
+        # Before anything is asked of the provider: a token without a key id
+        # (a set-up session's, or junk) is never one of its tokens
         kid = jwt.get_unverified_header(token).get("kid")
         if not kid:
             raise PyJWTError("token has no key id")
+        client = await _get_jwks_client(provider.issuer)
         # The key lookup can hit the network: keep it off the event loop
         signing_key = await asyncio.to_thread(_find_signing_key, client, kid)
         if signing_key is None:
@@ -101,8 +112,8 @@ async def decode_token(
             token,
             key=signing_key.key,
             algorithms=["RS256"],
-            audience=settings.oidc_client_id,
-            issuer=settings.oidc_issuer_url,
+            audience=provider.client_id,
+            issuer=provider.issuer,
             options={"require": ["exp", "iat", "sub"]},
         )
         return payload
@@ -125,3 +136,15 @@ async def get_current_user_id(
     avatar = token.get("picture")
     await upsert_user(db, sub=sub, email=email, name=name, avatar=avatar)
     return sub
+
+
+async def settings_actor(
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
+    db=Depends(_get_db),
+) -> str:
+    """Who asks for the settings of Nesto as a whole: a person's id, or SETUP
+    for a set-up session (signed in with the backup code). Only the settings
+    routes take this; everything else wants a person."""
+    if credentials is not None and backup.accepts(credentials.credentials):
+        return SETUP
+    return await get_current_user_id(await decode_token(credentials), db)

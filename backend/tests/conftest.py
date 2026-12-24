@@ -62,7 +62,7 @@ async def db_session(extra_seed):
 @pytest.fixture
 async def client(db_session: AsyncSession):
     """HTTPX client wired to the app with auth + DB overrides."""
-    from app.auth import get_current_user_id
+    from app.auth import get_current_user_id, settings_actor
     from app.database import get_db
     from app.main import app
 
@@ -74,6 +74,7 @@ async def client(db_session: AsyncSession):
 
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_current_user_id] = override_get_current_user_id
+    app.dependency_overrides[settings_actor] = override_get_current_user_id
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as ac:
         yield ac
     app.dependency_overrides.clear()

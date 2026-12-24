@@ -264,23 +264,66 @@ def vapid_public_key() -> str:
     return str(saved("vapid_public_key") or "") if saved("vapid_private_key") else ""
 
 
-def public_url() -> str:
-    """Where people open Nesto in the browser, when that is an https address.
+@dataclass(frozen=True)
+class SignIn:
+    """Single sign-on: the provider people sign in with, and where Nesto itself is."""
+    issuer: str
+    client_id: str
+    public_url: str
+    from_env: bool
 
-    NESTO_URL when given; else the address sign-in returns to
-    (OIDC_REDIRECT_URI), which every setup has; else the first https origin in
-    CORS_ORIGINS, as before.
-    """
-    for address in (settings.nesto_url, settings.oidc_redirect_uri, *settings.cors_origins):
+    @property
+    def ready(self) -> bool:
+        return bool(self.issuer and self.client_id)
+
+
+def _https_origin(*addresses: str) -> str:
+    for address in addresses:
         parts = urlsplit(address.strip())
         if parts.scheme == "https" and parts.netloc:
             return f"https://{parts.netloc}"
     return ""
 
 
+def sign_in() -> SignIn:
+    """When the environment names any part of the provider, it wins for all of it."""
+    if settings.oidc_issuer_url or settings.oidc_client_id:
+        return SignIn(
+            issuer=settings.oidc_issuer_url,
+            client_id=settings.oidc_client_id,
+            # The address sign-in returns to, as every older setup has it
+            public_url=_https_origin(settings.nesto_url, settings.oidc_redirect_uri, *settings.cors_origins),
+            from_env=True,
+        )
+    kept = saved("sign_in")
+    kept = kept if isinstance(kept, dict) else {}
+    return SignIn(
+        issuer=str(kept.get("issuer") or ""),
+        client_id=str(kept.get("client_id") or ""),
+        public_url=_https_origin(settings.nesto_url) or str(kept.get("public_url") or ""),
+        from_env=False,
+    )
+
+
+def public_url() -> str:
+    """Where people open Nesto in the browser, when that is an https address.
+
+    Set with sign-in on the Settings page. For a setup with sign-in in the
+    environment: NESTO_URL, else the address sign-in returns to
+    (OIDC_REDIRECT_URI), else the first https origin in CORS_ORIGINS, as before.
+    """
+    return _https_origin(sign_in().public_url)
+
+
 def connect_sources() -> list[str]:
     """Origins the app's pages talk to besides Nesto itself: the sign-in provider."""
-    origin = clean_origin(urlsplit(settings.oidc_issuer_url)._replace(path="", query="", fragment="").geturl())
+    issuer = sign_in().issuer
+    if not issuer:
+        return []
+    try:
+        origin = clean_origin(urlsplit(issuer)._replace(path="", query="", fragment="").geturl())
+    except ValueError:
+        return []
     return [origin] if origin else []
 
 
@@ -324,6 +367,14 @@ async def adopt_environment(db: AsyncSession) -> list[str]:
     if adopt_secret_key():
         adopted.append("SECRET_KEY")
 
+    provider = sign_in()
+    if provider.from_env and provider.ready and not saved("sign_in"):
+        values["sign_in"] = {
+            "issuer": provider.issuer, "client_id": provider.client_id, "public_url": provider.public_url,
+        }
+        adopted += ["OIDC_ISSUER_URL", "OIDC_CLIENT_ID"]
+        if provider.public_url:
+            adopted.append("OIDC_REDIRECT_URI")
     env = avizo()
     if env.from_env and env.url and env.key and not saved("avizo_url"):
         values.update(avizo_url=env.url, avizo_key=env.key)

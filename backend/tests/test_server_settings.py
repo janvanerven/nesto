@@ -268,7 +268,7 @@ async def test_the_environment_is_taken_over_once(db_session, monkeypatch, tmp_p
 
     adopted = await server_settings.adopt_environment(db_session)
     assert adopted == [
-        "SECRET_KEY", "AVIZO_URL", "AVIZO_KEY", "CELESTE_URL", "SEKURA_URL", "SMTP_*",
+        "SECRET_KEY", "OIDC_ISSUER_URL", "OIDC_CLIENT_ID", "OIDC_REDIRECT_URI", "AVIZO_URL", "AVIZO_KEY", "CELESTE_URL", "SEKURA_URL", "SMTP_*",
         "DIGEST_DAILY_HOUR", "CALDAV_ALLOWED_HOSTS", "VAPID_PRIVATE_KEY", "VAPID_PUBLIC_KEY",
     ]
     assert (tmp_path / "secret_key").read_text() == settings.secret_key

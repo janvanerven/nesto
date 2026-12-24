@@ -13,17 +13,14 @@ logger = logging.getLogger(__name__)
 class Settings(BaseSettings):
     """What the environment says.
 
-    Only sign-in (OIDC_*) has to be here. Everything in the second half is set
-    in the app, on the Settings page, and kept in the database (see
-    services/server_settings.py). A value given here still wins over the saved
-    one and makes it read-only there. Don't add a setting that has to be here.
+    Nothing has to be here. Everything in the second half is set in the app,
+    on the Settings page, and kept in the database (see
+    services/server_settings.py), sign-in included. A value given here still
+    wins over the saved one and makes it read-only there. Don't add a setting
+    that has to be here.
     """
 
     database_url: str = "sqlite+aiosqlite:///./data/nesto.db"
-    oidc_issuer_url: str = ""
-    oidc_client_id: str = ""
-    # Not used for sign-in by the backend: it tells where people open Nesto.
-    oidc_redirect_uri: str = ""
     # Anything other than "development" keeps API docs and SQL logging off
     environment: str = "production"
     # Only for an app on another origin than the API. Behind the nginx image
@@ -31,6 +28,12 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
 
     # --- Set in the app. Here only for setups that already have them. -------
+
+    # Single sign-on. When the environment names either, it wins for all of it.
+    oidc_issuer_url: str = ""
+    oidc_client_id: str = ""
+    # Not used for sign-in by the backend: it tells where people open Nesto.
+    oidc_redirect_uri: str = ""
 
     # Made at first start and kept in the data folder (see secret_key()).
     secret_key: str = ""
@@ -86,20 +89,6 @@ class Settings(BaseSettings):
         v = v.strip().rstrip("/")
         if v and not v.startswith(("https://", "http://")):
             raise ValueError("AVIZO_URL must be the address of Avizo, such as https://avizo.example.com")
-        return v
-
-    @field_validator("oidc_issuer_url")
-    @classmethod
-    def validate_oidc_issuer(cls, v: str) -> str:
-        if not v:
-            raise ValueError("OIDC_ISSUER_URL must be set")
-        return v
-
-    @field_validator("oidc_client_id")
-    @classmethod
-    def validate_oidc_client_id(cls, v: str) -> str:
-        if not v:
-            raise ValueError("OIDC_CLIENT_ID must be set")
         return v
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}

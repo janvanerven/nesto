@@ -158,7 +158,7 @@ def idp(monkeypatch):
                 calls["refresh"] += 1
             return [signing]
 
-    async def fake_client():
+    async def fake_client(issuer):
         return FakeJwks()
 
     monkeypatch.setattr(auth, "_get_jwks_client", fake_client)

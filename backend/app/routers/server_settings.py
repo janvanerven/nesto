@@ -1,19 +1,29 @@
 """The settings of this Nesto as a whole: `/api/settings`.
 
-For the person who set Nesto up (household_service.is_server_admin). A secret
+For the person who set Nesto up (household_service.is_server_admin), and for a
+set-up session: someone who signed in with the backup code from the log
+(services/setup_session.py). That is how single sign-on is set up the first
+time, and how it is put right when it is wrong. A secret
 that is saved (Avizo's key, the mail password) is never sent back: the answer
 only says that there is one. A setting the environment gives can't be changed
 here, and the answer says so (`from_env`).
 """
+import logging
 import re
+
+import httpx
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import get_current_user_id
+from app.auth import settings_actor
+from app.config import settings
 from app.database import get_db
 from app.services import avizo, household_service, server_settings
+from app.services.setup_session import SETUP
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/settings", tags=["server-settings"])
 
@@ -21,18 +31,26 @@ _FROM_ENV = "This is set in the environment of the server, so it can't be change
 
 
 async def require_admin(
-    user_id: str = Depends(get_current_user_id),
+    actor: str = Depends(settings_actor),
     db: AsyncSession = Depends(get_db),
 ) -> str:
-    if not await household_service.is_server_admin(db, user_id):
+    """The person's id, or SETUP for a set-up session."""
+    if actor != SETUP and not await household_service.is_server_admin(db, actor):
         raise HTTPException(403, "Only the owner of the household that set Nesto up can change these settings.")
-    return user_id
+    return actor
 
 
 def _view() -> dict:
     target = server_settings.avizo()
     mail = server_settings.smtp()
+    provider = server_settings.sign_in()
     return {
+        "sign_in": {
+            "issuer": provider.issuer,
+            "client_id": provider.client_id,
+            "public_url": provider.public_url,
+            "from_env": provider.from_env,
+        },
         "avizo": {
             "url": target.url,
             "key_set": bool(target.key),
@@ -70,6 +88,76 @@ def _editable(from_env: bool) -> None:
 
 @router.get("")
 async def get_settings(_admin: str = Depends(require_admin)):
+    return _view()
+
+
+# --- Single sign-on ---------------------------------------------------------------
+
+# Tests put an httpx.MockTransport here.
+discovery_transport: httpx.AsyncBaseTransport | None = None
+
+
+async def _discovered_issuer(address: str) -> str:
+    """Ask the provider at this address who it is; the issuer exactly as it names itself.
+
+    Nothing is saved until it answers: a typing mistake must not leave a sign-in
+    button that leads nowhere. Tokens are checked against this exact name.
+    """
+    wrong = HTTPException(400, "Enter the address of the sign-in provider, such as https://auth.example.com/application/o/nesto/.")
+    try:
+        parts = httpx.URL(address.strip())
+    except httpx.InvalidURL:
+        raise wrong from None
+    if parts.scheme not in ("http", "https") or not parts.host or parts.userinfo or parts.query or parts.fragment:
+        raise wrong
+    if parts.scheme != "https" and settings.environment != "development":
+        raise HTTPException(400, "The sign-in provider must be on https.")
+    base = str(parts).rstrip("/")
+    away = HTTPException(400, "The sign-in provider did not answer at this address. Check it and try again.")
+    try:
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=False, transport=discovery_transport) as client:
+            response = await client.get(f"{base}/.well-known/openid-configuration")
+        document = response.json() if response.status_code == 200 else None
+    except (httpx.HTTPError, ValueError):
+        raise away from None
+    if not isinstance(document, dict) or not isinstance(document.get("issuer"), str) or not document.get("jwks_uri"):
+        raise away
+    if document["issuer"].rstrip("/") != base:
+        raise HTTPException(400, f"This address answers as another provider: {document['issuer'][:200]}. Enter that address.")
+    return document["issuer"]
+
+
+class SignInChange(BaseModel):
+    issuer: str = Field(max_length=500)
+    client_id: str = Field(max_length=300)
+    # Where people open Nesto, such as https://nesto.example.com
+    public_url: str = Field(default="", max_length=300)
+
+
+@router.put("/sign-in")
+async def save_sign_in(body: SignInChange, actor: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    _editable(server_settings.sign_in().from_env)
+    client_id = body.client_id.strip()
+    if not client_id or not client_id.isprintable() or any(c.isspace() for c in client_id):
+        raise HTTPException(400, "Enter the client ID the provider gave for Nesto.")
+    public_url = ""
+    if body.public_url.strip():
+        public_url = server_settings.clean_origin(body.public_url) or ""
+        if not public_url:
+            raise HTTPException(400, "Enter Nesto's own address, such as https://nesto.example.com, with no path.")
+    issuer = await _discovered_issuer(body.issuer)
+    await server_settings.save(db, {
+        "sign_in": {"issuer": issuer, "client_id": client_id, "public_url": public_url},
+    }, actor)
+    logger.warning("Single sign-on was changed by %s: %s", actor, issuer)
+    return _view()
+
+
+@router.delete("/sign-in")
+async def remove_sign_in(actor: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    _editable(server_settings.sign_in().from_env)
+    await server_settings.save(db, {"sign_in": None}, actor)
+    logger.warning("Single sign-on was removed by %s", actor)
     return _view()
 
 
@@ -112,6 +200,8 @@ async def disconnect_avizo(admin: str = Depends(require_admin), db: AsyncSession
 @router.post("/avizo/test")
 async def test_avizo(admin: str = Depends(require_admin)):
     """Send the person asking a notification through Avizo."""
+    if admin == SETUP:
+        raise HTTPException(409, "A test goes to a person. Sign in as yourself to send one.")
     if not avizo.is_configured():
         raise HTTPException(409, "Avizo is not connected yet.")
     sent = await avizo.notify(
