@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_user_id
@@ -17,6 +17,9 @@ from app.schemas.shopping_list import (
     SuggestionResponse,
 )
 from app.services.ai import rate_limit, recipe_extract, settings_service
+from app import token_auth
+from app.services import previews
+from app.services.asked import Asked, carry_out, new_id_of, take
 from app.services.household_service import get_household
 from app.services.safe_fetch import FetchError, safe_fetch_html
 from app.services import list_suggestion_service, shopping_list_service as svc
@@ -41,10 +44,19 @@ async def get_lists(
 async def create_list(
     household_id: str,
     body: ShoppingListCreate,
+    request: Request,
     user_id: str = Depends(get_current_user_id),
+    asked: Asked = Depends(take),
     db: AsyncSession = Depends(get_db),
 ):
     await get_household(db, household_id, user_id)
+    if asked.by_item:
+        new_id = new_id_of(asked, body.id)
+        return await carry_out(
+            db, request, user_id, asked, "add_list", {"household": household_id},
+            see=lambda: previews.new_list(db, household_id, body, new_id),
+            run=lambda _ids: svc.create_shopping_list(db, household_id, user_id, body),
+        )
     return await svc.create_shopping_list(db, household_id, user_id, body)
 
 
@@ -140,10 +152,19 @@ async def create_item(
     household_id: str,
     list_id: str,
     body: ShoppingItemCreate,
+    request: Request,
     user_id: str = Depends(get_current_user_id),
+    asked: Asked = Depends(take),
     db: AsyncSession = Depends(get_db),
 ):
     await get_household(db, household_id, user_id)
+    if asked.by_item:
+        new_id = new_id_of(asked, body.id)
+        return await carry_out(
+            db, request, user_id, asked, "add_list_item", {"household": household_id, "list": list_id},
+            see=lambda: previews.list_items(db, household_id, list_id, [(new_id, body)]),
+            run=lambda _ids: svc.create_item(db, list_id, household_id, body, user_id=user_id),
+        )
     return await svc.create_item(db, list_id, household_id, body, user_id=user_id)
 
 
@@ -177,10 +198,26 @@ async def create_items_bulk(
     household_id: str,
     list_id: str,
     body: BulkItemsCreate,
+    request: Request,
     user_id: str = Depends(get_current_user_id),
+    asked: Asked = Depends(take),
     db: AsyncSession = Depends(get_db),
 ):
     await get_household(db, household_id, user_id)
+    if body.recipe and token_auth.via_token(request):
+        # A recipe is a link the household opens: only someone signed in puts one there
+        raise HTTPException(status_code=403, detail="An access token adds items without a recipe")
+    if asked.by_item:
+        wanted = [(new_id_of(asked, item.id), item) for item in body.items]
+        return await carry_out(
+            db, request, user_id, asked, "add_list_items", {"household": household_id, "list": list_id},
+            see=lambda: previews.list_items(db, household_id, list_id, wanted),
+            # All of them or none: one transaction
+            run=lambda ids: svc.create_items_bulk(
+                db, list_id, household_id, user_id,
+                BulkItemsCreate(items=[item for item in body.items if item.id in ids], recipe=body.recipe),
+                keep_ids=True),
+        )
     return await svc.create_items_bulk(db, list_id, household_id, user_id, body)
 
 

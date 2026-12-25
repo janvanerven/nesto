@@ -206,8 +206,9 @@ async def create_item(
 
 
 async def create_items_bulk(
-    db: AsyncSession, list_id: str, household_id: str, user_id: str, data: BulkItemsCreate
+    db: AsyncSession, list_id: str, household_id: str, user_id: str, data: BulkItemsCreate, keep_ids: bool = False,
 ) -> list[ShoppingItem]:
+    """``keep_ids``: the items get the ids they came with (a call that is answered by item)."""
     sl = await _get_list_or_404(db, list_id, household_id)
     if sl.status != "active":
         raise HTTPException(status_code=409, detail="List is archived")
@@ -229,7 +230,7 @@ async def create_items_bulk(
     start = max_pos.scalar() + 1
     items = [
         ShoppingItem(
-            id=str(uuid.uuid4()),
+            id=(item.id if keep_ids else None) or str(uuid.uuid4()),
             list_id=list_id,
             added_by=user_id,
             position=start + i,

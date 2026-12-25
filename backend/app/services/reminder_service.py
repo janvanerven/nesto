@@ -9,7 +9,7 @@ from app.models.household import Household, HouseholdMember
 from app.models.reminder_sent import ReminderSent
 from app.models.task import Task
 from app.models.user import User
-from app.services import mailer
+from app.services import avizo, mailer
 from app.services.push_service import send_push_to_user
 from app.services.recurrence import expand_event_occurrences
 from app.services.sent_log import already_sent as _already_sent
@@ -35,7 +35,8 @@ async def _get_user(db: AsyncSession, user_id: str) -> User | None:
 
 
 async def _notify(db: AsyncSession, user: User, *, subject: str, body: str,
-                  push_title: str, push_body: str, url: str, what: str) -> int:
+                  push_title: str, push_body: str, url: str, what: str,
+                  kind: str = "nesto.other", about: list[dict] | None = None) -> int:
     """Email + push one user. Returns 1 if an email went out."""
     emailed = 0
     if mailer.is_configured():
@@ -50,7 +51,8 @@ async def _notify(db: AsyncSession, user: User, *, subject: str, body: str,
         except Exception:
             logger.exception("Failed to send reminder email: %s user=%s", what, user.id)
     try:
-        await send_push_to_user(db, user.id, title=push_title, body=push_body, url=url, priority="high")
+        await send_push_to_user(
+            db, user.id, title=push_title, body=push_body, url=url, priority="high", kind=kind, about=about)
         await db.commit()
     except Exception:
         logger.exception("Failed to send reminder push: %s user=%s", what, user.id)
@@ -92,6 +94,8 @@ async def run_task_reminders(db: AsyncSession, now: datetime | None = None) -> i
                 push_body=f"Your reminder '{task.title}' is due today.",
                 url="/tasks",
                 what=f"task={task.id}",
+                kind="reminder.due",
+                about=avizo.about("reminder", task.id),
             )
     return sent
 
@@ -152,6 +156,8 @@ async def run_event_reminders(db: AsyncSession, now: datetime | None = None) -> 
                     push_body=f"'{event.title}' starts at {start_local} today.",
                     url="/calendar",
                     what=f"event={event.id}",
+                    kind="event.soon",
+                    about=avizo.about("event", event.id),
                 )
     return sent
 

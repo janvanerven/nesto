@@ -84,6 +84,7 @@ async def test_connecting_avizo_checks_saves_and_works_at_once(client, db_sessio
     # The key is not sent back, anywhere
     assert response.json()["avizo"] == {
         "url": "https://avizo.example.com", "key_set": True, "from_env": False, "nesto_url": "https://nesto.example.com",
+        "systems": [],
     }
     assert "avizo_secret_1" not in response.text
     assert "avizo_secret_1" not in (await client.get("/api/settings")).text

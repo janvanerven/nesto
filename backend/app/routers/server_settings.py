@@ -57,7 +57,10 @@ def _view() -> dict:
             "from_env": target.from_env,
             # What Avizo is told about Nesto; empty when Nesto doesn't know its https address
             "nesto_url": server_settings.public_url(),
+            # Other systems in Avizo that also hear what Nesto tells a person
+            "systems": list(server_settings.avizo_systems()),
         },
+        "tokens": _tokens_view(),
         "celeste": {"url": server_settings.celeste_url(), "from_env": server_settings.celeste_from_env()},
         "sekura": {"url": server_settings.sekura_url(), "from_env": server_settings.sekura_from_env()},
         "email": {
@@ -78,6 +81,18 @@ def _view() -> dict:
             "allowed_hosts": server_settings.caldav_allowed_hosts(),
             "from_env": server_settings.caldav_from_env(),
         },
+    }
+
+
+def _tokens_view() -> dict:
+    api = server_settings.tokens()
+    return {
+        "issuer": api.issuer,
+        "client_id": api.client_id,
+        "read_groups": list(api.read_groups),
+        "write_groups": list(api.write_groups),
+        # Whether a token gets in at all
+        "on": api.ready,
     }
 
 
@@ -102,13 +117,13 @@ async def get_settings(_admin: str = Depends(require_admin)):
 discovery_transport: httpx.AsyncBaseTransport | None = None
 
 
-async def _discovered_issuer(address: str) -> str:
+async def _discovered_issuer(address: str, what: str = "sign-in provider", slug: str = "nesto") -> str:
     """Ask the provider at this address who it is; the issuer exactly as it names itself.
 
     Nothing is saved until it answers: a typing mistake must not leave a sign-in
     button that leads nowhere. Tokens are checked against this exact name.
     """
-    wrong = HTTPException(400, "Enter the address of the sign-in provider, such as https://auth.example.com/application/o/nesto/.")
+    wrong = HTTPException(400, f"Enter the address of the {what}, such as https://auth.example.com/application/o/{slug}/.")
     try:
         parts = httpx.URL(address.strip())
     except httpx.InvalidURL:
@@ -116,9 +131,9 @@ async def _discovered_issuer(address: str) -> str:
     if parts.scheme not in ("http", "https") or not parts.host or parts.userinfo or parts.query or parts.fragment:
         raise wrong
     if parts.scheme != "https" and settings.environment != "development":
-        raise HTTPException(400, "The sign-in provider must be on https.")
+        raise HTTPException(400, f"The {what} must be on https.")
     base = str(parts).rstrip("/")
-    away = HTTPException(400, "The sign-in provider did not answer at this address. Check it and try again.")
+    away = HTTPException(400, f"The {what} did not answer at this address. Check it and try again.")
     try:
         async with httpx.AsyncClient(timeout=10.0, follow_redirects=False, transport=discovery_transport) as client:
             response = await client.get(f"{base}/.well-known/openid-configuration")
@@ -170,6 +185,57 @@ async def remove_sign_in(actor: str = Depends(require_admin), db: AsyncSession =
     return _view()
 
 
+# --- Access tokens: how another service (Céleste) asks for a person ---------------
+
+class TokensChange(BaseModel):
+    # The provider in Authentik that is for access tokens alone: its address and client ID
+    issuer: str = Field(max_length=500)
+    client_id: str = Field(max_length=300)
+    # Group names, with commas or new lines between them
+    read_groups: str = Field(max_length=2000)
+    write_groups: str = Field(default="", max_length=2000)
+
+
+@router.put("/tokens")
+async def save_tokens(body: TokensChange, actor: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    """Name the provider access tokens come from, and the groups that may read and change with one.
+
+    Never the provider people sign in with: the app in the browser sends a
+    token of that one with every request, so such a token can do everything a
+    person can and no list would hold it.
+    """
+    client_id = body.client_id.strip()
+    if not client_id or not client_id.isprintable() or any(c.isspace() for c in client_id):
+        raise HTTPException(400, "Enter the client ID of the provider for access tokens.")
+    read_groups = server_settings.clean_groups(body.read_groups)
+    write_groups = server_settings.clean_groups(body.write_groups)
+    if read_groups is None or write_groups is None:
+        raise HTTPException(400, "Enter group names as Authentik has them, with commas between them.")
+    if not read_groups:
+        raise HTTPException(400, "Name at least one group that may read. Without one no token is accepted.")
+    issuer = await _discovered_issuer(body.issuer, "provider for access tokens", "nesto-celeste")
+    provider = server_settings.sign_in()
+    if (issuer.rstrip("/"), client_id) == (provider.issuer.rstrip("/"), provider.client_id):
+        raise HTTPException(
+            400,
+            "This is the provider people sign in with. A token for it is a person signed in, and may do "
+            "everything. Make a second provider in Authentik for access tokens and enter that one.",
+        )
+    await server_settings.save(db, {"tokens": {
+        "issuer": issuer, "client_id": client_id, "read_groups": read_groups, "write_groups": write_groups,
+    }}, actor)
+    logger.warning("Access tokens were set up by %s: %s", _for_log(actor), _for_log(issuer))
+    return _view()
+
+
+@router.delete("/tokens")
+async def remove_tokens(actor: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    """No access token is accepted any more."""
+    await server_settings.save(db, {"tokens": None}, actor)
+    logger.warning("Access tokens were switched off by %s", _for_log(actor))
+    return _view()
+
+
 # --- Avizo -------------------------------------------------------------------
 
 class AvizoChange(BaseModel):
@@ -206,6 +272,21 @@ async def disconnect_avizo(admin: str = Depends(require_admin), db: AsyncSession
     return _view()
 
 
+class AvizoSystems(BaseModel):
+    # Names as Avizo knows them, with commas between them. Empty: only people are told
+    systems: str = Field(max_length=700)
+
+
+@router.put("/avizo/systems")
+async def save_avizo_systems(body: AvizoSystems, admin: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    """Which other systems in Avizo also hear what Nesto tells a person."""
+    systems = server_settings.clean_systems(body.systems)
+    if systems is None:
+        raise HTTPException(400, "Enter the names Avizo has for the systems, such as celeste, with commas between them.")
+    await server_settings.save(db, {"avizo_systems": systems or None}, admin)
+    return _view()
+
+
 @router.post("/avizo/test")
 async def test_avizo(admin: str = Depends(require_admin)):
     """Send the person asking a notification through Avizo."""
@@ -214,7 +295,7 @@ async def test_avizo(admin: str = Depends(require_admin)):
     if not avizo.is_configured():
         raise HTTPException(409, "Avizo is not connected yet.")
     sent = await avizo.notify(
-        [admin], "Test from Nesto", "Nesto can reach you through Avizo.", "/settings", "low",
+        [admin], "Test from Nesto", "Nesto can reach you through Avizo.", "/settings", "low", kind="nesto.test",
     )
     if not sent:
         raise HTTPException(409, "Avizo did not take the test notification. Check the address and the key.")

@@ -9,6 +9,7 @@ from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import OperationalError
 
+from app import errors, mcp_server
 from app.config import settings
 from app.database import async_session
 from app.logging_config import configure_logging
@@ -91,6 +92,10 @@ async def _reminder_scheduler_loop() -> None:
                 if sent:
                     logger.info("Reminder scheduler: %d reminder(s) sent", sent)
             # Weekly cleanup: run on Sundays only to avoid overhead
+            # Requests that came with a request_id are kept for two days
+            from app.services import asked
+            async with async_session() as db:
+                await asked.forget_old(db)
             now = datetime.now(timezone.utc)
             if now.weekday() == 6:
                 async with async_session() as db:
@@ -170,6 +175,7 @@ app = FastAPI(
     redoc_url="/redoc" if settings.environment == "development" else None,
 )
 
+errors.install(app)
 app.add_middleware(LiveUpdatesMiddleware)
 app.add_middleware(
     CORSMiddleware,
@@ -202,6 +208,11 @@ app.include_router(calendar_sync.connections_router)
 app.include_router(calendar_sync.external_events_router)
 app.include_router(calendar_sync.feed_token_router)
 app.include_router(calendar_sync.feed_router)
+
+
+# For access tokens, and for nothing else: see mcp_server.py. Both spellings, so no redirect is ever needed.
+for _path in ("/mcp", "/mcp/"):
+    app.add_route(_path, mcp_server.endpoint, methods=["POST"], include_in_schema=False)
 
 
 @app.get("/api/page-policy", status_code=204)

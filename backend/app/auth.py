@@ -7,9 +7,10 @@ from typing import Any
 import httpx
 import jwt
 from jwt import PyJWKClient, PyJWTError
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app import token_auth
 from app.services import server_settings
 from app.services.setup_session import SETUP, backup
 
@@ -19,9 +20,9 @@ logger = logging.getLogger(__name__)
 
 security = HTTPBearer(auto_error=False)
 
-_jwks_client: PyJWKClient | None = None
-# The issuer _jwks_client was made for. Another one (changed in Settings) gets its own.
-_jwks_issuer: str | None = None
+# One for each provider: the one people sign in with, and the one for access tokens.
+# Another issuer (changed in Settings) gets its own.
+_jwks_clients: dict[str, PyJWKClient] = {}
 _jwks_lock = asyncio.Lock()
 
 
@@ -31,15 +32,15 @@ async def _get_jwks_client(issuer_url: str) -> PyJWKClient:
     Uses an asyncio.Lock to prevent concurrent initialization races, and
     runs the blocking httpx.get in a thread so the event loop is not blocked.
     """
-    global _jwks_client, _jwks_issuer, _last_jwks_refresh
-    if _jwks_client is not None and _jwks_issuer == issuer_url:
-        return _jwks_client
+    global _last_jwks_refresh
+    if issuer_url in _jwks_clients:
+        return _jwks_clients[issuer_url]
 
     async with _jwks_lock:
         # Re-check after acquiring the lock — another coroutine may have
         # already completed initialization while we were waiting.
-        if _jwks_client is not None and _jwks_issuer == issuer_url:
-            return _jwks_client
+        if issuer_url in _jwks_clients:
+            return _jwks_clients[issuer_url]
 
         issuer = issuer_url.rstrip("/")
         discovery_url = f"{issuer}/.well-known/openid-configuration"
@@ -50,14 +51,16 @@ async def _get_jwks_client(issuer_url: str) -> PyJWKClient:
             return resp.json()["jwks_uri"]
 
         jwks_uri = await asyncio.to_thread(_fetch_jwks_uri)
-        _jwks_client = PyJWKClient(
+        client = PyJWKClient(
             jwks_uri,
             cache_jwk_set=True,
             lifespan=86400,  # 24 hours
         )
-        _jwks_issuer = issuer_url
+        if len(_jwks_clients) >= 4:
+            _jwks_clients.clear()  # providers that are no longer set
+        _jwks_clients[issuer_url] = client
         _last_jwks_refresh = 0.0
-    return _jwks_client
+    return client
 
 
 # After a key id is not found, the key set is fetched again at most this often.
@@ -86,13 +89,9 @@ def _find_signing_key(client: PyJWKClient, kid: str):
     return None
 
 
-async def decode_token(
-    credentials: HTTPAuthorizationCredentials | None = Depends(security),
-) -> dict[str, Any]:
-    if credentials is None:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-
-    token = credentials.credentials
+async def _checked(token: str) -> tuple[dict[str, Any], bool]:
+    """The claims of a token whose signature, issuer, audience and times hold, and
+    whether it is an access token (from the provider for those) or a person signed in."""
     provider = server_settings.sign_in()
     if not provider.ready:
         # Single sign-on is not set up yet: nobody is a person here
@@ -103,7 +102,13 @@ async def decode_token(
         kid = jwt.get_unverified_header(token).get("kid")
         if not kid:
             raise PyJWTError("token has no key id")
-        client = await _get_jwks_client(provider.issuer)
+        # Only to choose whose key it is checked with; what it says counts after that
+        for_tokens = token_auth.meant_for_tokens(jwt.decode(token, options={"verify_signature": False}))
+        issuer, audience = provider.issuer, provider.client_id
+        if for_tokens:
+            api = server_settings.tokens()
+            issuer, audience = api.issuer, api.client_id
+        client = await _get_jwks_client(issuer)
         # The key lookup can hit the network: keep it off the event loop
         signing_key = await asyncio.to_thread(_find_signing_key, client, kid)
         if signing_key is None:
@@ -112,14 +117,53 @@ async def decode_token(
             token,
             key=signing_key.key,
             algorithms=["RS256"],
-            audience=provider.client_id,
-            issuer=provider.issuer,
+            audience=audience,
+            issuer=issuer,
             options={"require": ["exp", "iat", "sub"]},
         )
-        return payload
     except (PyJWTError, httpx.HTTPError, KeyError) as e:
         logger.warning("Token decode failed: %s: %s", type(e).__name__, e)
         raise HTTPException(status_code=401, detail="Invalid or expired token")
+    return payload, for_tokens
+
+
+async def access_token(token: str) -> dict[str, Any]:
+    """The claims of an access token for a person in a group that may read, with
+    ``can_write``. 401 for anything else, a person's own sign-in included: for ``/mcp``."""
+    payload, for_tokens = await _checked(token)
+    if not for_tokens:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    return token_auth.admit(payload)
+
+
+async def decode_token(
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
+    request: Request = None,  # type: ignore[assignment]  (FastAPI fills it in; None when called by hand)
+) -> dict[str, Any]:
+    """The claims of a person signed in, or of an access token on a route that is open to it.
+
+    Two providers can have made the token. The one people sign in with: that
+    is the app in the browser, and it may do what a person may. Or the one for
+    access tokens (see app/token_auth.py): then ``via_token`` is set, and the
+    route must be on one of the two token lists or this answers 403.
+    """
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    provider = server_settings.sign_in()
+    payload, for_tokens = await _checked(credentials.credentials)
+    if for_tokens:
+        payload = token_auth.admit(payload)
+        token_auth.check_route(request, payload)
+    elif token_auth.acts_for_someone(payload, provider.client_id):
+        # Made for another service to act with, on the provider people sign in
+        # with: that would be a person signed in, with everything open.
+        logger.warning("Refused a token for the sign-in provider that was made for another party to act with")
+        raise HTTPException(
+            status_code=403,
+            detail="This token was made for another service. Give it the provider for access tokens (Settings).",
+        )
+    return payload
 
 
 async def get_current_user_id(
@@ -129,6 +173,10 @@ async def get_current_user_id(
     sub = token.get("sub")
     if not sub:
         raise HTTPException(status_code=401, detail="Token missing subject")
+    if token.get("via_token"):
+        # A token makes nobody known here and leaves no trace of having asked:
+        # someone who never opened Nesto has no household, so there is nothing to read.
+        return sub
     # Ensure user record exists for FK constraints
     from app.services.user_service import upsert_user
     email = token.get("email", "")
@@ -139,6 +187,7 @@ async def get_current_user_id(
 
 
 async def settings_actor(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
     db=Depends(_get_db),
 ) -> str:
@@ -148,4 +197,4 @@ async def settings_actor(
     this; everything else wants a person."""
     if credentials is not None and backup.accepts(credentials.credentials):
         return SETUP
-    return await get_current_user_id(await decode_token(credentials), db)
+    return await get_current_user_id(await decode_token(credentials, request), db)

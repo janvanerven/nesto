@@ -45,7 +45,9 @@ async def test_other_creates_are_idempotent_too(client, path, body):
     for _ in range(2):
         r = await client.post(f"{H}{path}", json={"id": new_id, **body})
         assert r.status_code == 201 and r.json()["id"] == new_id
-    assert len((await client.get(f"{H}{path}")).json()) == 1
+    # Events are listed for a period. (Without one this used to count the single key of the error.)
+    listed = await client.get(f"{H}{path}", params={"start": "2099-01-01", "end": "2099-12-31"} if path == "/events" else None)
+    assert listed.status_code == 200 and len(listed.json()) == 1
 
 
 async def test_client_id_must_look_like_a_uuid(client):

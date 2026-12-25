@@ -2,7 +2,7 @@ import calendar as cal_mod
 from datetime import date, datetime
 
 from pydantic import BaseModel, Field, model_validator
-from app.schemas.common import UtcDatetime
+from app.schemas.common import ClientId, UtcDatetime
 
 
 def validate_birth_date(month: int, day: int, year: int | None) -> None:
@@ -45,6 +45,8 @@ def age_at(on: date, birth_year: int | None, birth_month: int, birth_day: int) -
 
 
 class BirthdayCreate(BaseModel):
+    # Chosen by the caller, so that a repeated add can't make the birthday twice
+    id: ClientId
     person_name: str = Field(min_length=1, max_length=200)
     birth_month: int = Field(ge=1, le=12)
     birth_day: int = Field(ge=1, le=31)

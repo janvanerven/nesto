@@ -10,7 +10,9 @@ import { endSetupSession, inSetup, setupToken } from '@/auth/setup-session'
  */
 export interface ServerSettings {
   sign_in: { issuer: string; client_id: string; public_url: string; from_env: boolean }
-  avizo: { url: string; key_set: boolean; from_env: boolean; nesto_url: string }
+  avizo: { url: string; key_set: boolean; from_env: boolean; nesto_url: string; systems: string[] }
+  /** Access tokens: the provider they come from and the groups that may read and change. `on`: one gets in. */
+  tokens: { issuer: string; client_id: string; read_groups: string[]; write_groups: string[]; on: boolean }
   celeste: { url: string; from_env: boolean }
   sekura: { url: string; from_env: boolean }
   email: {
@@ -91,6 +93,11 @@ export const useDisconnectAvizo = () =>
 export const useSaveSignIn = () => useChange<{ issuer: string; client_id: string; public_url: string }>(put('sign-in'))
 export const useRemoveSignIn = () =>
   useChange<void>(() => settingsFetch<ServerSettings>('/settings/sign-in', { method: 'DELETE' }))
+export const useSaveAvizoSystems = () => useChange<{ systems: string }>(put('avizo/systems'))
+export const useSaveTokens = () =>
+  useChange<{ issuer: string; client_id: string; read_groups: string; write_groups: string }>(put('tokens'))
+export const useRemoveTokens = () =>
+  useChange<void>(() => settingsFetch<ServerSettings>('/settings/tokens', { method: 'DELETE' }))
 export const useSaveCeleste = () => useChange<{ url: string }>(put('celeste'))
 export const useSaveSekuraAddress = () => useChange<{ url: string }>(put('sekura'))
 export const useSaveEmail = () => useChange<EmailChange>(put('email'))

@@ -6,6 +6,12 @@ bell next to what the other apps have to say. People are addressed by their
 user id, which is the ``sub`` of their sign-in: the same in every app as long
 as the apps' providers in Authentik use the same subject mode.
 
+Other systems can listen in. With their names saved under Settings ("Also send
+to these systems"), each notification goes to the person and to them, and then
+says what it is beside its words: a ``kind`` from ``KINDS`` and what it is
+``about``. That is how Céleste hears of a reminder without reading Nesto's
+sentences. No name of a system is written in this code.
+
 Optional and never in the way: until Avizo is connected on the Settings page
 nothing is sent, and when Avizo does not answer the notification is still in
 Nesto's own inbox and push. Sending is only called from push_service. The
@@ -34,6 +40,20 @@ _ACTIONS = (
     ("/calendar", "View calendar"),
     ("/notices", "View the board"),
 )
+
+# What a notification is, as ``system_message.kind``. A system that watches for
+# one matches it to the letter, so these never change.
+KINDS = frozenset({"reminder.due", "event.soon", "comment.mention", "notice.new", "nesto.test", "nesto.other"})
+# What it can be about, as ``{kind, id}``.
+ABOUT = frozenset({"reminder", "event", "notice"})
+
+
+def about(kind: str, id_: object) -> list[dict]:
+    """What a notification is about, as a system can look it up: ``{kind, id}``, the id as text.
+    Nothing when there is no id."""
+    assert kind in ABOUT, kind
+    return [{"kind": kind, "id": str(id_)}] if id_ not in (None, "") else []
+
 
 # Tests put an httpx.MockTransport here.
 transport: httpx.AsyncBaseTransport | None = None
@@ -147,9 +167,17 @@ def _actions(url: str) -> list[dict]:
     return [{"label": label, "url": url}]
 
 
-async def notify(user_ids: list[str], title: str, body: str, url: str, priority: str = "normal") -> bool:
-    """Send one notification to these people. Never raises: Avizo being away must not
-    stand in the way of anything here."""
+async def notify(
+    user_ids: list[str], title: str, body: str, url: str, priority: str = "normal",
+    *, kind: str = "nesto.other", about: list[dict] | None = None,
+) -> bool:
+    """Send one notification to these people, and to the systems named under Settings.
+
+    ``title`` and ``body`` are for the person. Only the systems get ``kind``
+    (one of ``KINDS``) and ``about`` (see the function of that name). Never
+    raises: Avizo being away must not stand in the way of anything here.
+    """
+    assert kind in KINDS, kind
     if not is_configured() or not user_ids:
         return False
     message = {
@@ -162,24 +190,38 @@ async def notify(user_ids: list[str], title: str, body: str, url: str, priority:
         message["user_message"] = body[:4000]
     if actions := _actions(url):
         message["actions"] = actions
+    systems = list(server_settings.avizo_systems())
     try:
         async with _client() as client:
-            response = await client.post("/notifications", json=message)
+            for to_systems in ([systems, []] if systems else [[]]):
+                sent = message
+                if to_systems:
+                    # Only systems read this. Without them the message is as it always was.
+                    sent = {**message, "to": {**message["to"], "systems": to_systems},
+                            "system_message": {"kind": kind, "about": about or []}}
+                response = await client.post("/notifications", json=sent)
+                if not response.is_error:
+                    return True
+                problem = _problem(response)
+                logger.warning("Avizo refused a notification (%s): %s", response.status_code, problem)
+                # A system that Avizo doesn't know must not keep it from the people
+                if not (to_systems and response.status_code == 422 and "Unknown system" in problem):
+                    return False
     except httpx.HTTPError as exc:
         logger.warning("Avizo did not answer: %s", type(exc).__name__)
-        return False
-    if response.is_error:
-        logger.warning("Avizo refused a notification (%s): %s", response.status_code, _problem(response))
-        return False
-    return True
+    return False
 
 
-def notify_soon(user_id: str, title: str, body: str, url: str, priority: str = "normal") -> None:
+def notify_soon(
+    user_id: str, title: str, body: str, url: str, priority: str = "normal",
+    *, kind: str = "nesto.other", about: list[dict] | None = None,
+) -> None:
     """Send without waiting for it, so a slow Avizo holds up neither the request nor the database."""
     if not is_configured():
         return
     try:
-        task = asyncio.get_running_loop().create_task(notify([user_id], title, body, url, priority))
+        task = asyncio.get_running_loop().create_task(
+            notify([user_id], title, body, url, priority, kind=kind, about=about))
     except RuntimeError:
         return
     _pending.add(task)

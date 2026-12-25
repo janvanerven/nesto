@@ -3,7 +3,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.birthday import validate_birth_date, validate_deceased_on
-from app.schemas.common import UtcDatetime
+from app.schemas.common import ClientId, UtcDatetime
 
 _EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
@@ -25,6 +25,8 @@ class PersonAddressBase(PersonBase):
 
 
 class PersonCreate(PersonAddressBase):
+    # Chosen by the caller, so that a repeated add can't make the person twice
+    id: ClientId
     name: str = Field(min_length=1, max_length=200)
     phone: str = Field(default="", max_length=50)
     email: str = Field(default="", max_length=254, pattern=f"^$|{_EMAIL_PATTERN}")
@@ -76,6 +78,7 @@ class AddressFields(BaseModel):
 
 
 class AddressCreate(AddressFields):
+    id: ClientId
     label: str = Field(min_length=1, max_length=200)
     people: list[PersonCreate] = Field(default_factory=list, max_length=20)
     move_people: list[str] = Field(default_factory=list, max_length=20)

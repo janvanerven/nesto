@@ -21,6 +21,8 @@ dependencies = [
     "python-multipart>=0.0.9",
     "pywebpush>=2.0.0",
     "tzdata>=2024.1",
+    # The /mcp endpoint. The same range as Kesto and Travel Planner have; 2.x is another API.
+    "mcp>=1.27.2,<2",
 ]
 
 [project.optional-dependencies]

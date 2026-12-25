@@ -72,16 +72,20 @@ async def send_push_to_user(
     body: str,
     url: str,
     priority: str = "normal",
+    kind: str = "nesto.other",
+    about: list[dict] | None = None,
 ) -> int:
     """Send a push notification to all subscriptions for a user.
 
     Also keeps it in the inbox and, where Avizo is set up, sends it there with
-    ``priority`` (low, normal, high or urgent). Returns the number of successful
+    ``priority`` (low, normal, high or urgent), and for the systems that listen
+    there with what it is (``kind``, one of ``avizo.KINDS``) and what it is
+    ``about`` (``avizo.about``). Returns the number of successful
     sends. Deletes expired (410) subscriptions automatically. Caller is
     responsible for committing the session.
     """
     await _record_in_inbox(db, user_id, title, body, url)
-    avizo.notify_soon(user_id, title, body, url, priority)
+    avizo.notify_soon(user_id, title, body, url, priority, kind=kind, about=about)
     vapid_private_key = server_settings.vapid_private_key()
     if not vapid_private_key:
         return 0
@@ -141,11 +145,13 @@ async def send_push_to_users(
     body: str,
     url: str,
     priority: str = "normal",
+    kind: str = "nesto.other",
+    about: list[dict] | None = None,
 ) -> int:
     """Send push notifications to multiple users. Returns total sends."""
     total = 0
     for user_id in user_ids:
-        total += await send_push_to_user(db, user_id, title, body, url, priority)
+        total += await send_push_to_user(db, user_id, title, body, url, priority, kind, about)
     return total
 
 
@@ -172,6 +178,8 @@ async def notify_mentioned_users(
                 title=f"{mentioner_name} mentioned you",
                 body="You were mentioned in a comment",
                 url=url,
+                kind="comment.mention",
+                about=avizo.about("reminder" if entity_type == "task" else "event", entity_id),
             )
             await db.commit()
             if sent:
@@ -185,7 +193,9 @@ async def notify_mentioned_users(
         )
 
 
-async def notify_household_new_notice(household_id: str, author_id: str, content_preview: str) -> None:
+async def notify_household_new_notice(
+    household_id: str, author_id: str, content_preview: str, notice_id: str | None = None,
+) -> None:
     """Fire push notifications to all household members except the author.
 
     Intended to be called as a FastAPI BackgroundTask — opens its own DB session.
@@ -208,6 +218,8 @@ async def notify_household_new_notice(household_id: str, author_id: str, content
                 body=f"{content_preview[:80]}{'…' if len(content_preview) > 80 else ''}",
                 url="/notices",
                 priority="low",
+                kind="notice.new",
+                about=avizo.about("notice", notice_id),
             )
             await db.commit()
             if sent:
