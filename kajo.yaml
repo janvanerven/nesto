@@ -16,3 +16,14 @@ environment:
     kind: random
     bytes: 48
     encrypts: true
+  # Both have a default in the Compose file; named here because that file reads them.
+  NESTO_VERSION:
+    kind: input
+    ask: Version of Nesto
+    default: latest
+    optional: true
+  NESTO_BIND:
+    kind: input
+    ask: Address on this machine that Nesto listens on
+    default: 0.0.0.0
+    optional: true

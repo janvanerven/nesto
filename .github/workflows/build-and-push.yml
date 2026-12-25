@@ -106,6 +106,11 @@ jobs:
             type=raw,value=latest,enable=${{ needs.version.outputs.latest == 'true' }}
             type=sha,prefix=sha-
 
+      # What Kajo needs to add and update Nesto travels with every image, so it never reads this repository.
+      - name: Write the Kajo label
+        id: kajo
+        run: python3 backend/scripts/kajo_label.py >> "$GITHUB_OUTPUT"
+
       - uses: docker/build-push-action@v7
         with:
           context: ./backend
@@ -113,7 +118,9 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          labels: |
+            ${{ steps.meta.outputs.labels }}
+            io.kajo.app=${{ steps.kajo.outputs.label }}
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
 
@@ -148,6 +155,11 @@ jobs:
             type=raw,value=latest,enable=${{ needs.version.outputs.latest == 'true' }}
             type=sha,prefix=sha-
 
+      # What Kajo needs to add and update Nesto travels with every image, so it never reads this repository.
+      - name: Write the Kajo label
+        id: kajo
+        run: python3 backend/scripts/kajo_label.py >> "$GITHUB_OUTPUT"
+
       - uses: docker/build-push-action@v7
         with:
           context: ./frontend
@@ -155,7 +167,9 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          labels: |
+            ${{ steps.meta.outputs.labels }}
+            io.kajo.app=${{ steps.kajo.outputs.label }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
 
@@ -190,13 +204,20 @@ jobs:
             type=raw,value=latest,enable=${{ needs.version.outputs.latest == 'true' }}
             type=sha,prefix=sha-
 
+      # What Kajo needs to add and update Nesto travels with every image, so it never reads this repository.
+      - name: Write the Kajo label
+        id: kajo
+        run: python3 backend/scripts/kajo_label.py >> "$GITHUB_OUTPUT"
+
       - uses: docker/build-push-action@v7
         with:
           context: ./nginx
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          labels: |
+            ${{ steps.meta.outputs.labels }}
+            io.kajo.app=${{ steps.kajo.outputs.label }}
           cache-from: type=gha,scope=nginx
           cache-to: type=gha,mode=max,scope=nginx
 

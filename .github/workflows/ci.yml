@@ -45,6 +45,24 @@ jobs:
           mkdir -p data
           python -m alembic upgrade head
 
+  # kajo.yaml parses, names every ${VAR} the Compose file reads, its icon is there,
+  # and the label the images carry for Kajo can be written.
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Kajo manifest
+        run: |
+          pip install pyyaml==6.0.3
+          python backend/scripts/check_manifest.py
+          python backend/scripts/kajo_label.py > /dev/null
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
