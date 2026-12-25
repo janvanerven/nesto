@@ -9,6 +9,7 @@ import { BottomNav } from '@/components/layout/bottom-nav'
 import { Toaster } from '@/components/ui'
 import { CelesteSheet } from '@/components/assistant/celeste-panel'
 import { useCelesteOrigin } from '@/api/links'
+import { renewSession } from '@/auth/manager'
 import { deviceTimezone, useHouseholds, useUpdateHousehold } from '@/api/households'
 import { useLiveUpdates } from '@/live/use-live-updates'
 import '@/stores/theme-store'
@@ -122,7 +123,7 @@ function RootComponent() {
     if (auth.user?.expired && !auth.isLoading && !renewAttempted.current) {
       renewAttempted.current = true
       setIsRenewing(true)
-      auth.signinSilent()
+      renewSession()
         .catch((err: unknown) => {
           // Renewal failed — user must log in again. Log why, so field
           // reports of unexpected logouts are diagnosable.
@@ -146,7 +147,7 @@ function RootComponent() {
     if (!auth.isLoading && !auth.user && !renewAttempted.current) {
       console.warn('[auth] no stored OIDC user found — fresh visit or storage was evicted')
     }
-  }, [auth.user, auth.user?.expired, auth.isAuthenticated, auth.isLoading, auth.signinSilent])
+  }, [auth.user, auth.user?.expired, auth.isAuthenticated, auth.isLoading, auth.removeUser])
 
   // Data saved on this device belongs to one person
   const userId = auth.user?.profile.sub
@@ -156,15 +157,14 @@ function RootComponent() {
 
   useEffect(() => {
     setTokenGetter(() => auth.user?.access_token)
-    setTokenRefresher(async () => {
-      const user = await auth.signinSilent()
-      return user?.access_token
-    })
+    // Not auth.signinSilent(): that one answers null when renewal fails, so a
+    // sign-in that has ended was never noticed and the request kept being retried.
+    setTokenRefresher(async () => (await renewSession()).access_token)
     setSessionExpiredHandler(() => {
       // Fails when the provider is away or not set up: the sign-in page says so
       auth.signinRedirect().catch(() => window.location.assign('/login'))
     })
-  }, [auth.user, auth.signinSilent, auth.signinRedirect])
+  }, [auth.user, auth.signinRedirect])
 
   // Show loading during initial auth or silent renewal
   if (auth.isLoading || isRenewing) {
