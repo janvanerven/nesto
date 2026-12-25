@@ -247,7 +247,9 @@ def check_route(request: Request | None, claims: dict[str, Any]) -> None:
     """403 unless the route this request was matched to is open to this token."""
     # The route the request was matched to, not the raw path: there is nothing
     # to normalise, and what is checked is what will run.
-    route = (request.method, getattr(request.scope.get("route"), "path", None)) if request is not None else None
+    if request is None:
+        raise HTTPException(status_code=403, detail="This is not available to access tokens")
+    route = (request.method, getattr(request.scope.get("route"), "path", None))
     if route in TOKEN_WRITE_ROUTES:
         if not claims["can_write"]:
             raise HTTPException(status_code=403, detail="This access token may only read")

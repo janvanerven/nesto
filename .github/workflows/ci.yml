@@ -59,7 +59,7 @@ jobs:
 
       - name: Kajo manifest
         run: |
-          pip install pyyaml==6.0.3
+          pip install --only-binary :all: pyyaml==6.0.3
           python backend/scripts/check_manifest.py
           python backend/scripts/kajo_label.py > /dev/null
 
