@@ -9,7 +9,7 @@ from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import OperationalError
 
-from app.config import secret_key, settings
+from app.config import settings
 from app.database import async_session
 from app.logging_config import configure_logging
 from app.services import avizo, mailer, server_settings
@@ -112,9 +112,6 @@ async def lifespan(app: FastAPI):
         limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
     )
 
-    # The key first: without it nothing sealed can be read, and a data folder
-    # that can't keep it must stop the start rather than lose data later.
-    secret_key()
     try:
         async with async_session() as db:
             await server_settings.load(db)

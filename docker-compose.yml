@@ -1,6 +1,7 @@
 # Development: backend on :8000 and the Vite dev server on :5173, both reloading.
-# No .env is needed. Until single sign-on is set up, sign in with the backup code from
-# "docker compose logs backend".
+# One line is needed in a file named .env next to this one: SECRET_KEY=<a long random string>
+#   make one with: python3 -c "import secrets; print(secrets.token_urlsafe(64))"
+# Until single sign-on is set up, sign in with the backup code from "docker compose logs backend".
 services:
   backend:
     build:
@@ -12,6 +13,8 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     environment:
+      # The one variable the backend needs: the key that seals stored credentials
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the .env file next to this Compose file}
       # API docs at /docs, SQL logging, and a sign-in provider on plain http is accepted
       ENVIRONMENT: development
     restart: unless-stopped

@@ -26,7 +26,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import adopt_secret_key, settings
+from app.config import settings
 from app.models.server_setting import ServerSetting
 from app.services import crypto_service
 
@@ -363,9 +363,6 @@ async def adopt_environment(db: AsyncSession) -> list[str]:
     """
     adopted: list[str] = []
     values: dict[str, object] = {}
-
-    if adopt_secret_key():
-        adopted.append("SECRET_KEY")
 
     provider = sign_in()
     if provider.from_env and provider.ready and not saved("sign_in"):

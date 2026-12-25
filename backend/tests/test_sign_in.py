@@ -93,11 +93,11 @@ async def setup_headers(visitor) -> dict:
 
 # --- A fresh start ---------------------------------------------------------------
 
-def test_nothing_has_to_be_in_the_environment(monkeypatch):
-    for name in ("SECRET_KEY", "OIDC_ISSUER_URL", "OIDC_CLIENT_ID"):
+def test_sign_in_does_not_have_to_be_in_the_environment(monkeypatch):
+    for name in ("OIDC_ISSUER_URL", "OIDC_CLIENT_ID"):
         monkeypatch.delenv(name, raising=False)
     fresh = Settings(_env_file=None)
-    assert fresh.oidc_issuer_url == "" and fresh.oidc_client_id == "" and fresh.secret_key == ""
+    assert fresh.oidc_issuer_url == "" and fresh.oidc_client_id == ""
 
 
 async def test_before_sign_in_is_set_up_there_is_only_the_code(visitor):

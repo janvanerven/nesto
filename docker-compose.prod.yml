@@ -1,10 +1,14 @@
-# Nesto. This file is all you need: "docker compose -f docker-compose.prod.yml up -d",
-# then open http://<server>:8080 (put a TLS proxy in front for everyday use).
+# Nesto. Put one line in a file named .env next to this one:
+#   SECRET_KEY=<a long random string>
+#     make one with: python3 -c "import secrets; print(secrets.token_urlsafe(64))"
+#     It seals the credentials Nesto stores. Keep a copy apart from the data, and never change it.
+# Then "docker compose -f docker-compose.prod.yml up -d" and open http://<server>:8080
+# (put a TLS proxy in front for everyday use).
 # The first time, sign in with the backup code from
 # "docker compose -f docker-compose.prod.yml logs backend" and set up single sign-on.
 # That and everything else is set in Nesto itself.
 #
-# Optional, in a file named .env next to this one:
+# Optional, in the same .env:
 #   NESTO_VERSION=1.16.0   pin a release instead of "latest"
 #   NESTO_BIND=127.0.0.1   when the TLS proxy runs on this same host
 services:
@@ -12,8 +16,10 @@ services:
     image: ghcr.io/janvanerven/nesto/backend:${NESTO_VERSION:-latest}
     volumes:
       - nesto-data:/app/data
-    # No environment is needed. What may be set (LOG_LEVEL, and the variables an
-    # older setup had) is in .env.example.
+    environment:
+      # The one variable the backend needs. Everything else is set in Nesto itself;
+      # what may be set besides (LOG_LEVEL, and the variables an older setup had) is in .env.example.
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the .env file next to this Compose file (see the top of this file)}
     init: true
     stop_grace_period: 30s
     restart: unless-stopped

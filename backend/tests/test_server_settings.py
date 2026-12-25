@@ -5,7 +5,6 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-from app import config
 from app.config import Settings, settings
 from app.models.household import HouseholdMember
 from app.models.server_setting import ServerSetting
@@ -268,10 +267,11 @@ async def test_the_environment_is_taken_over_once(db_session, monkeypatch, tmp_p
 
     adopted = await server_settings.adopt_environment(db_session)
     assert adopted == [
-        "SECRET_KEY", "OIDC_ISSUER_URL", "OIDC_CLIENT_ID", "OIDC_REDIRECT_URI", "AVIZO_URL", "AVIZO_KEY", "CELESTE_URL", "SEKURA_URL", "SMTP_*",
+        "OIDC_ISSUER_URL", "OIDC_CLIENT_ID", "OIDC_REDIRECT_URI", "AVIZO_URL", "AVIZO_KEY", "CELESTE_URL", "SEKURA_URL", "SMTP_*",
         "DIGEST_DAILY_HOUR", "CALDAV_ALLOWED_HOSTS", "VAPID_PRIVATE_KEY", "VAPID_PUBLIC_KEY",
     ]
-    assert (tmp_path / "secret_key").read_text() == settings.secret_key
+    # The sealing key is the environment's alone: never copied beside the data
+    assert [f.name for f in tmp_path.iterdir() if "secret" in f.name] == []
     assert await server_settings.ensure_vapid_keys(db_session) is False
     assert await server_settings.adopt_environment(db_session) == []
 
@@ -331,58 +331,18 @@ async def test_a_setting_sealed_with_another_key_is_skipped_not_fatal(db_session
 
 # --- The key that seals ----------------------------------------------------------------
 
-@pytest.fixture
-def key_folder(monkeypatch, tmp_path):
-    monkeypatch.setattr(settings, "database_url", f"sqlite+aiosqlite:///{tmp_path}/data/nesto.db")
-    monkeypatch.setattr(config, "_generated", None)
-    return tmp_path / "data"
-
-
-def test_key_is_made_once_and_kept(key_folder, monkeypatch):
-    monkeypatch.setattr(settings, "secret_key", "")
-    first = config.secret_key()
-    assert len(first) >= 64 and (key_folder / "secret_key").read_text() == first
-    assert (key_folder / "secret_key").stat().st_mode & 0o777 == 0o600
-    monkeypatch.setattr(config, "_generated", None)  # a restart
-    assert config.secret_key() == first
-
-
-def test_key_from_the_environment_wins_and_is_kept_exactly(key_folder, monkeypatch):
-    env_key = "E" * 40 + " with spaces+/= "
-    monkeypatch.setattr(settings, "secret_key", env_key)
-    assert config.secret_key() == env_key and not (key_folder / "secret_key").exists()
-    assert config.adopt_secret_key() is True and config.adopt_secret_key() is False
-    # The line goes from .env: the same key, byte for byte, so what was sealed still opens
-    monkeypatch.setattr(settings, "secret_key", "")
-    assert config.secret_key() == env_key
-
-
-def test_another_key_in_the_environment_keeps_the_earlier_one_aside(key_folder, monkeypatch):
-    monkeypatch.setattr(settings, "secret_key", "")
-    made = config.secret_key()
-    monkeypatch.setattr(settings, "secret_key", "N" * 40)
-    assert config.adopt_secret_key() is True
-    assert (key_folder / "secret_key").read_text() == "N" * 40
-    assert (key_folder / "secret_key.previous").read_text() == made
-
-
-def test_a_folder_that_cant_keep_the_key_stops_the_start(monkeypatch, tmp_path):
-    blocker = tmp_path / "file"
-    blocker.write_text("")
-    monkeypatch.setattr(settings, "database_url", f"sqlite+aiosqlite:///{blocker}/data/nesto.db")
-    monkeypatch.setattr(settings, "secret_key", "")
-    monkeypatch.setattr(config, "_generated", None)
-    with pytest.raises(RuntimeError):
-        config.secret_key()
-
-
-def test_settings_start_with_an_empty_environment_but_for_sign_in(monkeypatch):
+def test_the_key_has_to_be_in_the_environment(monkeypatch):
     monkeypatch.delenv("SECRET_KEY")
-    fresh = Settings(_env_file=None, oidc_issuer_url="https://auth.example.com", oidc_client_id="nesto")
-    assert fresh.secret_key == "" and fresh.smtp_port is None
-    with pytest.raises(ValueError):
-        Settings(_env_file=None, oidc_issuer_url="https://auth.example.com", oidc_client_id="nesto", secret_key="short")
-    assert Settings(_env_file=None, oidc_issuer_url="x", oidc_client_id="y", smtp_port="", digest_daily_hour="").smtp_port is None
+    for given in ({}, {"secret_key": ""}, {"secret_key": "short"}):
+        with pytest.raises(ValueError, match="SECRET_KEY"):
+            Settings(_env_file=None, **given)
+    key = "E" * 40 + "+/="
+    assert Settings(_env_file=None, secret_key=key).secret_key == key
+    monkeypatch.setenv("SECRET_KEY", key)
+    fresh = Settings(_env_file=None)
+    # ... and it is the only thing that has to be
+    assert fresh.secret_key == key and fresh.smtp_port is None
+    assert Settings(_env_file=None, smtp_port="", digest_daily_hour="").smtp_port is None
 
 
 def test_public_address_comes_from_sign_in_unless_given(monkeypatch):

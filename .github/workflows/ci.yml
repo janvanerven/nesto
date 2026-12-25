@@ -18,7 +18,9 @@ jobs:
     defaults:
       run:
         working-directory: ./backend
-    # No environment on purpose: Nesto has to start, migrate and be tested without any.
+    # The sealing key is the one variable the backend needs; nothing else is given on purpose.
+    env:
+      SECRET_KEY: test-secret-key-for-ci-that-is-at-least-32-characters-long
     steps:
       - uses: actions/checkout@v5
 

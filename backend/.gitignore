@@ -4,5 +4,3 @@
 __pycache__/
 *.pyc
 .venv/
-data/secret_key*
-data/.secret_key-*

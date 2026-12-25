@@ -4,7 +4,7 @@ from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from app.config import secret_key
+from app.config import settings
 
 _fernet_instance: Fernet | None = None
 
@@ -18,7 +18,7 @@ def _get_fernet() -> Fernet:
     """
     global _fernet_instance
     if _fernet_instance is None:
-        key_bytes = secret_key().encode()
+        key_bytes = settings.secret_key.encode()
         derived = HKDF(
             algorithm=SHA256(),
             length=32,

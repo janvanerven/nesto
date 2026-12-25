@@ -36,14 +36,22 @@ Manage your household's reminders, calendar, and shopping lists — all in one p
 
 ## Setup
 
-Nesto needs no `.env` and no environment variables. One file, `docker-compose.prod.yml`, is
-enough; everything else is set in Nesto itself.
+Nesto needs `docker-compose.prod.yml` and one variable, `SECRET_KEY`. Everything else is set in
+Nesto itself.
 
 ### 1. Start
 
+`SECRET_KEY` seals the credentials Nesto stores. It lives in the environment, not beside the data
+it protects. Put it in a file named `.env` next to the Compose file, then start:
+
 ```bash
+echo "SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(64))')" >> .env
+chmod 600 .env
 docker compose -f docker-compose.prod.yml up -d
 ```
+
+Keep a copy of the key somewhere else than the data and its backups, and never change it
+(see [Backups](#backups)).
 
 This runs:
 - **backend** — FastAPI, with auto-migration on startup
@@ -120,8 +128,7 @@ all on the set-up page too). Nothing there needs a restart.
 | Email | The mail server for reminders and digests, and the hours digests go out |
 | Calendar servers at home | CalDAV servers on the home network that calendar sync may connect to. Servers on the internet need no entry |
 
-Nesto makes its own keys at first start: the key that seals stored credentials
-(`data/secret_key` in the data volume) and the keys for push notifications.
+Nesto makes the keys for push notifications itself at first start.
 
 #### Avizo (optional)
 
@@ -169,16 +176,16 @@ the backend wins over what is saved, and Settings shows that setting as read-onl
 environment").
 
 1. Update the images **with the Compose file and `.env` you have** (`pull`, then `up -d`). At this
-   start Nesto copies what the environment holds into its own settings, `SECRET_KEY` included, and
-   lists what it took over in the backend's log.
-2. Replace your Compose file with the current `docker-compose.prod.yml`, which gives the
-   containers no environment, and remove everything from `.env` except `NESTO_VERSION` and
-   `NESTO_BIND` if you use them. Start again. Everything is now changed in Settings.
+   start Nesto copies the settings the environment holds into its own, and lists what it took over
+   in the backend's log.
+2. Replace your Compose file with the current `docker-compose.prod.yml`, which gives the backend
+   only `SECRET_KEY`. **Keep the `SECRET_KEY` line in `.env` exactly as it is**; everything else
+   can go, except `NESTO_VERSION` and `NESTO_BIND` if you use them. Start again. Everything is now
+   changed in Settings.
 
-Take the steps in this order. Started without `SECRET_KEY` before it was copied, Nesto would make
-a new key and could not read the stored CalDAV, Sekura and OpenRouter credentials until the old
-key is given once more. (If that happens: start once with the old `.env`; the key made in between
-is kept as `data/secret_key.previous`.)
+`SECRET_KEY` stays where it was, so the stored credentials stay readable whichever step comes
+first. Skipping step 1 only means the settings are not taken over: Nesto then starts without
+single sign-on and you enter them again, as in a new setup.
 
 `.env.example` lists every variable Nesto still reads.
 
@@ -313,12 +320,12 @@ file copy of the database is **not** safe: in WAL mode recent writes live in a s
 
 Two things the database backup does **not** contain:
 
-- **The key, `data/secret_key` in the data volume.** It seals the stored CalDAV, Sekura, OpenRouter,
-  Avizo and mail credentials and the push keys, and is deliberately not in the database backup.
-  Without it those have to be entered again after a restore (and people have to switch push
-  notifications on again). Keep a copy somewhere else:
-  `docker compose -f docker-compose.prod.yml exec backend cat data/secret_key`.
-  To restore it, put that text back in the same file, or give it once as `SECRET_KEY`.
+- **The key, `SECRET_KEY` in `.env`.** It seals the stored CalDAV, Sekura, OpenRouter, Avizo and
+  mail credentials and the push keys. It is in the environment and never in the data volume or its
+  backups, so that a copy of the data alone opens none of them. Back the two up separately: the
+  data with the backups, the key somewhere else (a password manager, for instance). To restore,
+  put the database back and start with the same `SECRET_KEY`. Without the key those credentials
+  have to be entered again (and people have to switch push notifications on again).
 - **Documents.** They live in Sekura, not in Nesto.
 
 `./backups/` is on the same disk as the database. Copy it off the machine (rsync, restic, ...) if
@@ -336,7 +343,8 @@ docker compose -f docker-compose.prod.yml up -d
 ## Development
 
 ```bash
-# Start dev containers (hot reload): backend on :8000, Vite on :5173. No .env needed.
+# Start dev containers (hot reload): backend on :8000, Vite on :5173.
+# Needs one line in .env: SECRET_KEY=<a long random string> (see .env.example)
 docker compose up
 docker compose exec backend python -m alembic upgrade head   # first time, and after pulling
 docker compose logs backend                                    # the backup code, until single sign-on is set up
