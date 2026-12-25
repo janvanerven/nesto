@@ -124,6 +124,7 @@ all on the set-up page too). Nothing there needs a restart.
 | Single sign-on | The provider people sign in with, and Nesto's own address |
 | Avizo | Address and key of the shared notification center (see below) |
 | Céleste | Address of the assistant service (see below) |
+| Access tokens | The provider another service's tokens come from, and the two groups that may read and change (see [For Céleste](#for-céleste)). Off until filled in |
 | Sekura | Address of the document vault; each person then connects their own key |
 | Email | The mail server for reminders and digests, and the hours digests go out |
 | Calendar servers at home | CalDAV servers on the home network that calendar sync may connect to. Servers on the internet need no entry |
@@ -151,6 +152,7 @@ becomes Avizo's: one place for the notifications of every app.
   both apps, the two providers in Authentik must use the same *Subject mode*.
 - Reminders and events about to start are sent as `high` priority, mentions as `normal`, new
   notes as `low`.
+- Other systems in Avizo can listen in: see [Telling her](#telling-her).
 - Nesto's own inbox and push notifications keep working. When Avizo doesn't answer, nothing is
   lost: the notification is still in Nesto's inbox, which is also the bell you see offline.
 
@@ -163,6 +165,7 @@ and nothing changes without a yes. The conversation stays while you move between
 
 - Only the address, no path.
 - Céleste must have `NESTO_URL` set to the address people use for Nesto in the browser.
+- For her to read and change anything, set up **Access tokens**: see [For Céleste](#for-céleste).
 - Both must be `https` on the same site, such as `nesto.example.com` and `celeste.example.com`.
   Otherwise she can't sign anyone in inside Nesto.
 - Céleste answers only on the home network. Away from home, Nesto says she can't be reached.
@@ -219,6 +222,245 @@ nesto.example.com {
 }
 ```
 
+## For Céleste
+
+Céleste has one shape for every app of the household: "What an app offers
+Céleste", `docs/app-contract.md` in her repository.
+[`docs/celeste-contract.md`](docs/celeste-contract.md) says which parts of it
+Nesto meets and where it goes its own way. This is how it works.
+
+### Access tokens
+
+Another service can ask Nesto for a person by sending
+`Authorization: Bearer <token>` with an access token that Authentik issued for
+that person (for Céleste: by token exchange, RFC 8693). It works for the API
+and for `/mcp`. **It is off until it is set up under Settings > Access tokens**,
+and then a token does two things and no more: it reads a fixed list, and for
+people in a second group it adds to a shorter one.
+
+**A second provider in Authentik, for tokens alone.** Nesto's app in the browser
+is a public client: it sends the token of the provider people sign in with on
+every request. So a token for *that* provider is a person signed in, and Nesto
+cannot tell who holds it. Access tokens therefore come from a provider of
+their own:
+
+1. In Authentik, make a second OAuth2/OpenID provider and application for
+   Nesto, for example `nesto-celeste`, with the same *Subject mode* as the one
+   people sign in with (a person must have the same `sub` in both). Under
+   *Federated OIDC Providers*, name Céleste's provider. Bind the application
+   to the people who may be asked for.
+2. Make two groups there, or choose two you have: one whose members a token may
+   **read** for, one whose members it may also **change** for. The `profile`
+   scope puts `groups` in the token.
+3. In Nesto, under **Settings > Access tokens**, enter that provider's address
+   and client ID and the two group names. Nesto asks the provider's discovery
+   before it saves, and refuses the provider people sign in with.
+4. In Céleste's settings, give Nesto's client ID as the new provider's.
+
+- *Groups that may read*: a token with one of these may read. While it is
+  empty, or no provider is named, **no token is accepted**.
+- *Groups that may also change*: a token with one of these **and** one of the
+  first may also change. While it is empty, no token changes anything.
+
+The token is signed with `RS256` by that provider, `aud` holds its client ID,
+and it carries `sub`, `iat`, `exp` and `groups`. The person is found by `sub`,
+as at sign-in, and sees their own household and no other. `act.sub`, when it is
+there, names who asks for the person; the log keeps it with every change a
+token makes (never what was changed). A token makes nobody known here and
+leaves no trace: no user is made, no name or last sign-in is updated.
+
+Authentik decides who gets a token, and the two groups are all there is: in or
+out, and whether things may be changed. Nesto adds no roles of its own.
+
+**What a token may ask** is two closed lists in `backend/app/token_auth.py`;
+a route that is on neither is closed to tokens, and a test fails when a new
+route is on no list.
+
+| | |
+|---|---|
+| Reads | the household and its members, search, reminders, events, events from connected calendars, lists and their items, the board, meals, the address book, birthdays |
+| Changes (second group) | adds a reminder, an event, a list, one or several list items, a birthday, a person, an address; changes a person or an address in the address book |
+| Never | any delete; everything under `/documents`; sharing and the calendar feed; members, invites, ownership, making or leaving a household; the profile; sign-in, keys and connections (Sekura, calendars, push); every setting; exports; reading a recipe from the web or a link on a list; anything else that is not above (expenses, cards, comments, the inbox, completing or editing a reminder) |
+
+A person signed in may do what they always could; none of this touches the app.
+
+> **Upgrading from before 1.16: this closes what Céleste could do, on purpose.**
+> Until now Céleste traded for a token of the provider people sign in with.
+> Nesto took that for the person themselves, so it could do **everything** the
+> person can: delete, read and share documents, remove members, change
+> settings. After the upgrade:
+>
+> - A token that says it was made for another party to act with (an `act`
+>   claim, or an `azp` that is not Nesto's own client) is refused with 403 on
+>   every route. Nothing is open "as before".
+> - **Nesto cannot see every such token.** Whether a traded token carries
+>   those claims is up to Authentik. So also do this, once: in Authentik, on
+>   the provider people sign in to Nesto with, **remove Céleste's provider
+>   from *Federated OIDC Providers***. Then no token of that provider can be
+>   had by trading at all. Until you do, treat the old way as open.
+> - Céleste reaches Nesto again once the four steps above are done. Until
+>   then she is told 401 or 403 and says she can't reach Nesto. People notice
+>   nothing in the app.
+> - What she could do before and can't now, with everything set up: complete,
+>   edit or delete anything; touch documents, cards, expenses, comments or
+>   the inbox; anything about members, households, the profile or settings.
+>   She keeps every read and every change she used, and gains `GET
+>   …/birthdays` and adding several list items at once.
+
+### MCP server
+
+`/mcp` (and `/mcp/`) speaks the [Model Context Protocol](https://modelcontextprotocol.io/)
+over streamable HTTP, at the app's own address, for an access token and nothing
+else: someone signed in gets 401 there. Every tool is one route of the two
+lists, and calling it asks that route inside the app with the token the call
+came with. So the API is the lock: MCP opens nothing of its own.
+
+| Tool | Asks (under `/api/households/{household_id}` but for the first) |
+|---|---|
+| `list_households` | `GET /api/households` |
+| `list_members` | `GET /members` |
+| `search` (`q`) | `GET /search` |
+| `list_reminders` (`status`, `limit`, `offset`) | `GET /tasks`, as `{"result": [...], "more": true}` |
+| `list_events` (`start`, `end`) | `GET /events` |
+| `list_external_events` (`start`, `end`) | `GET /external-events` |
+| `list_lists` (`status`) | `GET /lists` |
+| `list_items` (`list_id`) | `GET /lists/{list_id}/items` |
+| `list_notices` (`limit`, `offset`) | `GET /notices`, as `{"result": [...], "more": false}` |
+| `list_meals` (`start`, `end`) | `GET /meals` |
+| `list_contacts` | `GET /contacts` |
+| `list_birthdays` | `GET /birthdays` |
+| `add_reminder`, `add_event`, `add_list`, `add_birthday`, `add_person`, `add_address` | `POST /tasks`, `/events`, `/lists`, `/birthdays`, `/contacts/people`, `/contacts/addresses` |
+| `add_list_item`, `add_list_items` (`list_id`) | `POST /lists/{list_id}/items`, `…/items/bulk` |
+| `change_person` (`person_id`), `change_address` (`address_id`) | `PATCH /contacts/people/{person_id}`, `/contacts/addresses/{address_id}` |
+
+Every tool but `list_households` takes `household_id`. The reading tools are
+marked `readOnlyHint: true`. `tools/list` shows a token what it may call:
+without a group that may change, the ten changing tools are not there, and
+calling one anyway is the API's 403. Results are `structuredContent`, the same
+JSON as the API gives, with the app's own ids: texts that never change. A
+list comes as `{"result": [...]}`. Two lists are cut off at a limit, reminders
+(100, at most 500) and the board (20, at most 100): those say `more`, and
+`offset` gives the rest. The API says the same in an `X-More` header. Every
+other list is whole, but search, which gives the best eight of each kind. No
+session is kept; every request is judged by the token it brings. `GET` and
+`DELETE` on `/mcp` answer 405.
+
+### Changing something: `dry_run`, `request_id`, `expect`
+
+The ten changing routes take three things beside their own body. **A call with
+none of them answers as it always did**: the thing itself, with 201 or 200.
+
+A new thing is named by the caller: with any of the three, send its `id`, a
+UUID you make (for `add_list_items`, one for each item). An id that is there
+already adds nothing, for everyone and for good.
+
+**`dry_run: true`** changes nothing and answers with the preview:
+
+```json
+{"dry_run": true,
+ "items": [{"id": "<the id you sent>",
+            "lines": ["Bins out", "Due 1 March 2027", "For Sanne", "Every 2 weeks"],
+            "state": "314064c00edf246b",
+            "reminder": {"id": "…", "title": "Bins out", "due_date": "2027-03-01", "status": "pending", "…": "…"},
+            "alike": ["<id of an open reminder with the same title>"]}],
+ "targets": [], "undoable": true, "failed": [], "skipped": []}
+```
+
+- `lines` are the app's own words for the thing, ready for a card.
+- Beside them the thing itself, as reading it would give it: `reminder`,
+  `event`, `list`, `item` (with its `list`, and `group`: the list's id),
+  `birthday`, `person` (with the `address` it is put at), `address` (with
+  `moving`: the people who move there). A change to a contact has `changes`:
+  `{"phone": {"from": "0612", "to": "0699"}}`, and lines such as
+  `Phone: 0612 → 0699`.
+- `alike` holds the ids of what is there already and looks the same: an open
+  reminder of that title, an event of that title at that moment, a list of
+  that name, an open item of that name on that list, a person of that name,
+  an address of that name or at that street and postcode. At most five. No
+  reason to refuse; the person decides.
+- `skipped` holds a new thing whose id is there already (`exists`), `failed`
+  one that has nowhere to go (`gone`: the list, the address, a person who
+  would move, or the contact to change is no longer there).
+- `undoable` is `true` for everything that is added: the person removes it in
+  the app (a token can't). It is `false` for a change to a contact: what was
+  there before is not kept.
+- `targets` is always empty.
+
+**`request_id`**, a UUID from the caller, makes the call happen once for that
+caller. The same id again changes nothing and gives the first answer, with
+`"replayed": true`, also when that answer was an error. The same id with
+other arguments, or for another tool, is a 409 `conflict`. It is kept for 48
+hours, with the ids and how each ended, and no name or text. The row is
+written in the transaction that makes the change, so two calls at the same
+moment change once and nothing is ever half done.
+
+**`expect`** holds, for each id, the `state` the preview gave. For something
+new the state says what it hangs on: the list and its name, the address a
+person is put at, the people who move to a new address and where they live
+now, who a reminder is for. For a contact it says how the contact is now.
+Where one differs the thing is left alone and named under `skipped`:
+`changed`, or `gone`.
+
+A call with `request_id` or `expect` answers by item, with 200:
+
+```json
+{"done": ["<id>"], "failed": [{"id": "<id>", "reason": "gone"}], "skipped": [{"id": "<id>", "reason": "changed"}]}
+```
+
+`add_list_items` adds all the items it may or none: one transaction. What is
+wrong with the call itself (a field that breaks a rule, a list that is
+archived, an id that another household uses) is an error, and then nothing is
+changed. The three work the same for someone signed in.
+
+### Errors
+
+Every error is `{"detail": "<plain sentence>", "code": "<what it is>"}`: the
+`detail` as it always was, the `code` beside it. Over MCP the sentence is the
+text of the tool error and its `structuredContent` is
+`{"code": "…", "status": 404}`.
+
+| Code | Status | |
+|---|---|---|
+| `forbidden_read` | 403 on a `GET`, and on `/mcp` itself | Not in a group that may read, or not for a token |
+| `forbidden_change` | 403 on anything else | Not in the group that may change, or not for a token |
+| `not_found` | 404 | Not there, or not the person's: the two look the same |
+| `conflict` | 409 | The `request_id` stands for another call, the id is in use elsewhere, or the list is archived |
+| `busy` | 429 | The database is held. Nothing was changed; the same call works a moment later |
+| `upstream` | 502, 503, 504 | A server behind Nesto didn't answer. No route a token reaches asks one |
+| `invalid` | 400, 422 | The request can't be taken as it is. Nothing was changed |
+
+401 has no code: the token is no good, and why is in the log. The proxy's own
+limit (20 requests a second from one address) answers 503 before Nesto is
+asked, with no code. `sealed` never
+comes from here. `busy` and `upstream` are not kept for a `request_id`, so the
+same id can be sent again.
+
+### Telling her
+
+With Avizo connected, name Céleste's system under **Settings > Avizo > Also
+send to these systems** (the name Avizo has for her; nothing is sent to a
+system until one is named). Every notification then goes to the person and to
+those systems, and says what it is beside its words:
+
+```json
+{"to": {"users": ["<sub>"], "systems": ["celeste"]},
+ "system_message": {"kind": "reminder.due", "about": [{"kind": "reminder", "id": "<id>"}]}}
+```
+
+| `kind` | When | `about` |
+|---|---|---|
+| `reminder.due` | A reminder is due today | the `reminder` |
+| `event.soon` | An event starts in about an hour | the `event` |
+| `comment.mention` | Someone was mentioned in a comment | the `reminder` or `event` it is on |
+| `notice.new` | A new note on the board | the `notice` |
+| `nesto.test` | The test from Settings | nothing |
+| `nesto.other` | Anything that names no kind | nothing |
+
+The kinds never change their spelling, and the ids are the ones the reading
+tools give. Without a system named the message is as it always was. A name
+Avizo doesn't know keeps nothing from the people: it is sent again without the
+systems.
+
 ## Container Images
 
 Multi-arch images (amd64 + arm64) are built by GitHub Actions every time a pull request is merged
@@ -242,6 +484,10 @@ file named `.env` next to the Compose file to pin production to a release instea
 docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
+
+**To 1.16 with Céleste in use:** she can't reach Nesto until access tokens are set up, and the old
+way must be closed in Authentik by hand. Read the upgrade note under
+[Access tokens](#access-tokens) first.
 
 Migrations run automatically when the backend starts. If the schema is about to change, the backend
 first saves a snapshot of the database to `pre-migration/` inside the data volume (the last three are
@@ -299,6 +545,7 @@ All endpoints are prefixed with `/api/`. Protected routes require a Bearer token
 | GET/POST | `/api/households/{id}/lists/{listId}/items` | List/add items |
 | PATCH/DELETE | `/api/households/{id}/lists/{listId}/items/{itemId}` | Update/delete item |
 | GET | `/api/health` | Health check |
+| POST | `/mcp` | MCP server for access tokens (see [For Céleste](#for-céleste)) |
 
 ## Database
 
