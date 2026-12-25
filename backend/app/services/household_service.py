@@ -105,6 +105,21 @@ async def is_owner(db: AsyncSession, household_id: str, user_id: str) -> bool:
     return result.scalar_one_or_none() == OWNER
 
 
+async def is_server_admin(db: AsyncSession, user_id: str) -> bool:
+    """May this person change the settings of Nesto as a whole?
+
+    Nesto has no administrators of its own. The settings of the server are in
+    the hands of the owner of the first household made on it: the person who
+    set Nesto up. Whoever that household's owner hands over to, takes this over.
+    """
+    if not user_id:
+        return False
+    first = (await db.execute(
+        select(Household.id).order_by(Household.created_at, Household.id).limit(1)
+    )).scalar_one_or_none()
+    return first is not None and await is_owner(db, first, user_id)
+
+
 async def _require_owner(db: AsyncSession, household_id: str, user_id: str) -> Household:
     household = await get_household(db, household_id, user_id)
     if household.role != OWNER:

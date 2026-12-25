@@ -15,6 +15,7 @@ from app.services.sekura_connection_service import (
     get_sekura_connection,
     save_sekura_connection,
 )
+from app.services import avizo, household_service, sekura_service, server_settings
 from app.services.user_service import update_user, upsert_user
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -52,18 +53,41 @@ class IntegrationsResponse(BaseModel):
     email: bool
     push: bool
     documents: bool
+    # May this person change the settings of Nesto as a whole (see /api/settings)
+    admin: bool
 
 
 @router.get("/me/integrations", response_model=IntegrationsResponse)
 async def integrations(
     request: Request,
-    _token: dict[str, Any] = Depends(decode_token),
+    token: dict[str, Any] = Depends(decode_token),
+    db: AsyncSession = Depends(get_db),
 ):
     """Which optional services this server has set up, so the app only offers what can work."""
     return IntegrationsResponse(
-        email=bool(settings.smtp_host),
-        push=bool(settings.vapid_private_key and settings.vapid_public_key),
-        documents=getattr(request.app.state, "sekura", None) is not None,
+        email=bool(server_settings.smtp().host),
+        push=bool(server_settings.vapid_private_key() and server_settings.vapid_public_key()),
+        documents=sekura_service.current(request.app) is not None,
+        admin=await household_service.is_server_admin(db, token.get("sub") or ""),
+    )
+
+
+class LinksResponse(BaseModel):
+    celeste_url: str
+    avizo_url: str
+    vapid_public_key: str
+
+
+@router.get("/me/links", response_model=LinksResponse)
+async def links(_token: dict[str, Any] = Depends(decode_token)):
+    """What the app needs to know about the services around it: where Céleste and
+    Avizo are (to show them in a frame) and the public Web Push key. Read when the
+    app opens, so a change on the Settings page needs no new build and no restart."""
+    avizo_origin = server_settings.clean_origin(server_settings.avizo().url) if avizo.is_configured() else None
+    return LinksResponse(
+        celeste_url=server_settings.celeste_url(),
+        avizo_url=avizo_origin or "",
+        vapid_public_key=server_settings.vapid_public_key(),
     )
 
 
@@ -100,7 +124,7 @@ async def get_my_sekura(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    available = getattr(request.app.state, "sekura", None) is not None
+    available = sekura_service.current(request.app) is not None
     conn = await get_sekura_connection(db, user_id)
     if conn is None:
         return SekuraConnectionResponse(configured=False, available=available)
@@ -114,7 +138,7 @@ async def save_my_sekura(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    sekura = getattr(request.app.state, "sekura", None)
+    sekura = sekura_service.current(request.app)
     if sekura is None:
         # Saving an unchecked key would show "Connected" for any text at all
         raise HTTPException(status_code=503, detail="Document storage is not set up on this server")
@@ -146,7 +170,7 @@ async def test_my_sekura(
     if api_key is None:
         return SekuraTestResponse(ok=False, error="Sekura not configured")
 
-    sekura = getattr(request.app.state, "sekura", None)
+    sekura = sekura_service.current(request.app)
     if sekura is None:
         return SekuraTestResponse(ok=False, error="Sekura not enabled on this server")
 

@@ -1,44 +1,111 @@
 import { WebStorageStateStore } from 'oidc-client-ts'
 
-const cfg = (window as any).__NESTO_CONFIG__ || {}
-
-export const oidcConfig = {
-  authority: cfg.OIDC_AUTHORITY || import.meta.env.VITE_OIDC_AUTHORITY || '',
-  client_id: cfg.OIDC_CLIENT_ID || import.meta.env.VITE_OIDC_CLIENT_ID || '',
-  redirect_uri: cfg.OIDC_REDIRECT_URI || import.meta.env.VITE_OIDC_REDIRECT_URI || `${window.location.origin}/callback`,
-  post_logout_redirect_uri: window.location.origin,
-  scope: 'openid profile email offline_access',
-  response_type: 'code',
-  automaticSilentRenew: true,
-  userStore: new WebStorageStateStore({ store: window.localStorage }),
+/**
+ * Which provider people sign in with. It is set in Nesto itself (Settings, by
+ * the person who set Nesto up, or first of all with the backup code) and asked
+ * of the backend when the app starts: nothing about it is built into the app or
+ * written into the frontend container. The last answer is kept on the device,
+ * so the app also starts offline and without waiting.
+ */
+export interface SignInConfig {
+  authority: string
+  client_id: string
 }
 
-/**
- * The origin of a usable address for a service shown in a frame (Céleste, Avizo),
- * or '' when it is not one: https and a plain host name, no path. The two
- * container start scripts, docker-entrypoint.sh and nginx/40-frame-src.sh, take
- * only such an https origin. This takes the same and, for development
- * (VITE_CELESTE_URL, VITE_AVIZO_URL), http on this machine.
- */
-function frameOriginOf(address: string): string {
-  const label = '[a-z0-9]([a-z0-9-]*[a-z0-9])?'
-  const allowed = new RegExp(
-    String.raw`^(https://${label}(\.${label})*|http://(localhost|127\.0\.0\.1))(:[1-9][0-9]{0,4})?/?$`,
-    'i',
-  )
-  if (!allowed.test(address)) return ''
+const SAVED_KEY = 'nesto-sign-in'
+
+function sameConfig(a: SignInConfig | null, b: SignInConfig | null): boolean {
+  return a?.authority === b?.authority && a?.client_id === b?.client_id
+}
+
+function readSaved(): SignInConfig | null {
   try {
-    return new URL(address).origin
+    const saved = JSON.parse(localStorage.getItem(SAVED_KEY) ?? 'null')
+    return saved && typeof saved.authority === 'string' && typeof saved.client_id === 'string' && saved.authority
+      ? { authority: saved.authority, client_id: saved.client_id }
+      : null
   } catch {
-    return ''
+    return null
   }
 }
 
-/** Where the separate Céleste service runs. Empty: no assistant. */
-export const celesteOrigin: string = frameOriginOf(cfg.CELESTE_URL || import.meta.env.VITE_CELESTE_URL || '')
+function remember(config: SignInConfig | null): void {
+  try {
+    if (config) localStorage.setItem(SAVED_KEY, JSON.stringify(config))
+    else localStorage.removeItem(SAVED_KEY)
+  } catch {
+    // Private browsing: asked again at the next start
+  }
+}
 
-/** Where Avizo, the shared notification center, runs. Empty: the bell opens Nesto's own inbox. */
-export const avizoOrigin: string = frameOriginOf(cfg.AVIZO_URL || import.meta.env.VITE_AVIZO_URL || '')
+/** The provider as the server has it now; `undefined` when the server can't be asked. */
+async function ask(): Promise<SignInConfig | null | undefined> {
+  try {
+    const response = await fetch('/api/sign-in', { headers: { Accept: 'application/json' } })
+    if (!response.ok) return undefined
+    const oidc = (await response.json())?.oidc
+    if (!oidc) return null
+    return typeof oidc.authority === 'string' && typeof oidc.client_id === 'string'
+      ? { authority: oidc.authority, client_id: oidc.client_id }
+      : undefined
+  } catch {
+    return undefined
+  }
+}
 
-export const vapidPublicKey: string =
-  cfg.VAPID_PUBLIC_KEY || import.meta.env.VITE_VAPID_PUBLIC_KEY || ''
+let current: SignInConfig | null = null
+
+/**
+ * Find out how people sign in, before the app is shown. Uses what this device
+ * remembers and checks it with the server meanwhile; when the server says
+ * something else (the provider was changed in Settings), the app starts again
+ * with that.
+ */
+export async function loadSignIn(): Promise<SignInConfig | null> {
+  const saved = readSaved()
+  const asked = ask()
+  if (saved) {
+    current = saved
+    void asked.then((fresh) => {
+      if (fresh !== undefined && !sameConfig(fresh, saved)) {
+        remember(fresh)
+        window.location.reload()
+      }
+    })
+    return current
+  }
+  current = (await asked) ?? null
+  remember(current)
+  return current
+}
+
+/** After the provider was changed on this device: start the app again with what the server now says. */
+export async function restartWithNewSignIn(to = '/login'): Promise<void> {
+  const fresh = await ask()
+  if (fresh !== undefined) remember(fresh)
+  window.location.assign(to)
+}
+
+/** Is single sign-on set up? When not, the backup code is the only way in. */
+export function signInReady(): boolean {
+  return current !== null
+}
+
+/** Where oidc-client-ts keeps the signed-in person for the provider in use. */
+export function oidcUserKey(): string | null {
+  return current ? `oidc.user:${current.authority}:${current.client_id}` : null
+}
+
+export function oidcSettings() {
+  return {
+    // Without a provider nothing is ever asked of these two; they only have to be there
+    authority: current?.authority ?? `${window.location.origin}/no-sign-in-yet`,
+    client_id: current?.client_id ?? 'nesto',
+    redirect_uri: `${window.location.origin}/callback`,
+    post_logout_redirect_uri: window.location.origin,
+    scope: 'openid profile email offline_access',
+    response_type: 'code',
+    automaticSilentRenew: true,
+    userStore: new WebStorageStateStore({ store: window.localStorage }),
+  }
+}

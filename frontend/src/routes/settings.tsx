@@ -2,6 +2,8 @@ import { clearLocalData } from '@/offline/query-client'
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { useCurrentUser, useIntegrations, useUpdateUser } from '@/api/user'
+import { useLinks } from '@/api/links'
+import { ServerSettings } from '@/components/settings/server-settings'
 import { deviceTimezone, useHouseholds, useUpdateHousehold } from '@/api/households'
 import { Avatar, Button, Card, Input, Switch, Tabs } from '@/components/ui'
 import { InviteSection, MembersSection } from '@/components/settings/household-members'
@@ -139,6 +141,9 @@ function SettingsPage() {
         <SectionTitle icon={SunMoon}>Appearance</SectionTitle>
         <ThemeToggle />
       </Card>
+
+      {/* Nesto as a whole: only for the person who set it up */}
+      <ServerSettings />
 
       {/* Sign out */}
       <Button variant="ghost" className="w-full" onClick={() => void clearLocalData().finally(() => auth.signoutRedirect())}>
@@ -528,14 +533,14 @@ function NotificationsSection({
   const push = integrations?.push ?? true
   const anyChannel = email || push
   const via = email && push ? 'Email and push' : email ? 'Email' : 'Push notification'
-  const needsEmail = 'Needs email, which is not set up on this server'
+  const needsEmail = 'Needs email, which is not set up yet'
 
   return (
     <div className="space-y-3">
       {!anyChannel && (
         <p className="text-sm text-text-muted bg-background rounded-xl p-3">
-          This server has neither email nor push notifications set up, so nothing can be sent yet. Add
-          the SMTP and VAPID settings to the server's configuration to turn these on.
+          Nesto has neither email nor push notifications set up, so nothing can be sent yet. The
+          person who set Nesto up can add a mail server in these settings.
         </p>
       )}
       {push ? (
@@ -590,6 +595,7 @@ function BrowserNotificationsToggle() {
   const [permissionDenied, setPermissionDenied] = useState(false)
   const saveSub = useSavePushSubscription()
   const deleteSub = useDeletePushSubscription()
+  const { data: links } = useLinks()
 
   useEffect(() => {
     if (!('Notification' in window) || !('serviceWorker' in navigator)) {
@@ -608,7 +614,7 @@ function BrowserNotificationsToggle() {
   }, [])
 
   const handleEnable = async () => {
-    const sub = await subscribeToPush()
+    const sub = await subscribeToPush(links?.vapid_public_key)
     if (!sub) return
     await saveSub.mutateAsync(sub)
     setEnabled(true)
@@ -724,8 +730,7 @@ function SekuraSection() {
   if (connection?.available === false && !connection.configured) {
     return (
       <p className="text-sm text-text-muted">
-        Not set up on this server. Add <span className="font-mono text-xs">SEKURA_URL</span> to the server's
-        configuration to use Documents.
+        Not set up yet. The person who set Nesto up can add Sekura's address in these settings.
       </p>
     )
   }

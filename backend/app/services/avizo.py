@@ -1,24 +1,26 @@
 """Avizo: the notification center the household's apps share.
 
-Nesto is a system there, known by its key (AVIZO_KEY). Everything that lands
+Nesto is a system there, known by its key. Everything that lands
 in a person's inbox here is also sent to them in Avizo, where it shows in the
 bell next to what the other apps have to say. People are addressed by their
 user id, which is the ``sub`` of their sign-in: the same in every app as long
 as the apps' providers in Authentik use the same subject mode.
 
-Optional and never in the way: without AVIZO_URL and AVIZO_KEY nothing is
-sent, and when Avizo does not answer the notification is still in Nesto's own
-inbox and push. Only called from push_service.
+Optional and never in the way: until Avizo is connected on the Settings page
+nothing is sent, and when Avizo does not answer the notification is still in
+Nesto's own inbox and push. Sending is only called from push_service. The
+address and the key are read on every call (services/server_settings.py), so
+connecting or disconnecting works at once.
 """
 import asyncio
 import base64
 import logging
+import re
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import httpx
 
-from app.config import settings
+from app.services import server_settings
 
 logger = logging.getLogger(__name__)
 
@@ -39,24 +41,29 @@ transport: httpx.AsyncBaseTransport | None = None
 _pending: set[asyncio.Task] = set()
 
 
+class AvizoError(Exception):
+    """Connecting failed. ``field`` says which box on the Settings page it is about."""
+
+    def __init__(self, field: str, message: str):
+        super().__init__(message)
+        self.field = field
+
+
 def is_configured() -> bool:
-    return bool(settings.avizo_url and settings.avizo_key)
+    target = server_settings.avizo()
+    return bool(target.url and target.key)
 
 
 def public_url() -> str:
-    """Where people open Nesto in the browser: NESTO_URL, or else the first https origin in CORS_ORIGINS."""
-    candidates = [settings.nesto_url, *settings.cors_origins]
-    for address in candidates:
-        parts = urlsplit(address.strip())
-        if parts.scheme == "https" and parts.netloc:
-            return f"https://{parts.netloc}"
-    return ""
+    """Where people open Nesto in the browser (see server_settings.public_url)."""
+    return server_settings.public_url()
 
 
-def _client() -> httpx.AsyncClient:
+def _client(url: str | None = None, key: str | None = None) -> httpx.AsyncClient:
+    target = server_settings.avizo()
     return httpx.AsyncClient(
-        base_url=settings.avizo_url.rstrip("/") + "/api/v1",
-        headers={"Authorization": f"Bearer {settings.avizo_key}"},
+        base_url=(url or target.url).rstrip("/") + "/api/v1",
+        headers={"Authorization": f"Bearer {key or target.key}"},
         timeout=_SECONDS,
         transport=transport,
         follow_redirects=False,
@@ -70,11 +77,7 @@ def _problem(response: httpx.Response) -> str:
         return response.text[:300]
 
 
-async def describe() -> bool:
-    """Tell Avizo who Nesto is. Called at start, so name, address and icon stay right
-    without anyone touching Avizo. The address is what lets Nesto show the bell."""
-    if not is_configured():
-        return False
+def _description() -> dict:
     body = {
         "name": "Nesto",
         "description": "The household: reminders, calendar, lists and the board",
@@ -83,7 +86,47 @@ async def describe() -> bool:
     if base := public_url():
         body["base_url"] = base
     else:
-        logger.warning("Avizo: set NESTO_URL to Nesto's https address, or the bell and the buttons under a notification can't work")
+        logger.warning(
+            "Avizo: Nesto doesn't know its own https address (OIDC_REDIRECT_URI), "
+            "so the bell and the buttons under a notification can't work"
+        )
+    return body
+
+
+_KEY = re.compile(r"^[\x21-\x7e]{8,300}$")
+
+
+async def check(url: str, key: str) -> None:
+    """Tell the Avizo at this address, with this key, who Nesto is.
+
+    This is what connecting on the Settings page does before anything is saved,
+    so a wrong address or key is found then and not at the first notification.
+    Raises AvizoError with a message fit for the screen.
+    """
+    if not _KEY.match(key):
+        raise AvizoError("key", "Enter the key Avizo gave for Nesto.")
+    away = AvizoError("url", "Avizo did not answer at this address. Check it and try again.")
+    try:
+        async with _client(url, key) as client:
+            response = await client.patch("/system", json=_description())
+    except httpx.HTTPError:
+        raise away from None
+    if response.status_code in (401, 403):
+        raise AvizoError("key", "Avizo refuses this key. Make a new one under Systems in Avizo.")
+    try:
+        known = response.is_success and isinstance(response.json(), dict)
+    except ValueError:
+        known = False
+    if not known:
+        raise away
+
+
+async def describe() -> bool:
+    """Tell Avizo who Nesto is. Called at start, so name, address and icon stay right
+    without anyone touching Avizo. The address is what lets Nesto show the bell."""
+    if not is_configured():
+        return False
+    body = _description()
     try:
         async with _client() as client:
             response = await client.patch("/system", json=body)
@@ -93,7 +136,7 @@ async def describe() -> bool:
     if response.is_error:
         logger.warning("Avizo refused Nesto's description (%s): %s", response.status_code, _problem(response))
         return False
-    logger.info("Avizo integration enabled: %s", settings.avizo_url)
+    logger.info("Avizo integration enabled: %s", server_settings.avizo().url)
     return True
 
 

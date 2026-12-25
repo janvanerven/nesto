@@ -158,7 +158,7 @@ def idp(monkeypatch):
                 calls["refresh"] += 1
             return [signing]
 
-    async def fake_client():
+    async def fake_client(issuer):
         return FakeJwks()
 
     monkeypatch.setattr(auth, "_get_jwks_client", fake_client)
@@ -222,9 +222,9 @@ async def test_integrations_reports_what_is_set_up(client, monkeypatch):
     app.state.sekura = None
     monkeypatch.setattr(settings, "smtp_host", "")
     monkeypatch.setattr(settings, "vapid_private_key", "")
-    assert (await client.get("/api/auth/me/integrations")).json() == {"email": False, "push": False, "documents": False}
+    assert (await client.get("/api/auth/me/integrations")).json() == {"email": False, "push": False, "documents": False, "admin": False}
 
     monkeypatch.setattr(settings, "smtp_host", "smtp.test")
     monkeypatch.setattr(settings, "vapid_private_key", "priv")
     monkeypatch.setattr(settings, "vapid_public_key", "pub")
-    assert (await client.get("/api/auth/me/integrations")).json() == {"email": True, "push": True, "documents": False}
+    assert (await client.get("/api/auth/me/integrations")).json() == {"email": True, "push": True, "documents": False, "admin": False}

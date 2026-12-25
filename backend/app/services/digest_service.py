@@ -5,13 +5,12 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
 from app.models.contact import Person
 from app.models.event import Event
 from app.models.household import Household, HouseholdMember
 from app.models.task import Task
 from app.models.user import User
-from app.services import mailer
+from app.services import mailer, server_settings
 from app.services.recurrence import expand_event_occurrences, occurrence_date
 from app.services.sent_log import already_sent, record_sent
 from app.services.timeutil import local_now, local_today
@@ -360,9 +359,9 @@ async def run_due_digests(db: AsyncSession, now: datetime | None = None) -> int:
         today = local.date()
 
         due = []
-        if user.email_digest_daily and local.hour >= settings.digest_daily_hour:
+        if user.email_digest_daily and local.hour >= server_settings.digest_daily_hour():
             due.append("daily")
-        if user.email_digest_weekly and local.weekday() == 6 and local.hour >= settings.digest_weekly_hour:
+        if user.email_digest_weekly and local.weekday() == 6 and local.hour >= server_settings.digest_weekly_hour():
             due.append("weekly")
 
         for period in due:

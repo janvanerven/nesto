@@ -13,7 +13,7 @@ def _get_fernet() -> Fernet:
     """Return a module-level cached Fernet instance.
 
     Key derivation is intentionally expensive (HKDF); doing it on every
-    encrypt/decrypt call is wasteful. The secret_key is fixed for the
+    encrypt/decrypt call is wasteful. The key is fixed for the
     lifetime of the process, so caching is safe.
     """
     global _fernet_instance

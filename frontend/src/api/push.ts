@@ -1,6 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
 import { apiFetch } from './client'
-import { vapidPublicKey } from '@/auth/config'
 
 function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
@@ -32,9 +31,10 @@ export async function getCurrentPushSubscription(): Promise<PushSubscription | n
   return reg.pushManager.getSubscription()
 }
 
-export async function subscribeToPush(): Promise<PushSubscription | null> {
+/** `vapidPublicKey` is the server's public push key, from `useLinks()`. */
+export async function subscribeToPush(vapidPublicKey: string | undefined): Promise<PushSubscription | null> {
   if (!vapidPublicKey) {
-    console.warn('VAPID_PUBLIC_KEY not configured')
+    console.warn('The server has no push key yet')
     return null
   }
   const reg = await getSwRegistration()

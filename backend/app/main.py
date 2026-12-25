@@ -5,15 +5,17 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 import httpx
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import OperationalError
 
 from app.config import settings
 from app.database import async_session
 from app.logging_config import configure_logging
-from app.services import avizo
+from app.services import avizo, mailer, server_settings
 from app.services.live import LiveUpdatesMiddleware
-from app.routers import assistant, auth, birthdays, calendar_sync, comments, contacts, documents, events, households, inbox, loyalty_cards, modules, notices, push, shopping_lists, tasks
+from app.services.setup_session import announce_if_enabled
+from app.routers import assistant, auth, birthdays, calendar_sync, comments, contacts, documents, events, households, inbox, loyalty_cards, modules, notices, push, server_settings as server_settings_router, shopping_lists, sign_in, tasks
 
 configure_logging()
 logger = logging.getLogger(__name__)
@@ -27,7 +29,7 @@ async def _digest_scheduler_loop():
     while True:
         try:
             await asyncio.sleep(60)
-            if not settings.smtp_host:
+            if not mailer.is_configured():
                 continue
             from app.services.digest_service import run_due_digests
             async with async_session() as db:
@@ -109,13 +111,26 @@ async def lifespan(app: FastAPI):
         timeout=httpx.Timeout(30.0, read=300.0),
         limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
     )
-    if settings.sekura_url:
-        from app.services.sekura_service import SekuraService
-        app.state.sekura = SekuraService(
-            base_url=settings.sekura_url,
-            client=app.state.httpx_client,
-        )
-        logger.info("Sekura integration enabled: %s", settings.sekura_url)
+
+    try:
+        async with async_session() as db:
+            await server_settings.load(db)
+            adopted = await server_settings.adopt_environment(db)
+            if adopted:
+                logger.info(
+                    "Taken over from the environment and saved: %s. These can now be removed from the "
+                    "environment; while they are there they win over what is set in Settings.", ", ".join(adopted),
+                )
+            if await server_settings.ensure_vapid_keys(db):
+                logger.info("Made the keys for push notifications")
+    except OperationalError:
+        # A database that was never migrated (development): say so instead of a traceback
+        logger.error("The database has no server_settings table yet. Run: python -m alembic upgrade head")
+    if not server_settings.sign_in().ready:
+        logger.warning("Single sign-on is not set up yet. Sign in with the backup code below and set it up.")
+    announce_if_enabled()
+    if server_settings.sekura_url():
+        logger.info("Sekura integration enabled: %s", server_settings.sekura_url())
 
     # Not awaited: Avizo being away must not hold up the start
     avizo_task = asyncio.create_task(avizo.describe())
@@ -124,7 +139,7 @@ async def lifespan(app: FastAPI):
     sync_task = asyncio.create_task(_calendar_sync_loop())
     reminder_task = asyncio.create_task(_reminder_scheduler_loop())
     logger.info("Digest scheduler started (household local time: daily from %02d:00, weekly Sun from %02d:00)",
-                settings.digest_daily_hour, settings.digest_weekly_hour)
+                server_settings.digest_daily_hour(), server_settings.digest_weekly_hour())
     logger.info("Calendar sync scheduler started (every 5 minutes)")
     logger.info("Reminder scheduler started (every 15 minutes)")
     yield
@@ -178,6 +193,8 @@ app.include_router(notices.router)
 app.include_router(comments.router)
 app.include_router(push.router)
 app.include_router(inbox.router)
+app.include_router(server_settings_router.router)
+app.include_router(sign_in.router)
 app.include_router(modules.meals_router)
 app.include_router(modules.expenses_router)
 app.include_router(documents.router, prefix="/api")
@@ -185,6 +202,23 @@ app.include_router(calendar_sync.connections_router)
 app.include_router(calendar_sync.external_events_router)
 app.include_router(calendar_sync.feed_token_router)
 app.include_router(calendar_sync.feed_router)
+
+
+@app.get("/api/page-policy", status_code=204)
+async def page_policy():
+    """For the nginx in front: what the app's pages may reach right now.
+
+    nginx asks this for every page it hands out and puts the answer in the
+    Content-Security-Policy: where people sign in (the browser talks to the
+    provider itself) and what may be shown in a frame (Céleste, Avizo). So a
+    change on the Settings page needs no restart of anything. Only origins that
+    passed clean_origin get here.
+    """
+    return Response(status_code=204, headers={
+        "X-Connect-Src": " ".join(server_settings.connect_sources()),
+        "X-Frame-Src": " ".join(server_settings.frame_sources()) or "'none'",
+        "Cache-Control": "no-store",
+    })
 
 
 @app.get("/api/health")

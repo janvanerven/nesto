@@ -8,7 +8,7 @@ import { useWarmCache } from '@/offline/warm-cache'
 import { BottomNav } from '@/components/layout/bottom-nav'
 import { Toaster } from '@/components/ui'
 import { CelesteSheet } from '@/components/assistant/celeste-panel'
-import { celesteOrigin } from '@/auth/config'
+import { useCelesteOrigin } from '@/api/links'
 import { renewSession } from '@/auth/manager'
 import { deviceTimezone, useHouseholds, useUpdateHousehold } from '@/api/households'
 import { useLiveUpdates } from '@/live/use-live-updates'
@@ -38,7 +38,7 @@ export const Route = createRootRoute({
   errorComponent: GlobalError,
 })
 
-const SHELL_EXCLUDED = ['/login', '/callback', '/onboarding']
+const SHELL_EXCLUDED = ['/login', '/callback', '/onboarding', '/setup']
 
 function FullScreenLoading() {
   return (
@@ -112,6 +112,7 @@ function HouseholdGate() {
 
 function RootComponent() {
   const auth = useAuth()
+  const celesteOrigin = useCelesteOrigin()
   const location = useLocation()
   const [isRenewing, setIsRenewing] = useState(false)
   const renewAttempted = useRef(false)
@@ -160,7 +161,8 @@ function RootComponent() {
     // sign-in that has ended was never noticed and the request kept being retried.
     setTokenRefresher(async () => (await renewSession()).access_token)
     setSessionExpiredHandler(() => {
-      auth.signinRedirect()
+      // Fails when the provider is away or not set up: the sign-in page says so
+      auth.signinRedirect().catch(() => window.location.assign('/login'))
     })
   }, [auth.user, auth.signinRedirect])
 

@@ -54,9 +54,9 @@ async def test_send_push_skips_no_subscriptions():
     session, engine = await _make_db()
     try:
         from app.services.push_service import send_push_to_user
-        with patch("app.services.push_service.settings") as mock_settings:
-            mock_settings.vapid_private_key = "fake-key"
-            mock_settings.smtp_from = "test@example.com"
+        with patch("app.services.push_service.server_settings") as mock_settings:
+            mock_settings.vapid_private_key.return_value = "fake-key"
+            mock_settings.smtp.return_value.sender = "test@example.com"
             count = await send_push_to_user(session, "no-such-user", "Test", "Body", "/")
         assert count == 0
     finally:
@@ -69,11 +69,11 @@ async def test_send_push_success():
     try:
         from app.services.push_service import send_push_to_user
         with (
-            patch("app.services.push_service.settings") as mock_settings,
+            patch("app.services.push_service.server_settings") as mock_settings,
             patch("app.services.push_service._send_push_sync") as mock_sync,
         ):
-            mock_settings.vapid_private_key = "fake-key"
-            mock_settings.smtp_from = "test@example.com"
+            mock_settings.vapid_private_key.return_value = "fake-key"
+            mock_settings.smtp.return_value.sender = "test@example.com"
             count = await send_push_to_user(session, USER_ID, "Hello", "World", "/tasks")
         assert count == 1
         mock_sync.assert_called_once()
@@ -98,11 +98,11 @@ async def test_send_push_removes_expired_subscription():
             raise WebPushException("Gone", response=expired_response)
 
         with (
-            patch("app.services.push_service.settings") as mock_settings,
+            patch("app.services.push_service.server_settings") as mock_settings,
             patch("app.services.push_service._send_push_sync", side_effect=raise_410),
         ):
-            mock_settings.vapid_private_key = "fake-key"
-            mock_settings.smtp_from = "test@example.com"
+            mock_settings.vapid_private_key.return_value = "fake-key"
+            mock_settings.smtp.return_value.sender = "test@example.com"
             count = await send_push_to_user(session, USER_ID, "Test", "Body", "/")
 
         await session.commit()  # flush → commit to persist the delete

@@ -18,10 +18,9 @@ jobs:
     defaults:
       run:
         working-directory: ./backend
+    # The sealing key is the one variable the backend needs; nothing else is given on purpose.
     env:
       SECRET_KEY: test-secret-key-for-ci-that-is-at-least-32-characters-long
-      OIDC_ISSUER_URL: https://auth.example.com
-      OIDC_CLIENT_ID: test-client
     steps:
       - uses: actions/checkout@v5
 
@@ -72,3 +71,15 @@ jobs:
 
       - name: Build
         run: npx vite build
+
+  nginx:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # The proxy's configuration is only read when its container starts:
+      # check it here, so a mistake never reaches a published image.
+      - name: Configuration is valid
+        run: |
+          docker build -t nesto-nginx-check ./nginx
+          docker run --rm --add-host backend:127.0.0.1 --add-host frontend:127.0.0.1 nesto-nginx-check nginx -t

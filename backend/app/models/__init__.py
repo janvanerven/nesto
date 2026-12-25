@@ -11,6 +11,7 @@ from app.models.meal import Meal
 from app.models.notification import Notification
 from app.models.push_subscription import PushSubscription
 from app.models.sekura import SekuraConnection
+from app.models.server_setting import ServerSetting
 from app.models.shopping_list import ShoppingItem, ShoppingList, ShoppingListRecipe
 from app.models.task import Task
 from app.models.user import User
@@ -37,6 +38,7 @@ __all__ = [
     "CalendarConnection",
     "ExternalEvent",
     "SekuraConnection",
+    "ServerSetting",
     "PushSubscription",
     "Comment",
 ]

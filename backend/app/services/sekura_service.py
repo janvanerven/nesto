@@ -517,3 +517,26 @@ class SekuraService:
             return buf.getvalue()
         except Exception:
             return None
+
+
+def current(app) -> "SekuraService | None":
+    """The proxy for the Sekura address now in force, or None when there is none.
+
+    Kept on ``app.state.sekura`` and made again when the address changes, so
+    connecting Sekura on the Settings page works without a restart. Anything
+    else found there was put there on purpose (the tests do) and is used as is.
+    """
+    from app.services import server_settings
+
+    url = server_settings.sekura_url()
+    service = getattr(app.state, "sekura", None)
+    if service is not None and not isinstance(service, SekuraService):
+        return service
+    if service is not None and service.base_url == url:
+        return service
+    client = getattr(app.state, "httpx_client", None)
+    if not url or client is None:
+        app.state.sekura = None
+        return None
+    app.state.sekura = SekuraService(base_url=url, client=client)
+    return app.state.sekura

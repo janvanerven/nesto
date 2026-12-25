@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TasksRouteImport } from './routes/tasks'
+import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
@@ -41,6 +42,11 @@ import { Route as DocumentsFileFileIdRouteImport } from './routes/documents.file
 const TasksRoute = TasksRouteImport.update({
   id: '/tasks',
   path: '/tasks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SetupRoute = SetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -197,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof OnboardingRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
+  '/setup': typeof SetupRoute
   '/tasks': typeof TasksRoute
   '/cards/$cardId': typeof CardsCardIdRoute
   '/contacts/$addressId': typeof ContactsAddressIdRoute
@@ -222,6 +229,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
+  '/setup': typeof SetupRoute
   '/tasks': typeof TasksRoute
   '/cards/$cardId': typeof CardsCardIdRoute
   '/contacts/$addressId': typeof ContactsAddressIdRoute
@@ -253,6 +261,7 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
+  '/setup': typeof SetupRoute
   '/tasks': typeof TasksRoute
   '/cards/$cardId': typeof CardsCardIdRoute
   '/contacts/$addressId': typeof ContactsAddressIdRoute
@@ -285,6 +294,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/search'
     | '/settings'
+    | '/setup'
     | '/tasks'
     | '/cards/$cardId'
     | '/contacts/$addressId'
@@ -310,6 +320,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/search'
     | '/settings'
+    | '/setup'
     | '/tasks'
     | '/cards/$cardId'
     | '/contacts/$addressId'
@@ -340,6 +351,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/search'
     | '/settings'
+    | '/setup'
     | '/tasks'
     | '/cards/$cardId'
     | '/contacts/$addressId'
@@ -371,6 +383,7 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
+  SetupRoute: typeof SetupRoute
   TasksRoute: typeof TasksRoute
 }
 
@@ -381,6 +394,13 @@ declare module '@tanstack/react-router' {
       path: '/tasks'
       fullPath: '/tasks'
       preLoaderRoute: typeof TasksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/setup': {
+      id: '/setup'
+      path: '/setup'
+      fullPath: '/setup'
+      preLoaderRoute: typeof SetupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -659,6 +679,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,
+  SetupRoute: SetupRoute,
   TasksRoute: TasksRoute,
 }
 export const routeTree = rootRouteImport

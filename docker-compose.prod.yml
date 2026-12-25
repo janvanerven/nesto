@@ -1,11 +1,25 @@
-# Production: prebuilt images, nginx on port 8080 (put a TLS proxy in front).
-# Set NESTO_VERSION in .env to pin a release (e.g. 1.4.0) instead of "latest".
+# Nesto. Put one line in a file named .env next to this one:
+#   SECRET_KEY=<a long random string>
+#     make one with: python3 -c "import secrets; print(secrets.token_urlsafe(64))"
+#     It seals the credentials Nesto stores. Keep a copy apart from the data, and never change it.
+# Then "docker compose -f docker-compose.prod.yml up -d" and open http://<server>:8080
+# (put a TLS proxy in front for everyday use).
+# The first time, sign in with the backup code from
+# "docker compose -f docker-compose.prod.yml logs backend" and set up single sign-on.
+# That and everything else is set in Nesto itself.
+#
+# Optional, in the same .env:
+#   NESTO_VERSION=1.16.0   pin a release instead of "latest"
+#   NESTO_BIND=127.0.0.1   when the TLS proxy runs on this same host
 services:
   backend:
     image: ghcr.io/janvanerven/nesto/backend:${NESTO_VERSION:-latest}
     volumes:
       - nesto-data:/app/data
-    env_file: .env
+    environment:
+      # The one variable the backend needs. Everything else is set in Nesto itself;
+      # what may be set besides (LOG_LEVEL, and the variables an older setup had) is in .env.example.
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the .env file next to this Compose file (see the top of this file)}
     init: true
     stop_grace_period: 30s
     restart: unless-stopped
@@ -23,14 +37,6 @@ services:
 
   frontend:
     image: ghcr.io/janvanerven/nesto/frontend:${NESTO_VERSION:-latest}
-    # Only what the browser needs; never the whole .env (SECRET_KEY, SMTP password)
-    environment:
-      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL}
-      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID}
-      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI}
-      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
-      CELESTE_URL: ${CELESTE_URL:-}
-      AVIZO_URL: ${AVIZO_URL:-}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
@@ -45,13 +51,9 @@ services:
 
   nginx:
     image: ghcr.io/janvanerven/nesto/nginx:${NESTO_VERSION:-latest}
-    environment:
-      # The only addresses the browser may show in a frame; empty = none
-      CELESTE_URL: ${CELESTE_URL:-}
-      AVIZO_URL: ${AVIZO_URL:-}
     ports:
       # Plain HTTP. If the TLS proxy runs on this same host, set
-      # NESTO_BIND=127.0.0.1 in .env so the port is not reachable from the network.
+      # NESTO_BIND=127.0.0.1 so the port is not reachable from the network.
       - "${NESTO_BIND:-0.0.0.0}:8080:8080"
     depends_on:
       backend:

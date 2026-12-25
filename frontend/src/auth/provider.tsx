@@ -5,7 +5,7 @@ import { userManager } from './manager'
 export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <OidcProvider
-      userManager={userManager}
+      userManager={userManager()}
       onSigninCallback={() => {
         // Remove the code/state from the URL after login
         window.history.replaceState({}, document.title, window.location.pathname)

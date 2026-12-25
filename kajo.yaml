@@ -1,0 +1,18 @@
+# What Kajo needs to run Nesto. The format: janvanerven/principles, manifest.md
+manifest: 1
+name: nesto
+title: Nesto
+description: The household organiser
+
+address:
+  subdomain: nesto
+  domain: applicatiehub.com
+
+icon: frontend/public/icon.svg
+compose: docker-compose.prod.yml
+
+environment:
+  SECRET_KEY:
+    kind: random
+    bytes: 48
+    encrypts: true

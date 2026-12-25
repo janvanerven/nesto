@@ -4,7 +4,7 @@ import ipaddress
 import socket
 from urllib.parse import urlsplit
 
-from app.config import settings
+from app.services import server_settings
 from app.services.safe_fetch import _is_allowed_ip
 
 # Web Push services of the browsers people actually use. A subscription
@@ -30,10 +30,10 @@ def is_push_endpoint_allowed(endpoint: str) -> bool:
 
 
 def _caldav_allowlist() -> tuple[set[str], list]:
-    """CALDAV_ALLOWED_HOSTS: comma-separated host names and/or CIDR ranges on the home network."""
+    """Calendar servers on the home network (Settings): comma-separated host names and/or CIDR ranges."""
     hosts: set[str] = set()
     networks = []
-    for entry in settings.caldav_allowed_hosts.split(","):
+    for entry in server_settings.caldav_allowed_hosts().split(","):
         entry = entry.strip().lower()
         if not entry:
             continue
