@@ -359,3 +359,10 @@ async def test_page_policy_names_the_sign_in_provider(client, monkeypatch):
     monkeypatch.setattr(settings, "oidc_issuer_url", "https://auth.example.com/application/o/nesto/")
     headers = (await client.get("/api/page-policy")).headers
     assert headers["x-connect-src"] == "https://auth.example.com" and headers["x-frame-src"] == "'none'"
+
+
+def test_what_goes_into_the_log_stays_on_one_line():
+    from app.routers.server_settings import _for_log
+
+    assert _for_log("me\r\nWARNING made up\x1b[0m") == "me  WARNING made up [0m"
+    assert len(_for_log("x" * 1000)) == 300

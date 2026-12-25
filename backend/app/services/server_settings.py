@@ -99,7 +99,7 @@ async def save(db: AsyncSession, values: dict[str, object], user_id: str | None 
 # Addresses
 # ---------------------------------------------------------------------------
 
-_ORIGIN = re.compile(r"^https?://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[1-9][0-9]{0,4})?$")
+_ORIGIN = re.compile(r"^https?://[a-z\d]([a-z\d.-]*[a-z\d])?(:[1-9]\d{0,4})?$", re.ASCII)
 
 
 def clean_origin(raw: str) -> str | None:
@@ -355,36 +355,41 @@ def new_vapid_keys() -> tuple[str, str]:
     return _b64url(private), _b64url(public)
 
 
-async def adopt_environment(db: AsyncSession) -> list[str]:
-    """Copy what an older setup has in the environment into the saved settings.
-
-    Only where nothing is saved yet. After one start the lines can be removed
-    from ``.env``. Returns the names that were taken over.
-    """
-    adopted: list[str] = []
-    values: dict[str, object] = {}
-
+def _adopt_sign_in() -> tuple[dict, list[str]]:
     provider = sign_in()
-    if provider.from_env and provider.ready and not saved("sign_in"):
-        values["sign_in"] = {
-            "issuer": provider.issuer, "client_id": provider.client_id, "public_url": provider.public_url,
-        }
-        adopted += ["OIDC_ISSUER_URL", "OIDC_CLIENT_ID"]
-        if provider.public_url:
-            adopted.append("OIDC_REDIRECT_URI")
+    if not (provider.from_env and provider.ready) or saved("sign_in"):
+        return {}, []
+    names = ["OIDC_ISSUER_URL", "OIDC_CLIENT_ID"] + (["OIDC_REDIRECT_URI"] if provider.public_url else [])
+    return {"sign_in": {
+        "issuer": provider.issuer, "client_id": provider.client_id, "public_url": provider.public_url,
+    }}, names
+
+
+def _adopt_avizo() -> tuple[dict, list[str]]:
     env = avizo()
-    if env.from_env and env.url and env.key and not saved("avizo_url"):
-        values.update(avizo_url=env.url, avizo_key=env.key)
-        adopted += ["AVIZO_URL", "AVIZO_KEY"]
+    if not (env.from_env and env.url and env.key) or saved("avizo_url"):
+        return {}, []
+    return {"avizo_url": env.url, "avizo_key": env.key}, ["AVIZO_URL", "AVIZO_KEY"]
+
+
+def _adopt_addresses() -> tuple[dict, list[str]]:
+    values: dict[str, object] = {}
+    names: list[str] = []
     if celeste_from_env() and not saved("celeste_url"):
         if celeste_url():
             values["celeste_url"] = celeste_url()
-            adopted.append("CELESTE_URL")
+            names.append("CELESTE_URL")
         else:
             logger.warning("CELESTE_URL is not an address such as https://celeste.example.com: not used.")
     if sekura_from_env() and not saved("sekura_url") and clean_base_url(settings.sekura_url):
         values["sekura_url"] = sekura_url()
-        adopted.append("SEKURA_URL")
+        names.append("SEKURA_URL")
+    return values, names
+
+
+def _adopt_mail() -> tuple[dict, list[str]]:
+    values: dict[str, object] = {}
+    names: list[str] = []
     mail = smtp()
     if mail.from_env and not saved("smtp_host"):
         values.update(
@@ -392,22 +397,43 @@ async def adopt_environment(db: AsyncSession) -> list[str]:
             smtp_from=mail.sender, smtp_use_tls=mail.use_tls,
             smtp_password=mail.password or None,
         )
-        adopted.append("SMTP_*")
+        names.append("SMTP_*")
     if settings.digest_daily_hour is not None and saved("digest_daily_hour") is None:
         values["digest_daily_hour"] = digest_daily_hour()
-        adopted.append("DIGEST_DAILY_HOUR")
+        names.append("DIGEST_DAILY_HOUR")
     if settings.digest_weekly_hour is not None and saved("digest_weekly_hour") is None:
         values["digest_weekly_hour"] = digest_weekly_hour()
-        adopted.append("DIGEST_WEEKLY_HOUR")
+        names.append("DIGEST_WEEKLY_HOUR")
+    return values, names
+
+
+def _adopt_calendar_and_push() -> tuple[dict, list[str]]:
+    values: dict[str, object] = {}
+    names: list[str] = []
     if caldav_from_env() and not saved("caldav_allowed_hosts"):
         tidy = clean_allowed_hosts(settings.caldav_allowed_hosts)
         if tidy:
             values["caldav_allowed_hosts"] = tidy
-            adopted.append("CALDAV_ALLOWED_HOSTS")
+            names.append("CALDAV_ALLOWED_HOSTS")
     if vapid_from_env() and not saved("vapid_private_key"):
         values.update(vapid_private_key=settings.vapid_private_key, vapid_public_key=settings.vapid_public_key)
-        adopted += ["VAPID_PRIVATE_KEY", "VAPID_PUBLIC_KEY"]
+        names += ["VAPID_PRIVATE_KEY", "VAPID_PUBLIC_KEY"]
+    return values, names
 
+
+async def adopt_environment(db: AsyncSession) -> list[str]:
+    """Copy what an older setup has in the environment into the saved settings.
+
+    Only where nothing is saved yet. After one start the lines can be removed
+    from ``.env``. Returns the names that were taken over. The sealing key is
+    not part of this: it stays in the environment.
+    """
+    adopted: list[str] = []
+    values: dict[str, object] = {}
+    for part in (_adopt_sign_in, _adopt_avizo, _adopt_addresses, _adopt_mail, _adopt_calendar_and_push):
+        found, names = part()
+        values.update(found)
+        adopted += names
     if values:
         await save(db, values)
     return adopted

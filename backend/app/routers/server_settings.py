@@ -81,6 +81,11 @@ def _view() -> dict:
     }
 
 
+def _for_log(text: str) -> str:
+    """For the log: what came in with a request can't start a line of its own there."""
+    return "".join(c if c.isprintable() else " " for c in str(text).replace("\r", " ").replace("\n", " "))[:300]
+
+
 def _editable(from_env: bool) -> None:
     if from_env:
         raise HTTPException(409, _FROM_ENV)
@@ -149,7 +154,7 @@ async def save_sign_in(body: SignInChange, actor: str = Depends(require_admin), 
     await server_settings.save(db, {
         "sign_in": {"issuer": issuer, "client_id": client_id, "public_url": public_url},
     }, actor)
-    logger.warning("Single sign-on was changed by %s: %s", actor, issuer)
+    logger.warning("Single sign-on was changed by %s: %s", _for_log(actor), _for_log(issuer))
     return _view()
 
 
@@ -159,7 +164,7 @@ async def remove_sign_in(actor: str = Depends(require_admin), db: AsyncSession =
     _editable(before.from_env)
     await server_settings.save(db, {"sign_in": None}, actor)
     if before.ready:
-        logger.warning("Single sign-on was removed by %s", actor)
+        logger.warning("Single sign-on was removed by %s", _for_log(actor))
         # Nobody can sign in as themselves now: the code is the way in again
         announce_if_enabled()
     return _view()

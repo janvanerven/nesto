@@ -27,7 +27,7 @@ import {
  * to a set-up session (`setup`: signed in with the backup code) on /setup.
  * A value the server's environment gives is shown but can't be changed here.
  */
-export function ServerSettings({ setup = false }: { setup?: boolean }) {
+export function ServerSettings({ setup = false }: Readonly<{ setup?: boolean }>) {
   const { data: integrations } = useIntegrations()
   const allowed = setup || !!integrations?.admin
   const { data: settings, isError } = useServerSettings(allowed)
@@ -60,7 +60,13 @@ export function ServerSettings({ setup = false }: { setup?: boolean }) {
   )
 }
 
-function Title({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
+function withoutTrailingSlashes(address: string): string {
+  let end = address.length
+  while (end > 0 && address[end - 1] === '/') end--
+  return address.slice(0, end)
+}
+
+function Title({ icon: Icon, children }: Readonly<{ icon: LucideIcon; children: string }>) {
   return (
     <div className="flex items-center gap-3 mb-3">
       <span className="mark"><Icon size={20} strokeWidth={1.75} aria-hidden="true" /></span>
@@ -69,7 +75,7 @@ function Title({ icon: Icon, children }: { icon: LucideIcon; children: string })
   )
 }
 
-function Intro({ children }: { children: ReactNode }) {
+function Intro({ children }: Readonly<{ children: ReactNode }>) {
   return <p className="text-sm text-text-muted mb-3">{children}</p>
 }
 
@@ -81,11 +87,11 @@ function FromEnvironment() {
   )
 }
 
-function Problem({ text }: { text: string }) {
+function Problem({ text }: Readonly<{ text: string }>) {
   return text ? <p role="alert" className="text-[13px] text-error mt-3">{text}</p> : null
 }
 
-function Done({ text, reload }: { text: string; reload?: boolean }) {
+function Done({ text, reload }: Readonly<{ text: string; reload?: boolean }>) {
   if (!text) return null
   return (
     <div role="status" className="text-sm text-text bg-tint rounded-lg p-3 mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -103,7 +109,7 @@ const message = (e: unknown, fallback: string) => (e instanceof Error && e.messa
 
 // --- Single sign-on -----------------------------------------------------------------
 
-function SignInCard({ signIn, setup }: { signIn: Settings['sign_in']; setup: boolean }) {
+function SignInCard({ signIn, setup }: Readonly<{ signIn: Settings['sign_in']; setup: boolean }>) {
   const save = useSaveSignIn()
   const remove = useRemoveSignIn()
   const isSet = !!signIn.issuer && !!signIn.client_id
@@ -152,7 +158,7 @@ function SignInCard({ signIn, setup }: { signIn: Settings['sign_in']; setup: boo
         Nesto, of the public kind (no client secret), then enter its address and client ID here. The
         provider must send people back to:
         <span className="block font-mono text-xs break-all mt-1">
-          {(publicUrl.trim() || window.location.origin).replace(/\/+$/, '')}/callback
+          {withoutTrailingSlashes(publicUrl.trim() || window.location.origin)}/callback
         </span>
       </Intro>
       <form onSubmit={submit} className="space-y-3" noValidate>
@@ -216,7 +222,7 @@ function SignInCard({ signIn, setup }: { signIn: Settings['sign_in']; setup: boo
 
 // --- Avizo --------------------------------------------------------------------
 
-function AvizoCard({ avizo, setup }: { avizo: Settings['avizo']; setup: boolean }) {
+function AvizoCard({ avizo, setup }: Readonly<{ avizo: Settings['avizo']; setup: boolean }>) {
   const connect = useConnectAvizo()
   const disconnect = useDisconnectAvizo()
   const test = useTestAvizo()
@@ -267,16 +273,9 @@ function AvizoCard({ avizo, setup }: { avizo: Settings['avizo']; setup: boolean 
     }
   }
 
-  return (
-    <Card className="mb-4">
-      <Title icon={BellRing}>Avizo</Title>
-      <Intro>
-        Avizo is the notification center your apps share. With it, what Nesto tells someone is also sent to
-        them there, and the bell on Home becomes Avizo's. Add Nesto under Systems in Avizo and paste the
-        address and the key here.
-      </Intro>
-
-      {connected && !editing ? (
+  const body = () => {
+    if (connected && !editing) {
+      return (
         <>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0" />
@@ -319,39 +318,54 @@ function AvizoCard({ avizo, setup }: { avizo: Settings['avizo']; setup: boolean 
             </p>
           )}
         </>
-      ) : avizo.from_env ? (
-        <p className="text-sm text-text break-all">{avizo.url || 'No address'}{avizo.key_set ? '' : ' · no key'}</p>
-      ) : (
-        <form onSubmit={submit} className="space-y-3" noValidate>
-          <Input
-            label="Avizo's address"
-            type="url"
-            inputMode="url"
-            autoComplete="off"
-            placeholder="https://avizo.example.com"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-          />
-          <Input
-            label={avizo.key_set ? 'New key' : 'Key'}
-            type="password"
-            autoComplete="off"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-          />
-          {avizo.key_set && <p className="text-xs text-text-muted !mt-1.5">Leave empty to keep the saved key.</p>}
-          <div className="flex gap-2">
-            <Button size="sm" type="submit" disabled={connect.isPending}>
-              {connect.isPending ? 'Checking…' : 'Connect Avizo'}
+      )
+    }
+    if (avizo.from_env) {
+      return <p className="text-sm text-text break-all">{avizo.url || 'No address'}{avizo.key_set ? '' : ' · no key'}</p>
+    }
+    return (
+      <form onSubmit={submit} className="space-y-3" noValidate>
+        <Input
+          label="Avizo's address"
+          type="url"
+          inputMode="url"
+          autoComplete="off"
+          placeholder="https://avizo.example.com"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+        <Input
+          label={avizo.key_set ? 'New key' : 'Key'}
+          type="password"
+          autoComplete="off"
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+        />
+        {avizo.key_set && <p className="text-xs text-text-muted !mt-1.5">Leave empty to keep the saved key.</p>}
+        <div className="flex gap-2">
+          <Button size="sm" type="submit" disabled={connect.isPending}>
+            {connect.isPending ? 'Checking…' : 'Connect Avizo'}
+          </Button>
+          {editing && (
+            <Button size="sm" variant="ghost" type="button" onClick={() => { setEditing(false); setUrl(avizo.url); setKey(''); setProblem('') }}>
+              Cancel
             </Button>
-            {editing && (
-              <Button size="sm" variant="ghost" type="button" onClick={() => { setEditing(false); setUrl(avizo.url); setKey(''); setProblem('') }}>
-                Cancel
-              </Button>
-            )}
-          </div>
-        </form>
-      )}
+          )}
+        </div>
+      </form>
+    )
+  }
+
+  return (
+    <Card className="mb-4">
+      <Title icon={BellRing}>Avizo</Title>
+      <Intro>
+        Avizo is the notification center your apps share. With it, what Nesto tells someone is also sent to
+        them there, and the bell on Home becomes Avizo's. Add Nesto under Systems in Avizo and paste the
+        address and the key here.
+      </Intro>
+
+      {body()}
       <Problem text={problem} />
       {done && <Done {...done} />}
       {avizo.from_env && <FromEnvironment />}
@@ -363,7 +377,7 @@ function AvizoCard({ avizo, setup }: { avizo: Settings['avizo']; setup: boolean 
 
 function AddressForm({
   label, placeholder, saved, fromEnv, pending, onSave, savedText, removedText, reload,
-}: {
+}: Readonly<{
   label: string
   placeholder: string
   saved: string
@@ -373,7 +387,7 @@ function AddressForm({
   savedText: string
   removedText: string
   reload?: boolean
-}) {
+}>) {
   const [url, setUrl] = useState(saved)
   const [problem, setProblem] = useState('')
   const [done, setDone] = useState<{ text: string; reload?: boolean } | null>(null)
@@ -418,7 +432,7 @@ function AddressForm({
   )
 }
 
-function CelesteCard({ celeste }: { celeste: Settings['celeste'] }) {
+function CelesteCard({ celeste }: Readonly<{ celeste: Settings['celeste'] }>) {
   const save = useSaveCeleste()
   return (
     <Card className="mb-4">
@@ -442,7 +456,7 @@ function CelesteCard({ celeste }: { celeste: Settings['celeste'] }) {
   )
 }
 
-function SekuraCard({ sekura }: { sekura: Settings['sekura'] }) {
+function SekuraCard({ sekura }: Readonly<{ sekura: Settings['sekura'] }>) {
   const save = useSaveSekuraAddress()
   return (
     <Card className="mb-4">
@@ -471,7 +485,7 @@ const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 const selectClass =
   'w-full h-[46px] px-3 rounded-[var(--radius-input)] border border-edge bg-surface text-text text-base disabled:opacity-60'
 
-function EmailCard({ email, digests }: { email: Settings['email']; digests: Settings['digests'] }) {
+function EmailCard({ email, digests }: Readonly<{ email: Settings['email']; digests: Settings['digests'] }>) {
   const save = useSaveEmail()
   const saveHours = useSaveDigestHours()
   const [host, setHost] = useState(email.host)
@@ -588,7 +602,7 @@ function EmailCard({ email, digests }: { email: Settings['email']; digests: Sett
 
 // --- Calendar servers at home ---------------------------------------------------------
 
-function CalendarCard({ calendar }: { calendar: Settings['calendar'] }) {
+function CalendarCard({ calendar }: Readonly<{ calendar: Settings['calendar'] }>) {
   const save = useSaveCalendarHosts()
   const [hosts, setHosts] = useState(calendar.allowed_hosts)
   const [problem, setProblem] = useState('')
