@@ -43,8 +43,12 @@ async def _get_sekura_key(
     return key
 
 
-async def _get_sekura(request: Request) -> SekuraService:
-    """The Sekura proxy for the address set on the Settings page."""
+async def _get_sekura(request: Request, _user_id: str = Depends(get_current_user_id)) -> SekuraService:
+    """The Sekura proxy for the address set on the Settings page.
+
+    Who asks is settled first: an access token gets its 403 here whether or not
+    Sekura is set up, and nobody without a sign-in learns that it is.
+    """
     sekura = sekura_service.current(request.app)
     if sekura is None:
         raise HTTPException(status_code=503, detail="Sekura not enabled on this server")

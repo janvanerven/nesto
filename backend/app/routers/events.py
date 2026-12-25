@@ -1,12 +1,14 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_user_id
 from app.database import get_db
 from app.schemas.event import EventCreate, EventResponse, EventUpdate, ExcludeOccurrence
 from app.services.event_service import create_event, delete_event, exclude_occurrence, list_events, update_event
+from app.services import previews
+from app.services.asked import Asked, carry_out, new_id_of, take
 from app.services.household_service import get_household
 
 router = APIRouter(prefix="/api/households/{household_id}/events", tags=["events"])
@@ -28,10 +30,19 @@ async def get_events(
 async def create(
     household_id: str,
     body: EventCreate,
+    request: Request,
     user_id: str = Depends(get_current_user_id),
+    asked: Asked = Depends(take),
     db: AsyncSession = Depends(get_db),
 ):
     await get_household(db, household_id, user_id)
+    if asked.by_item:
+        new_id = new_id_of(asked, body.id)
+        return await carry_out(
+            db, request, user_id, asked, "add_event", {"household": household_id},
+            see=lambda: previews.event(db, household_id, body, new_id),
+            run=lambda _ids: create_event(db, household_id, user_id, body),
+        )
     return await create_event(db, household_id, user_id, body)
 
 

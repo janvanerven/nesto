@@ -168,6 +168,29 @@ def avizo() -> Avizo:
     return Avizo(str(saved("avizo_url") or ""), str(saved("avizo_key") or ""), False)
 
 
+def avizo_systems() -> tuple[str, ...]:
+    """The other systems in Avizo that also hear what Nesto tells a person, by the
+    names Avizo knows them under. Only ever what was saved on the Settings page."""
+    kept = saved("avizo_systems")
+    return tuple(name for name in kept if isinstance(name, str) and name) if isinstance(kept, list) else ()
+
+
+_SYSTEM = re.compile(r"[a-z0-9][a-z0-9_-]{0,62}")
+
+
+def clean_systems(raw: str) -> list[str] | None:
+    """Names of systems, separated by commas or spaces; None when one is no such name."""
+    names: list[str] = []
+    for name in re.split(r"[,\s]+", raw.strip().lower()):
+        if not name:
+            continue
+        if not _SYSTEM.fullmatch(name):
+            return None
+        if name not in names:
+            names.append(name)
+    return names[:10]
+
+
 def celeste_from_env() -> bool:
     return bool(settings.celeste_url.strip())
 
@@ -302,6 +325,58 @@ def sign_in() -> SignIn:
         client_id=str(kept.get("client_id") or ""),
         public_url=_https_origin(settings.nesto_url) or str(kept.get("public_url") or ""),
         from_env=False,
+    )
+
+
+@dataclass(frozen=True)
+class Tokens:
+    """Access tokens: how another service (Céleste) asks Nesto for a person.
+
+    They come from a provider of their own in Authentik, never the one people
+    sign in with: the app in the browser sends a token of that one with every
+    request, so a token for it is a person signed in and can't be told from
+    one. ``read_groups`` may read what is on the token read list; a group from
+    ``write_groups`` as well may change what is on the token change list. Only
+    ever what was saved on the Settings page: see app/token_auth.py.
+    """
+    issuer: str
+    client_id: str
+    read_groups: tuple[str, ...]
+    write_groups: tuple[str, ...]
+
+    @property
+    def ready(self) -> bool:
+        """Off until a provider and a group that may read are named."""
+        provider = sign_in()
+        own = (self.issuer.rstrip("/"), self.client_id) == (provider.issuer.rstrip("/"), provider.client_id)
+        return bool(self.issuer and self.client_id and self.read_groups) and not own
+
+
+def clean_groups(raw: str) -> list[str] | None:
+    """Group names as Authentik sends them, one a line or with commas between; None when one can't be a name."""
+    names: list[str] = []
+    for name in re.split(r"[,\n]+", raw):
+        name = name.strip()
+        if not name:
+            continue
+        if len(name) > 200 or not name.isprintable():
+            return None
+        if name not in names:
+            names.append(name)
+    return names[:20]
+
+
+def tokens() -> Tokens:
+    kept = saved("tokens")
+    kept = kept if isinstance(kept, dict) else {}
+
+    def groups(key: str) -> tuple[str, ...]:
+        found = kept.get(key)
+        return tuple(g for g in found if isinstance(g, str) and g) if isinstance(found, list) else ()
+
+    return Tokens(
+        issuer=str(kept.get("issuer") or ""), client_id=str(kept.get("client_id") or ""),
+        read_groups=groups("read_groups"), write_groups=groups("write_groups"),
     )
 
 

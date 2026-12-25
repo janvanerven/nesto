@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { BellRing, CalendarCog, FolderCog, KeyRound, Mail, Sparkles, type LucideIcon } from 'lucide-react'
+import { BellRing, CalendarCog, FolderCog, KeyRound, Mail, Sparkles, Ticket, type LucideIcon } from 'lucide-react'
 import { Button, Card, Input, Switch } from '@/components/ui'
 import { useIntegrations } from '@/api/user'
 import { restartWithNewSignIn } from '@/auth/config'
@@ -8,12 +8,15 @@ import {
   reloadForNewAddresses,
   useConnectAvizo,
   useDisconnectAvizo,
+  useRemoveTokens,
+  useSaveAvizoSystems,
   useSaveCalendarHosts,
   useSaveCeleste,
   useSaveDigestHours,
   useSaveEmail,
   useSaveSekuraAddress,
   useSaveSignIn,
+  useSaveTokens,
   useRemoveSignIn,
   useServerSettings,
   useTestAvizo,
@@ -51,6 +54,7 @@ export function ServerSettings({ setup = false }: Readonly<{ setup?: boolean }>)
       {!setup && <SignInCard signIn={settings.sign_in} setup={setup} />}
       <AvizoCard avizo={settings.avizo} setup={setup} />
       <CelesteCard celeste={settings.celeste} />
+      <TokensCard tokens={settings.tokens} />
       <SekuraCard sekura={settings.sekura} />
       <EmailCard email={settings.email} digests={settings.digests} />
       <CalendarCard calendar={settings.calendar} />
@@ -369,6 +373,175 @@ function AvizoCard({ avizo, setup }: Readonly<{ avizo: Settings['avizo']; setup:
       <Problem text={problem} />
       {done && <Done {...done} />}
       {avizo.from_env && <FromEnvironment />}
+      {connected && !editing && <AvizoSystems systems={avizo.systems} />}
+    </Card>
+  )
+}
+
+/** Other systems in Avizo that also hear what Nesto tells a person: Céleste, when she keeps watch. */
+function AvizoSystems({ systems }: Readonly<{ systems: string[] }>) {
+  const save = useSaveAvizoSystems()
+  const saved = systems.join(', ')
+  const [names, setNames] = useState(saved)
+  const [problem, setProblem] = useState('')
+  const [done, setDone] = useState('')
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setProblem('')
+    setDone('')
+    try {
+      const next = await save.mutateAsync({ systems: names })
+      setNames(next.avizo.systems.join(', '))
+      setDone(next.avizo.systems.length ? 'Saved. They hear every notification from now on.' : 'Saved. Only people are told now.')
+    } catch (e) {
+      setProblem(message(e, 'Not saved. Try again.'))
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="border-t border-line mt-4 pt-4">
+      <Input
+        label="Also send to these systems"
+        autoComplete="off"
+        autoCapitalize="none"
+        placeholder="celeste"
+        value={names}
+        onChange={(e) => setNames(e.target.value)}
+      />
+      <p className="text-xs text-text-muted mt-1.5">
+        The names Avizo has for them under Systems, with commas between them. Each one hears what Nesto tells
+        a person, and what it is about. Leave empty to tell only people.
+      </p>
+      <Button size="sm" type="submit" className="mt-3" disabled={save.isPending || names.trim() === saved}>
+        {save.isPending ? 'Saving…' : 'Save'}
+      </Button>
+      <Problem text={problem} />
+      <Done text={done} />
+    </form>
+  )
+}
+
+// --- Access tokens: how another service asks for a person ----------------------------
+
+function TokensCard({ tokens }: Readonly<{ tokens: Settings['tokens'] }>) {
+  const save = useSaveTokens()
+  const remove = useRemoveTokens()
+  const [issuer, setIssuer] = useState(tokens.issuer)
+  const [clientId, setClientId] = useState(tokens.client_id)
+  const [readGroups, setReadGroups] = useState(tokens.read_groups.join(', '))
+  const [writeGroups, setWriteGroups] = useState(tokens.write_groups.join(', '))
+  const [problem, setProblem] = useState('')
+  const [done, setDone] = useState('')
+  const [confirming, setConfirming] = useState(false)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setProblem('')
+    setDone('')
+    if (!issuer.trim() || !clientId.trim()) return setProblem('Enter the address and the client ID of the provider for access tokens.')
+    if (!readGroups.trim()) return setProblem('Name at least one group that may read.')
+    try {
+      const next = await save.mutateAsync({
+        issuer: issuer.trim(), client_id: clientId.trim(), read_groups: readGroups, write_groups: writeGroups,
+      })
+      setIssuer(next.tokens.issuer)
+      setReadGroups(next.tokens.read_groups.join(', '))
+      setWriteGroups(next.tokens.write_groups.join(', '))
+      setDone(next.tokens.write_groups.length
+        ? 'Saved. A token reads for people in the first group and changes for people in the second.'
+        : 'Saved. A token reads for people in the group, and changes nothing.')
+    } catch (e) {
+      setProblem(message(e, 'Not saved. Try again.'))
+    }
+  }
+
+  const switchOff = async () => {
+    setConfirming(false)
+    setProblem('')
+    setDone('')
+    try {
+      await remove.mutateAsync()
+      setIssuer('')
+      setClientId('')
+      setReadGroups('')
+      setWriteGroups('')
+      setDone('Access tokens are off. No token is accepted.')
+    } catch (e) {
+      setProblem(message(e, 'Not switched off. Try again.'))
+    }
+  }
+
+  return (
+    <Card className="mb-4">
+      <Title icon={Ticket}>Access tokens</Title>
+      <Intro>
+        How another service, such as Céleste, asks Nesto for a person: with a token your sign-in provider
+        gives it for them. Off until you fill this in. Make a second provider for Nesto there, for tokens
+        alone, and name it here: never the one people sign in with. A token reads a fixed list of things
+        and adds to a shorter one. It never deletes, shares or opens documents or settings.
+      </Intro>
+      <div className="flex items-center gap-2 mb-3">
+        <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${tokens.on ? 'bg-green-500' : 'bg-text/20'}`} />
+        <p className="text-sm text-text">{tokens.on ? 'On' : 'Off: no token is accepted'}</p>
+      </div>
+      <form onSubmit={submit} className="space-y-3" noValidate>
+        <Input
+          label="Address of the provider for access tokens"
+          type="url"
+          inputMode="url"
+          autoComplete="off"
+          placeholder="https://auth.example.com/application/o/nesto-celeste/"
+          value={issuer}
+          onChange={(e) => setIssuer(e.target.value)}
+        />
+        <Input
+          label="Its client ID"
+          autoComplete="off"
+          autoCapitalize="none"
+          value={clientId}
+          onChange={(e) => setClientId(e.target.value)}
+        />
+        <Input
+          label="Groups that may read"
+          autoComplete="off"
+          autoCapitalize="none"
+          placeholder="household"
+          value={readGroups}
+          onChange={(e) => setReadGroups(e.target.value)}
+        />
+        <Input
+          label="Groups that may also change"
+          autoComplete="off"
+          autoCapitalize="none"
+          placeholder="household"
+          value={writeGroups}
+          onChange={(e) => setWriteGroups(e.target.value)}
+        />
+        <p className="text-xs text-text-muted !mt-1.5">
+          Group names as your sign-in provider has them, with commas between them. Someone who may change
+          must also be in a group that may read. Leave the second empty and a token only reads.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" type="submit" disabled={save.isPending}>
+            {save.isPending ? 'Checking…' : 'Save'}
+          </Button>
+          {tokens.on && (confirming ? (
+            <>
+              <Button size="sm" variant="danger" type="button" onClick={switchOff} disabled={remove.isPending}>
+                Switch access tokens off
+              </Button>
+              <Button size="sm" variant="ghost" type="button" onClick={() => setConfirming(false)}>Keep</Button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setConfirming(true)} className="text-xs text-error font-medium px-2">
+              Switch off
+            </button>
+          ))}
+        </div>
+      </form>
+      <Problem text={problem} />
+      <Done text={done} />
     </Card>
   )
 }

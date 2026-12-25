@@ -352,8 +352,7 @@ async def test_the_key_set_is_fetched_again_for_another_provider(monkeypatch):
         return Answer()
 
     monkeypatch.setattr(auth.httpx, "get", get)
-    monkeypatch.setattr(auth, "_jwks_client", None)
-    monkeypatch.setattr(auth, "_jwks_issuer", None)
+    monkeypatch.setattr(auth, "_jwks_clients", {})
     first = await auth._get_jwks_client("https://one.example.com/")
     assert await auth._get_jwks_client("https://one.example.com/") is first
     assert await auth._get_jwks_client("https://two.example.com") is not first

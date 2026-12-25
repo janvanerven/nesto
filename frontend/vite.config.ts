@@ -55,6 +55,7 @@ export default defineConfig({
     proxy: {
       // Docker service name by default; set API_PROXY_TARGET to run outside Docker
       '/api': process.env.API_PROXY_TARGET || 'http://backend:8000',
+      '/mcp': process.env.API_PROXY_TARGET || 'http://backend:8000',
     },
   },
 })

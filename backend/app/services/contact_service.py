@@ -121,13 +121,15 @@ async def list_contacts(db: AsyncSession, household_id: str) -> ContactsResponse
     )
 
 
-def _new_person(household_id: str, user_id: str, data: PersonCreate, address_id: str | None) -> Person:
+def _new_person(
+    household_id: str, user_id: str, data: PersonCreate, address_id: str | None, person_id: str | None = None,
+) -> Person:
     return Person(
-        id=str(uuid.uuid4()),
+        id=person_id or str(uuid.uuid4()),
         household_id=household_id,
         created_by=user_id,
         address_id=address_id,
-        **data.model_dump(exclude={"address_id"}),
+        **data.model_dump(exclude={"address_id", "id"}),
     )
 
 
@@ -147,11 +149,19 @@ async def create_address(
             raise HTTPException(status_code=404, detail="Person not found")
         to_move = list(found)
 
+    if data.id:
+        # Same create sent twice: hand back the first one
+        existing = await db.get(ContactAddress, data.id)
+        if existing is not None:
+            if existing.household_id != household_id:
+                raise HTTPException(status_code=409, detail="That id is already in use")
+            return _address_to_response(existing, await _people_of(db, household_id, existing.id))
+
     address = ContactAddress(
-        id=str(uuid.uuid4()),
+        id=data.id or str(uuid.uuid4()),
         household_id=household_id,
         created_by=user_id,
-        **data.model_dump(exclude={"people", "move_people"}),
+        **data.model_dump(exclude={"people", "move_people", "id"}),
     )
     db.add(address)
     new_people = [_new_person(household_id, user_id, p, address.id) for p in data.people]
@@ -163,13 +173,20 @@ async def create_address(
     return _address_to_response(address, await _people_of(db, household_id, address.id))
 
 
+def address_updates(data: AddressUpdate) -> dict:
+    """What a change would write."""
+    return {
+        key: value for key, value in data.model_dump(exclude_unset=True).items()
+        if key in _ADDRESS_UPDATABLE_FIELDS and value is not None
+    }
+
+
 async def update_address(
     db: AsyncSession, household_id: str, address_id: str, data: AddressUpdate
 ) -> AddressResponse:
     address = await _get_address_or_404(db, address_id, household_id)
-    for key, value in data.model_dump(exclude_unset=True).items():
-        if key in _ADDRESS_UPDATABLE_FIELDS and value is not None:
-            setattr(address, key, value)
+    for key, value in address_updates(data).items():
+        setattr(address, key, value)
     await db.commit()
     await db.refresh(address)
     return _address_to_response(address, await _people_of(db, household_id, address.id))
@@ -193,19 +210,24 @@ async def delete_address(
 async def create_person(
     db: AsyncSession, household_id: str, user_id: str, data: PersonCreate
 ) -> PersonResponse:
+    if data.id:
+        # Same create sent twice: hand back the first one
+        existing = await db.get(Person, data.id)
+        if existing is not None:
+            if existing.household_id != household_id:
+                raise HTTPException(status_code=409, detail="That id is already in use")
+            return _person_to_response(existing)
     if data.address_id is not None:
         await _get_address_or_404(db, data.address_id, household_id)
-    person = _new_person(household_id, user_id, data, data.address_id)
+    person = _new_person(household_id, user_id, data, data.address_id, data.id)
     db.add(person)
     await db.commit()
     await db.refresh(person)
     return _person_to_response(person)
 
 
-async def update_person(
-    db: AsyncSession, household_id: str, person_id: str, data: PersonUpdate
-) -> PersonResponse:
-    person = await _get_person_or_404(db, person_id, household_id)
+async def person_updates(db: AsyncSession, household_id: str, person: Person, data: PersonUpdate) -> dict:
+    """What a change would write, checked against the person as they are. Writes nothing."""
     updates = {
         k: v for k, v in data.model_dump(exclude_unset=True).items()
         if k in _PERSON_UPDATABLE_FIELDS and not (v is None and k in _NOT_NULLABLE)
@@ -228,7 +250,14 @@ async def update_person(
 
     if updates.get("address_id") is not None:
         await _get_address_or_404(db, updates["address_id"], household_id)
+    return updates
 
+
+async def update_person(
+    db: AsyncSession, household_id: str, person_id: str, data: PersonUpdate
+) -> PersonResponse:
+    person = await _get_person_or_404(db, person_id, household_id)
+    updates = await person_updates(db, household_id, person, data)
     for key, value in updates.items():
         setattr(person, key, value)
     await db.commit()

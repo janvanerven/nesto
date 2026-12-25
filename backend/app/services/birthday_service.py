@@ -77,8 +77,15 @@ async def list_birthdays(
 async def create_birthday(
     db: AsyncSession, household_id: str, user_id: str, data: BirthdayCreate
 ) -> BirthdayResponse:
+    if data.id:
+        # Same create sent twice: hand back the first one
+        existing = await db.get(Person, data.id)
+        if existing is not None:
+            if existing.household_id != household_id or existing.birth_month is None:
+                raise HTTPException(status_code=409, detail="That id is already in use")
+            return _birthday_to_response(existing)
     birthday = Person(
-        id=str(uuid.uuid4()),
+        id=data.id or str(uuid.uuid4()),
         household_id=household_id,
         created_by=user_id,
         name=data.person_name,
