@@ -1,0 +1,15 @@
+{
+  "commit": "c07c8566f99f2d485476d1a2cb77945fc44b28ae",
+  "uncommitted_changes": false,
+  "files": {
+    "__init__.py": "de11f42ef11f0fe3aabf40683120cd8693d888248987f163a581fa7310822c9a",
+    "cache.py": "97aff5fed58f6d8166631c1ffcf3f1067aa178a5142f58e0030435fd53826f49",
+    "client.py": "a8840e713b5a0df092cf150e9ef0ad014c19935deae668ae5728ed4833aff09e",
+    "kept.py": "1a15d3721263f6ea2f8707259be29362bcb9c49e667b94ad2a18628a474cc6bb",
+    "models.py": "9da25da606930a1293c3cdd3d97a0a8ca9e9c5bcd73403320836fdafdeefa2f2",
+    "shadow.py": "14dd05c123fc1f811a17b079850dbc4208862476d20908a3dc355d67b5a2445b",
+    "store.py": "1b7cd6efe3f730bbdc95412493e46c6404ec5f0c18c6896ade6f54cecbde69d4",
+    "testing.py": "2ca5a1e3f4feb0f27599a5529cdcc46ba1bec1ac87b376a336f39e5c58905a27",
+    "transport.py": "63c53bd37e5a34782b5ab6fed10de9a94ff8e8cdc7bdab627b75b17c6a328724"
+  }
+}

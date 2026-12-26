@@ -128,6 +128,7 @@ all on the set-up page too). Nothing there needs a restart.
 | Sekura | Address of the document vault; each person then connects their own key |
 | Email | The mail server for reminders and digests, and the hours digests go out |
 | Calendar servers at home | CalDAV servers on the home network that calendar sync may connect to. Servers on the internet need no entry |
+| Kluzo | Optional: the household's authorisation service, to compare with (see below) |
 
 Nesto makes the keys for push notifications itself at first start.
 
@@ -171,6 +172,26 @@ and nothing changes without a yes. The conversation stays while you move between
 - Céleste answers only on the home network. Away from home, Nesto says she can't be reached.
 - After you change the address, reload Nesto (Settings offers a button). The page's security
   policy names the addresses it may show in a frame, and is set when the page loads.
+
+#### Kluzo (optional)
+
+Kluzo keeps track of who may do what across the household's apps. In Nesto you connect the two
+and compare: what people may do here is still decided by Nesto's own rules. Nesto needs a Kluzo
+that leaves sign-in alone when it takes over an app's client (from commit `c07c856`).
+
+Approving changes nothing about who can sign in, for how long, or where sign-in returns to. That
+changes only if someone chooses **Let Kluzo decide who may open Nesto** in Kluzo. From then on
+only people who were given that there can sign in, and Nesto gives it to nobody, so give it to
+everyone in your households first.
+
+1. Under **Settings > Kluzo** (not on the set-up page), enter Kluzo's address as Nesto can reach
+   it, and choose **Ask to connect**. Nesto needs its own https address first (under Single
+   sign-on).
+2. In Kluzo, find Nesto under **Requests**, check that it shows the same code as Nesto, and
+   approve it. What Kluzo does with the sign-in is in [the design note](docs/plans/2026-12-26-kluzo.md).
+3. Switch **Compare with Kluzo** on. Nesto tells Kluzo which households there are and who is in
+   them (IDs only), asks Kluzo after each thing it has allowed, and lists where Kluzo says no. Of
+   households other than your own the list shows only numbers.
 
 ### Coming from an older version
 

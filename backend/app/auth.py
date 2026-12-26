@@ -10,7 +10,7 @@ from jwt import PyJWKClient, PyJWTError
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app import token_auth
+from app import kluzo_gate, token_auth
 from app.services import server_settings
 from app.services.setup_session import SETUP, backup
 
@@ -173,6 +173,7 @@ async def get_current_user_id(
     sub = token.get("sub")
     if not sub:
         raise HTTPException(status_code=401, detail="Token missing subject")
+    kluzo_gate.signed_in(sub, token)
     if token.get("via_token"):
         # A token makes nobody known here and leaves no trace of having asked:
         # someone who never opened Nesto has no household, so there is nothing to read.

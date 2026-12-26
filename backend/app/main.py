@@ -12,8 +12,9 @@ from sqlalchemy.exc import OperationalError
 from app import errors, mcp_server
 from app.config import settings
 from app.database import async_session
+from app.kluzo_gate import KluzoShadowMiddleware
 from app.logging_config import configure_logging
-from app.services import avizo, mailer, server_settings
+from app.services import avizo, kluzo, mailer, server_settings
 from app.services.live import LiveUpdatesMiddleware
 from app.services.setup_session import announce_if_enabled
 from app.routers import assistant, auth, birthdays, calendar_sync, comments, contacts, documents, events, households, inbox, loyalty_cards, modules, notices, push, server_settings as server_settings_router, shopping_lists, sign_in, tasks
@@ -143,6 +144,7 @@ async def lifespan(app: FastAPI):
     digest_task = asyncio.create_task(_digest_scheduler_loop())
     sync_task = asyncio.create_task(_calendar_sync_loop())
     reminder_task = asyncio.create_task(_reminder_scheduler_loop())
+    kluzo_task = asyncio.create_task(kluzo.run())
     logger.info("Digest scheduler started (household local time: daily from %02d:00, weekly Sun from %02d:00)",
                 server_settings.digest_daily_hour(), server_settings.digest_weekly_hour())
     logger.info("Calendar sync scheduler started (every 5 minutes)")
@@ -152,6 +154,7 @@ async def lifespan(app: FastAPI):
     digest_task.cancel()
     sync_task.cancel()
     reminder_task.cancel()
+    kluzo_task.cancel()
     try:
         await digest_task
     except asyncio.CancelledError:
@@ -164,6 +167,11 @@ async def lifespan(app: FastAPI):
         await reminder_task
     except asyncio.CancelledError:
         pass
+    try:
+        await kluzo_task
+    except asyncio.CancelledError:
+        pass
+    await kluzo.stop()
     await app.state.httpx_client.aclose()
 
 
@@ -177,6 +185,7 @@ app = FastAPI(
 
 errors.install(app)
 app.add_middleware(LiveUpdatesMiddleware)
+app.add_middleware(KluzoShadowMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,

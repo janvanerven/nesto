@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import kluzo_gate
 from app.auth import get_current_user_id
 from app.database import get_db
 from app.schemas.calendar_sync import (
@@ -172,6 +173,8 @@ async def get_feed(
         raise HTTPException(status_code=404, detail="Feed not found")
 
     user_id, household_id = result
+    kluzo_gate.signed_in(user_id)
+    kluzo_gate.about(household_id)
     ical_data = await generate_feed(db, user_id, household_id)
 
     return Response(

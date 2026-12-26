@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import kluzo_gate
 from app.services.household_service import is_owner
 from app.models.notice import HouseholdNotice
 from app.schemas.notice import NoticeCreate, NoticePatch, NoticeResponse
@@ -95,6 +96,8 @@ async def delete_notice(
 
     if notice.author_id != user_id and not await is_owner(db, household_id, user_id):
         raise HTTPException(status_code=403, detail="Only the author or the household owner can delete this note")
+    if notice.author_id != user_id:
+        kluzo_gate.owner_power()
 
     await db.delete(notice)
     await db.commit()

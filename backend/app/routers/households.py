@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import get_current_user_id
 from app.database import get_db
 from app.schemas.household import HouseholdCreate, HouseholdUpdate, HouseholdResponse, InviteResponse, JoinRequest, MemberResponse, TransferRequest
-from app.services import live, search_service
+from app.services import kluzo, live, search_service
 from app.services.household_service import (
     get_household,
     create_household, create_invite, join_household, leave_household, list_household_members,
@@ -36,7 +36,9 @@ async def create(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    return await create_household(db, name=body.name, user_id=user_id, timezone=body.timezone)
+    household = await create_household(db, name=body.name, user_id=user_id, timezone=body.timezone)
+    kluzo.changed()
+    return household
 
 
 @router.patch("/{household_id}", response_model=HouseholdResponse)
@@ -87,6 +89,7 @@ async def leave(
     db: AsyncSession = Depends(get_db),
 ):
     await leave_household(db, household_id, user_id)
+    kluzo.changed()
 
 
 @router.post("/{household_id}/owner", status_code=204)
@@ -97,6 +100,7 @@ async def transfer(
     db: AsyncSession = Depends(get_db),
 ):
     await transfer_ownership(db, household_id, user_id, body.user_id)
+    kluzo.changed()
 
 
 @router.delete("/{household_id}/members/{member_id}", status_code=204)
@@ -107,6 +111,7 @@ async def remove(
     db: AsyncSession = Depends(get_db),
 ):
     await remove_member(db, household_id, user_id, member_id)
+    kluzo.changed()
 
 
 @router.post("/join", response_model=HouseholdResponse)
@@ -115,7 +120,9 @@ async def join(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    return await join_household(db, code=body.code, user_id=user_id)
+    household = await join_household(db, code=body.code, user_id=user_id)
+    kluzo.changed()
+    return household
 
 
 class SearchHit(BaseModel):
