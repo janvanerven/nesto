@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { BellRing, CalendarCog, FolderCog, KeyRound, Mail, Sparkles, Ticket, type LucideIcon } from 'lucide-react'
 import { Button, Card, Input, Switch } from '@/components/ui'
 import { useIntegrations } from '@/api/user'
+import { KluzoCard } from '@/components/settings/kluzo-card'
 import { restartWithNewSignIn } from '@/auth/config'
 import { endSetupSession } from '@/auth/setup-session'
 import {
@@ -24,8 +25,8 @@ import {
 } from '@/api/server-settings'
 
 /**
- * The settings of Nesto as a whole: single sign-on, where Avizo, Céleste and
- * Sekura are, the mail server, the calendar servers at home. Shown to the
+ * The settings of Nesto as a whole: single sign-on, where Avizo, Céleste,
+ * Sekura and Kluzo are, the mail server, the calendar servers at home. Shown to the
  * person who set Nesto up (the owner of its first household) on Settings, and
  * to a set-up session (`setup`: signed in with the backup code) on /setup.
  * A value the server's environment gives is shown but can't be changed here.
@@ -58,6 +59,8 @@ export function ServerSettings({ setup = false }: Readonly<{ setup?: boolean }>)
       <SekuraCard sekura={settings.sekura} />
       <EmailCard email={settings.email} digests={settings.digests} />
       <CalendarCard calendar={settings.calendar} />
+      {/* Not on the set-up page: Kluzo takes over a sign-in there is not yet */}
+      {!setup && <KluzoCard />}
       {/* Last on the set-up page: saving it ends the set-up session */}
       {setup && <SignInCard signIn={settings.sign_in} setup={setup} />}
     </section>

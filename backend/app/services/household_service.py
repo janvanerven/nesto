@@ -7,6 +7,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import kluzo_gate
 from app.models.calendar_sync import CalendarConnection, ExternalEvent
 from app.models.household import Household, HouseholdInvite, HouseholdMember
 from app.models.task import Task
@@ -205,6 +206,8 @@ async def revoke_invite(db: AsyncSession, household_id: str, user_id: str, code:
         raise HTTPException(status_code=404, detail="Invite not found")
     if invite.created_by != user_id and household.role != OWNER:
         raise HTTPException(status_code=403, detail="Only the owner or the person who made this invite can revoke it")
+    if invite.created_by != user_id:
+        kluzo_gate.owner_power()
     await db.delete(invite)
     await db.commit()
 

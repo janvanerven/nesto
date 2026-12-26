@@ -129,3 +129,73 @@ export async function reloadForNewAddresses(): Promise<void> {
   }
   window.location.reload()
 }
+
+// --- Kluzo, the household's authorisation service ------------------------------
+
+export interface KluzoStatus {
+  url: string
+  mode: 'off' | 'shadow'
+  state:
+    | 'not_connected' | 'asking' | 'requested' | 'rejected' | 'connected' | 'manifest_pending'
+    | 'app_disabled' | 'invalid_client' | 'sign_in_changed'
+  problem: string
+  /** Of the waiting request: Kluzo shows the same one. */
+  fingerprint: string | null
+  widened: string[]
+  can_connect: boolean
+  enrolled_before: boolean
+  told_at: string | null
+  tell_problem: string
+  could_not_ask: number
+  fresh_login: number
+  dropped: number
+  mismatches: {
+    total: number
+    /** How many of them are about your own household or Nesto as a whole. */
+    own_total: number
+    items: {
+      user_id: string
+      permission: string
+      resource: string
+      route: string
+      reason: string
+      count: number
+      last_at: string
+    }[]
+    /** Other households: numbers only, nothing that says who or which. */
+    others: { permission: string; route: string; count: number }[]
+  }
+}
+
+// Under 'server-settings', so it is never saved on the device
+const kluzoKey = ['server-settings', 'kluzo']
+
+export function useKluzo() {
+  return useQuery({
+    queryKey: kluzoKey,
+    queryFn: () => settingsFetch<KluzoStatus>('/settings/kluzo'),
+    enabled: hasToken(),
+    // While a request waits, the answer changes by itself
+    refetchInterval: (query) =>
+      query.state.data?.state === 'asking' || query.state.data?.state === 'requested' ? 5000 : false,
+  })
+}
+
+function useKluzoChange<Input>(method: string, path: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    meta: { silentError: true },
+    mutationFn: (input: Input) =>
+      settingsFetch<KluzoStatus>(`/settings/kluzo/${path}`, {
+        method,
+        body: input === undefined ? undefined : JSON.stringify(input),
+      }),
+    onSuccess: (status) => qc.setQueryData(kluzoKey, status),
+  })
+}
+
+export const useConnectKluzo = () => useKluzoChange<{ url: string; again: boolean }>('PUT', 'connection')
+export const useDisconnectKluzo = () => useKluzoChange<void>('DELETE', 'connection')
+export const useSaveKluzoMode = () => useKluzoChange<{ mode: 'off' | 'shadow' }>('PUT', 'mode')
+export const useTellKluzo = () => useKluzoChange<void>('POST', 'tell')
+export const useClearKluzoMismatches = () => useKluzoChange<void>('DELETE', 'mismatches')

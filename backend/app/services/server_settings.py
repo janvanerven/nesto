@@ -33,7 +33,7 @@ from app.services import crypto_service
 logger = logging.getLogger(__name__)
 
 # Sealed in the database and never sent to the browser
-SECRETS = frozenset({"avizo_key", "smtp_password", "vapid_private_key"})
+SECRETS = frozenset({"avizo_key", "smtp_password", "vapid_private_key", "kluzo_credentials"})
 
 DEFAULT_SMTP_PORT = 587
 DEFAULT_DAILY_HOUR = 6
@@ -189,6 +189,17 @@ def clean_systems(raw: str) -> list[str] | None:
         if name not in names:
             names.append(name)
     return names[:10]
+
+
+def kluzo_url() -> str:
+    """Where Kluzo, the household's authorisation service, is. Only ever what was
+    saved on the Settings page: no environment variable names it."""
+    return str(saved("kluzo_url") or "")
+
+
+def kluzo_mode() -> str:
+    """``off`` (Kluzo is asked nothing) or ``shadow`` (asked after Nesto has decided)."""
+    return "shadow" if saved("kluzo_mode") == "shadow" else "off"
 
 
 def celeste_from_env() -> bool:

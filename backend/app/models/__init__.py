@@ -4,6 +4,7 @@ from app.models.contact import ContactAddress, Person
 from app.models.comment import Comment
 from app.models.event import Event
 from app.models.handled_request import HandledRequest
+from app.models.kluzo_mismatch import KluzoMismatch
 from app.models.household import Household, HouseholdInvite, HouseholdMember
 from app.models.chores import TaskCompletion
 from app.models.expense import Expense, ExpenseShare
@@ -18,6 +19,7 @@ from app.models.task import Task
 from app.models.user import User
 
 __all__ = [
+    "KluzoMismatch",
     "TaskCompletion",
     "Expense",
     "ExpenseShare",

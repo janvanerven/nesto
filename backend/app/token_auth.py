@@ -159,6 +159,12 @@ TOKEN_NEVER_ROUTES: frozenset[tuple[str, str]] = frozenset({
     ("PUT", "/api/settings/email"),
     ("PUT", "/api/settings/digests"),
     ("PUT", "/api/settings/calendar"),
+    ("GET", "/api/settings/kluzo"),
+    ("PUT", "/api/settings/kluzo/connection"),
+    ("DELETE", "/api/settings/kluzo/connection"),
+    ("PUT", "/api/settings/kluzo/mode"),
+    ("POST", "/api/settings/kluzo/tell"),
+    ("DELETE", "/api/settings/kluzo/mismatches"),
 })
 
 # For signed-in people only: a token gets 403. Nothing wrong with them, they

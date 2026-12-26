@@ -10,6 +10,7 @@ here, and the answer says so (`from_env`).
 """
 import logging
 import re
+from typing import Literal
 
 import httpx
 
@@ -20,8 +21,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import settings_actor
 from app.config import settings
 from app.database import get_db
-from app.services import avizo, household_service, server_settings
+from app.services import avizo, household_service, kluzo, server_settings
 from app.services.setup_session import SETUP, announce_if_enabled
+from app.vendor.kluzo_client import KluzoError
 
 logger = logging.getLogger(__name__)
 
@@ -408,3 +410,85 @@ async def save_calendar_hosts(body: CalendarHosts, admin: str = Depends(require_
         raise HTTPException(400, "Enter host names or ranges, such as nextcloud.lan or 192.168.1.0/24, with commas between them.")
     await server_settings.save(db, {"caldav_allowed_hosts": hosts or None}, admin)
     return _view()
+
+
+# --- Kluzo, the household's authorisation service ---------------------------------
+#
+# For a person only, never a set-up session: there is no sign-in yet for Kluzo to
+# take over, and the list of differences names the people of the viewer's household.
+
+async def require_person(admin: str = Depends(require_admin)) -> str:
+    if admin == SETUP:
+        raise HTTPException(409, "Kluzo takes over your sign-in provider's client. Sign in as yourself first.")
+    return admin
+
+
+@router.get("/kluzo")
+async def get_kluzo(admin: str = Depends(require_person)):
+    return await kluzo.view(admin)
+
+
+class KluzoConnection(BaseModel):
+    url: str = Field(max_length=300)
+    # Ask again although Nesto was connected to a Kluzo before
+    again: bool = False
+
+
+@router.put("/kluzo/connection")
+async def connect_kluzo(body: KluzoConnection, admin: str = Depends(require_person)):
+    """Save Kluzo's address and ask to enrol. The answer has the fingerprint to
+    compare in Kluzo once Kluzo has the request.
+
+    The address is an administrator's setting, not something a person using the
+    app can steer: an http(s) host and port, nothing else, and Nesto follows no
+    redirect from it. It is usually on the home network, so private addresses
+    are meant to work.
+    """
+    url = server_settings.clean_origin(body.url)
+    if not url:
+        raise HTTPException(400, "Enter Kluzo's address, such as https://kluzo.example.com, with no path.")
+    if kluzo.manifest() is None:
+        raise HTTPException(409, "Set Nesto's own https address under Single sign-on first: Kluzo is told it.")
+    asks = url != server_settings.kluzo_url() or not kluzo.connected()
+    if asks and server_settings.saved("kluzo_enrolled_at") and not body.again:
+        raise HTTPException(409, "Nesto was connected to Kluzo before. Confirm that you want to ask again.")
+    await kluzo.connect(url, body.again, admin)
+    logger.warning("Kluzo was set up by %s: %s", _for_log(admin), _for_log(url))
+    return await kluzo.view(admin)
+
+
+@router.delete("/kluzo/connection")
+async def disconnect_kluzo(admin: str = Depends(require_person)):
+    await kluzo.disconnect()
+    logger.warning("Kluzo was disconnected by %s", _for_log(admin))
+    return await kluzo.view(admin)
+
+
+class KluzoMode(BaseModel):
+    mode: Literal["off", "shadow"]
+
+
+@router.put("/kluzo/mode")
+async def set_kluzo_mode(body: KluzoMode, admin: str = Depends(require_person)):
+    if body.mode == "shadow" and not kluzo.connected():
+        raise HTTPException(409, "Connect Kluzo first.")
+    await kluzo.set_mode(body.mode, admin)
+    return await kluzo.view(admin)
+
+
+@router.post("/kluzo/tell")
+async def tell_kluzo(admin: str = Depends(require_person)):
+    """Tell Kluzo about the households again, now."""
+    try:
+        await kluzo.tell_again()
+    except kluzo.NotConnected:
+        raise HTTPException(409, "Connect Kluzo and switch comparing on first.") from None
+    except KluzoError as exc:
+        raise HTTPException(502, f"Kluzo could not be told ({exc.code}). Try again later.") from None
+    return await kluzo.view(admin)
+
+
+@router.delete("/kluzo/mismatches")
+async def clear_kluzo_mismatches(admin: str = Depends(require_person)):
+    await kluzo.clear_mismatches()
+    return await kluzo.view(admin)
