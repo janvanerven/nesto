@@ -117,7 +117,7 @@ provider is merely down for a while, wait for it: there is no other way in.
 ### 4. Everything else
 
 The owner of the first household finds **Nesto as a whole** at the bottom of Settings (and it is
-all on the set-up page too). Nothing there needs a restart.
+all on the set-up page too). [Kluzo](#kluzo-optional) can make others an administrator of it. Nothing there needs a restart.
 
 | Setting | What it does |
 |---------|--------------|
@@ -176,7 +176,12 @@ and nothing changes without a yes. The conversation stays while you move between
 #### Kluzo (optional)
 
 Kluzo keeps track of who may do what across the household's apps. In Nesto you connect the two
-and compare: what people may do here is still decided by Nesto's own rules. Nesto needs a Kluzo
+and compare: what people may do here is still decided by Nesto's own rules. One thing Kluzo adds
+while **Compare with Kluzo** is on: whoever has the role Administrator for Nesto there can change
+**Nesto as a whole**, except single sign-on, access tokens and Kluzo itself. Those decide who gets
+in, so they stay with the owner of the first household. That role gives nothing in a household.
+
+Nesto needs a Kluzo
 that leaves sign-in alone when it takes over an app's client (from commit `c07c856`).
 
 Approving changes nothing about who can sign in, for how long, or where sign-in returns to. That

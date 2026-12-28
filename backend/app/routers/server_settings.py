@@ -1,6 +1,7 @@
 """The settings of this Nesto as a whole: `/api/settings`.
 
-For the person who set Nesto up (household_service.is_server_admin). While no
+For the person who set Nesto up (household_service.is_server_admin), and whoever
+Kluzo makes an administrator, except for what decides who gets in (``require_named``). While no
 sign-in provider is in effect, also for a set-up session: someone who signed in
 with the backup code from the log (services/setup_session.py). That is how
 single sign-on is set up the first time; saving it ends the set-up session. A secret
@@ -37,8 +38,18 @@ async def require_admin(
     db: AsyncSession = Depends(get_db),
 ) -> str:
     """The person's id, or SETUP for a set-up session."""
+    if (actor != SETUP and not await household_service.is_server_admin(db, actor)
+            and not await kluzo.administers(actor, acting=True)):
+        raise HTTPException(403, "Only an administrator can change these settings: the owner of the household that "
+                                 "set Nesto up, or someone who has that role in Kluzo.")
+    return actor
+
+
+async def require_named(actor: str = Depends(require_admin), db: AsyncSession = Depends(get_db)) -> str:
+    """For what decides who gets in and who administers: never an administrator by Kluzo alone."""
     if actor != SETUP and not await household_service.is_server_admin(db, actor):
-        raise HTTPException(403, "Only the owner of the household that set Nesto up can change these settings.")
+        raise HTTPException(403, "Kluzo made you an administrator. This decides who gets in, so it takes the owner "
+                                 "of the household that set Nesto up.")
     return actor
 
 
@@ -157,7 +168,7 @@ class SignInChange(BaseModel):
 
 
 @router.put("/sign-in")
-async def save_sign_in(body: SignInChange, actor: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+async def save_sign_in(body: SignInChange, actor: str = Depends(require_named), db: AsyncSession = Depends(get_db)):
     _editable(server_settings.sign_in().from_env)
     client_id = body.client_id.strip()
     if not client_id or not client_id.isprintable() or any(c.isspace() for c in client_id):
@@ -176,7 +187,7 @@ async def save_sign_in(body: SignInChange, actor: str = Depends(require_admin), 
 
 
 @router.delete("/sign-in")
-async def remove_sign_in(actor: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+async def remove_sign_in(actor: str = Depends(require_named), db: AsyncSession = Depends(get_db)):
     before = server_settings.sign_in()
     _editable(before.from_env)
     await server_settings.save(db, {"sign_in": None}, actor)
@@ -199,7 +210,7 @@ class TokensChange(BaseModel):
 
 
 @router.put("/tokens")
-async def save_tokens(body: TokensChange, actor: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+async def save_tokens(body: TokensChange, actor: str = Depends(require_named), db: AsyncSession = Depends(get_db)):
     """Name the provider access tokens come from, and the groups that may read and change with one.
 
     Never the provider people sign in with: the app in the browser sends a
@@ -231,7 +242,7 @@ async def save_tokens(body: TokensChange, actor: str = Depends(require_admin), d
 
 
 @router.delete("/tokens")
-async def remove_tokens(actor: str = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+async def remove_tokens(actor: str = Depends(require_named), db: AsyncSession = Depends(get_db)):
     """No access token is accepted any more."""
     await server_settings.save(db, {"tokens": None}, actor)
     logger.warning("Access tokens were switched off by %s", _for_log(actor))
@@ -417,7 +428,7 @@ async def save_calendar_hosts(body: CalendarHosts, admin: str = Depends(require_
 # For a person only, never a set-up session: there is no sign-in yet for Kluzo to
 # take over, and the list of differences names the people of the viewer's household.
 
-async def require_person(admin: str = Depends(require_admin)) -> str:
+async def require_person(admin: str = Depends(require_named)) -> str:
     if admin == SETUP:
         raise HTTPException(409, "Kluzo takes over your sign-in provider's client. Sign in as yourself first.")
     return admin

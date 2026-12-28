@@ -1,7 +1,7 @@
 """Nesto's connection to Kluzo, the household's authorisation service.
 
-Kluzo is optional and decides nothing here: Nesto's own rules answer every
-request. Nesto tells Kluzo which households there are, who owns and belongs to
+Kluzo is optional: Nesto's own rules answer every request. One thing Kluzo adds:
+it can make someone an administrator of Nesto as a whole (``administers``). Nesto tells Kluzo which households there are, who owns and belongs to
 each, and who looks after Nesto as a whole, asks it the same questions in the
 background (app/kluzo_gate.py) and writes down where Kluzo says no to what
 Nesto allowed. See docs/plans/2026-12-26-kluzo.md.
@@ -75,7 +75,8 @@ RESOURCE_TYPES = {
              "permissions": [*MEMBER_PERMISSIONS, "manage"]},
         ],
     },
-    "installation": {"permissions": [{"name": ADMINISTER, "destructive": True}]},
+    # Not destructive: that would ask for a sign-in of minutes ago at every setting.
+    "installation": {"permissions": [ADMINISTER]},
 }
 
 PROFILES = [
@@ -183,6 +184,32 @@ def connected() -> bool:
 def active() -> bool:
     """Whether Kluzo is asked anything: connected, and in shadow mode."""
     return server_settings.kluzo_mode() == "shadow" and connected()
+
+
+async def administers(user_id: str, *, acting: bool) -> bool:
+    """Whether Kluzo makes this person an administrator of Nesto as a whole. Only a clear yes is
+    one: no answer is a no.
+
+    It only adds: the owner of the first household are never asked about, so Kluzo can't lock them out.
+    ``acting``: the person is doing something with it. Kluzo logs that; to know what to show it is only
+    listed, which Kluzo logs nothing for. Waits on the network."""
+    current = client() if user_id and active() else None
+    if current is None:
+        return False
+    who = {"external_id": user_id}
+
+    def ask() -> bool:
+        listed = current.permissions(who)["permissions"]
+        if not any(row.get("resource") in (INSTALLATION, "nesto:installation/*")
+                   and ADMINISTER in row.get("permissions", []) for row in listed):
+            return False
+        return not acting or current.check(ADMINISTER, INSTALLATION, subject=who).allow is True
+
+    try:
+        return await asyncio.to_thread(ask)
+    except KluzoError as exc:
+        logger.info("Kluzo did not say who administers (%s)", exc.code)
+        return False
 
 
 def settling() -> bool:

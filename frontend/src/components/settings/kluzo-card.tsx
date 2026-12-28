@@ -28,7 +28,7 @@ const WHY: Record<string, string> = {
 const message = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback)
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-/** Connecting Nesto to Kluzo and comparing the two. Nesto's own rules still decide. */
+/** Connecting Nesto to Kluzo and comparing the two. Kluzo can add administrators; Nesto's own rules decide the rest. */
 export function KluzoCard() {
   const { data: status, isError } = useKluzo()
   return (
@@ -40,7 +40,8 @@ export function KluzoCard() {
       <p className="text-sm text-text-muted mb-3">
         Kluzo keeps track of who may do what across your apps. What people may do in Nesto is still decided by
         Nesto's own rules. Nesto can tell Kluzo which households there are and who is in them, and compare what
-        it would answer. Only IDs are sent, never names or anything you write.
+        it would answer. While that is on, whoever has the role Administrator for Nesto in Kluzo can change the
+        settings of Nesto as a whole too. Only IDs are sent, never names or anything you write.
       </p>
       {status
         ? <Connection status={status} />
