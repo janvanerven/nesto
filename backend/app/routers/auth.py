@@ -15,7 +15,7 @@ from app.services.sekura_connection_service import (
     get_sekura_connection,
     save_sekura_connection,
 )
-from app.services import avizo, household_service, sekura_service, server_settings
+from app.services import avizo, household_service, kluzo, sekura_service, server_settings
 from app.services.user_service import update_user, upsert_user
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -55,6 +55,8 @@ class IntegrationsResponse(BaseModel):
     documents: bool
     # May this person change the settings of Nesto as a whole (see /api/settings)
     admin: bool
+    # And also what decides who gets in: not someone whom only Kluzo makes one
+    sets_access: bool
 
 
 @router.get("/me/integrations", response_model=IntegrationsResponse)
@@ -64,11 +66,14 @@ async def integrations(
     db: AsyncSession = Depends(get_db),
 ):
     """Which optional services this server has set up, so the app only offers what can work."""
+    sub = token.get("sub") or ""
+    named = await household_service.is_server_admin(db, sub)
     return IntegrationsResponse(
         email=bool(server_settings.smtp().host),
         push=bool(server_settings.vapid_private_key() and server_settings.vapid_public_key()),
         documents=sekura_service.current(request.app) is not None,
-        admin=await household_service.is_server_admin(db, token.get("sub") or ""),
+        admin=named or (not token.get("via_token") and await kluzo.administers(sub, acting=False)),
+        sets_access=named,
     )
 
 

@@ -27,13 +27,14 @@ import {
 /**
  * The settings of Nesto as a whole: single sign-on, where Avizo, Céleste,
  * Sekura and Kluzo are, the mail server, the calendar servers at home. Shown to the
- * person who set Nesto up (the owner of its first household) on Settings, and
- * to a set-up session (`setup`: signed in with the backup code) on /setup.
+ * person who set Nesto up (the owner of its first household) and to whoever has
+ * the role Administrator in Kluzo, on Settings, and to a set-up session (`setup`: signed in with the backup code) on /setup.
  * A value the server's environment gives is shown but can't be changed here.
  */
 export function ServerSettings({ setup = false }: Readonly<{ setup?: boolean }>) {
   const { data: integrations } = useIntegrations()
   const allowed = setup || !!integrations?.admin
+  const setsAccess = setup || !!integrations?.sets_access
   const { data: settings, isError } = useServerSettings(allowed)
   if (!allowed) return null
   if (!settings) {
@@ -50,17 +51,19 @@ export function ServerSettings({ setup = false }: Readonly<{ setup?: boolean }>)
       <p className="text-sm text-text-muted mt-1 mb-4">
         {setup
           ? 'These apply to everyone. Later they are in Settings, for the owner of the first household made in Nesto.'
-          : 'These apply to everyone. Only you see them, as the owner of the household that set Nesto up.'}
+          : setsAccess
+            ? 'These apply to everyone. You see them as the owner of the household that set Nesto up.'
+            : 'These apply to everyone. You see them because you are an administrator of Nesto in Kluzo. Single sign-on, access tokens and Kluzo decide who gets in, so only the owner of the household that set Nesto up can change those.'}
       </p>
-      {!setup && <SignInCard signIn={settings.sign_in} setup={setup} />}
+      {!setup && setsAccess && <SignInCard signIn={settings.sign_in} setup={setup} />}
       <AvizoCard avizo={settings.avizo} setup={setup} />
       <CelesteCard celeste={settings.celeste} />
-      <TokensCard tokens={settings.tokens} />
+      {setsAccess && <TokensCard tokens={settings.tokens} />}
       <SekuraCard sekura={settings.sekura} />
       <EmailCard email={settings.email} digests={settings.digests} />
       <CalendarCard calendar={settings.calendar} />
       {/* Not on the set-up page: Kluzo takes over a sign-in there is not yet */}
-      {!setup && <KluzoCard />}
+      {!setup && setsAccess && <KluzoCard />}
       {/* Last on the set-up page: saving it ends the set-up session */}
       {setup && <SignInCard signIn={settings.sign_in} setup={setup} />}
     </section>

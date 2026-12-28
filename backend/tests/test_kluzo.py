@@ -551,3 +551,61 @@ def test_the_vendored_client_is_unchanged():
     assert files == set(version["files"])
     for name, digest in version["files"].items():
         assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == digest, name
+
+
+# --- An administrator by Kluzo ------------------------------------------------------
+
+async def _may(door, headers) -> tuple[bool, bool, int]:
+    found = (await door.get("/api/auth/me/integrations", headers=headers)).json()
+    return found["admin"], found["sets_access"], (await door.get("/api/settings", headers=headers)).status_code
+
+
+async def test_kluzo_makes_someone_an_administrator(door, as_, world):
+    await shadowing(door, as_(), world)
+    member = as_(MEMBER)
+    assert await _may(door, member) == (False, False, 403)
+    world.fake._grants["by-hand"] = (f"user:{MEMBER}", "administer", kluzo.INSTALLATION)
+    kluzo.client()._cache.invalidate()
+    world.sent.clear()
+    # To know what to show, it is only listed: Kluzo logs a decision for every check.
+    assert (await door.get("/api/auth/me/integrations", headers=member)).json()["admin"] is True
+    assert not [r for r in world.sent if r.url.path.startswith("/v1/check")]
+    assert await _may(door, member) == (True, False, 200)
+    assert [r for r in world.sent if r.url.path.startswith("/v1/check")]
+    saved = await door.put("/api/settings/digests", headers=member, json={"daily_hour": 7, "weekly_hour": 8})
+    assert saved.status_code == 200
+
+    # What decides who gets in is not theirs.
+    for method, path, body in (
+        ("PUT", "sign-in", {"issuer": "https://mine.example.com", "client_id": "x", "public_url": NESTO}),
+        ("DELETE", "sign-in", None), ("DELETE", "tokens", None),
+        ("PUT", "tokens", {"issuer": "https://mine.example.com", "client_id": "x", "read_groups": [], "write_groups": []}),
+        ("GET", "kluzo", None), ("PUT", "kluzo/connection", {"url": "https://mine.example.com", "again": True}),
+        ("DELETE", "kluzo/connection", None), ("PUT", "kluzo/mode", {"mode": "off"}),
+        ("POST", "kluzo/tell", None), ("DELETE", "kluzo/mismatches", None),
+    ):
+        refused = await door.request(method, f"/api/settings/{path}", headers=member, json=body)
+        assert refused.status_code == 403 and "Kluzo made you" in refused.text, path
+    # Kluzo is told who Nesto itself names, and no one else.
+    kluzo.changed()
+    await kluzo.tell()
+    assert world.fake._members["group:nesto-administrators"] == {f"user:{USER_ID}"}
+    assert await _may(door, as_()) == (True, True, 200)
+
+
+async def test_no_clear_yes_makes_nobody_an_administrator(door, as_, world, monkeypatch):
+    await shadowing(door, as_(), world)
+    world.fake._grants["by-hand"] = (f"user:{MEMBER}", "administer", kluzo.INSTALLATION)
+    kluzo.client()._cache.invalidate()
+    member, no = as_(MEMBER), (False, False, 403)
+    with monkeypatch.context() as off:
+        off.setattr(kluzo, "active", lambda: False)
+        assert await _may(door, member) == no
+
+    def away(*args, **kwargs):
+        raise kluzo.KluzoError("away", code="kluzo_unavailable")
+
+    monkeypatch.setattr(kluzo.client(), "permissions", away)
+    assert await _may(door, member) == no
+    # Whoever Nesto names is one, whatever Kluzo says.
+    assert await _may(door, as_()) == (True, True, 200)

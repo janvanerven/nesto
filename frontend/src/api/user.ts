@@ -44,6 +44,8 @@ export interface Integrations {
   documents: boolean
   /** This person may change the settings of Nesto as a whole. */
   admin: boolean
+  /** And also what decides who gets in. Not someone whom only Kluzo makes an administrator. */
+  sets_access: boolean
 }
 
 export function useIntegrations() {
