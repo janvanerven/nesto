@@ -54,6 +54,7 @@ async function ask(): Promise<SignInConfig | null | undefined> {
 }
 
 let current: SignInConfig | null = null
+let confirmed: Promise<boolean> = Promise.resolve(false)
 
 /**
  * Find out how people sign in, before the app is shown. Uses what this device
@@ -64,6 +65,7 @@ let current: SignInConfig | null = null
 export async function loadSignIn(): Promise<SignInConfig | null> {
   const saved = readSaved()
   const asked = ask()
+  confirmed = asked.then((fresh) => !!fresh && sameConfig(fresh, saved ?? fresh))
   if (saved) {
     current = saved
     void asked.then((fresh) => {
@@ -91,6 +93,14 @@ export function signInReady(): boolean {
   return current !== null
 }
 
+/**
+ * Does the server say, just now, that people sign in with the provider in use? Not when it can't be
+ * reached, or when this device remembers an old provider (the app is then about to start again).
+ */
+export function signInConfirmed(): Promise<boolean> {
+  return confirmed
+}
+
 /** Where oidc-client-ts keeps the signed-in person for the provider in use. */
 export function oidcUserKey(): string | null {
   return current ? `oidc.user:${current.authority}:${current.client_id}` : null
@@ -102,7 +112,6 @@ export function oidcSettings() {
     authority: current?.authority ?? `${window.location.origin}/no-sign-in-yet`,
     client_id: current?.client_id ?? 'nesto',
     redirect_uri: `${window.location.origin}/callback`,
-    post_logout_redirect_uri: window.location.origin,
     scope: 'openid profile email offline_access',
     response_type: 'code',
     automaticSilentRenew: true,
