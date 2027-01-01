@@ -10,6 +10,7 @@ import { Toaster } from '@/components/ui'
 import { CelesteSheet } from '@/components/assistant/celeste-panel'
 import { useCelesteOrigin } from '@/api/links'
 import { renewSession } from '@/auth/manager'
+import { rememberPage, signedIn } from '@/auth/straight'
 import { deviceTimezone, useHouseholds, useUpdateHousehold } from '@/api/households'
 import { useLiveUpdates } from '@/live/use-live-updates'
 import '@/stores/theme-store'
@@ -116,6 +117,7 @@ function RootComponent() {
   const location = useLocation()
   const [isRenewing, setIsRenewing] = useState(false)
   const renewAttempted = useRef(false)
+  const leaving = useRef(false)
 
   // Try silent renewal when returning with an expired access token
   // (automaticSilentRenew only handles *expiring* tokens, not already-expired ones)
@@ -135,12 +137,15 @@ function RootComponent() {
           // Offline: keep the stored session and show saved data; the next
           // request renews it once there is a connection. Otherwise the
           // sign-in has really ended.
-          if (!isNetworkFailure(err)) void auth.removeUser()
+          if (isNetworkFailure(err)) return
+          rememberPage()
+          void auth.removeUser()
         })
         .finally(() => setIsRenewing(false))
     }
     if (auth.isAuthenticated) {
       renewAttempted.current = false
+      signedIn()
     }
     // No stored user at all after init: either first visit or the browser
     // evicted localStorage (e.g. Safari ITP) — log to tell the two apart.
@@ -161,8 +166,15 @@ function RootComponent() {
     // sign-in that has ended was never noticed and the request kept being retried.
     setTokenRefresher(async () => (await renewSession()).access_token)
     setSessionExpiredHandler(() => {
+      // Nobody is signed in any more: a late request must not undo signing out.
+      // And once is enough: every request that was waiting ends up here.
+      if (!auth.user || leaving.current) return
+      leaving.current = true
+      rememberPage()
       // Fails when the provider is away or not set up: the sign-in page says so
-      auth.signinRedirect().catch(() => window.location.assign('/login'))
+      auth.signinRedirect().catch(() => window.location.assign('/login')).finally(() => {
+        leaving.current = false
+      })
     })
   }, [auth.user, auth.signinRedirect])
 

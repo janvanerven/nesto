@@ -4,6 +4,7 @@ import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { AuthProvider } from '@/auth/provider'
 import { loadSignIn } from '@/auth/config'
+import { opened } from '@/auth/straight'
 import { capturePendingInvite } from '@/api/households'
 import { onCacheRestored, persistOptions, queryClient } from '@/offline/query-client'
 import { routeTree } from './routeTree.gen'
@@ -30,6 +31,7 @@ if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
 }
 
 capturePendingInvite()
+opened()
 
 const router = createRouter({ routeTree })
 

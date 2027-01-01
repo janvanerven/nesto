@@ -1,30 +1,71 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { createFileRoute, Navigate, useNavigate } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { motion } from 'framer-motion'
 import { LogIn } from 'lucide-react'
 import { Button, Input, Mascot } from '@/components/ui'
-import { signInReady } from '@/auth/config'
+import { signInConfirmed, signInReady } from '@/auth/config'
+import { userManager } from '@/auth/manager'
 import { CodeError, signInWithCode } from '@/auth/setup-session'
+import { goStraight } from '@/auth/straight'
+
+/** Why signing in brought nobody back, see callback.tsx. */
+const PROBLEMS = {
+  refused: 'You are not signed in. Signing in was stopped, or your account may not use Nesto.',
+  failed: 'Signing in did not work. Try again in a moment.',
+}
+const NO_ANSWER = 'The sign-in provider did not answer. Try again in a moment.'
 
 export const Route = createFileRoute('/login')({
+  validateSearch: (search: Record<string, unknown>): { error?: keyof typeof PROBLEMS } =>
+    search.error === 'refused' || search.error === 'failed' ? { error: search.error } : {},
   component: LoginPage,
 })
 
 function LoginPage() {
   const auth = useAuth()
   const ready = signInReady()
-  const [problem, setProblem] = useState('')
+  const { error } = Route.useSearch()
+  const [problem, setProblem] = useState(error ? PROBLEMS[error] : '')
+  const [leaving, setLeaving] = useState(false)
+
+  // Somebody the provider still knows presses nothing. Once: see straight.ts
+  const straight = ready && !error && !auth.user
+  useEffect(() => {
+    if (!straight) return
+    let here = true
+    void signInConfirmed().then((confirmed) => {
+      if (!confirmed || !here) return
+      const left = goStraight(() => {
+        // replace: Back would lead to a page that is only waiting to leave
+        userManager().signinRedirect({ redirectMethod: 'replace' }).catch(() => {
+          setLeaving(false)
+          setProblem(NO_ANSWER)
+        })
+      })
+      if (left) setLeaving(true)
+    })
+    return () => {
+      here = false
+    }
+  }, [straight])
 
   if (auth.isAuthenticated) {
     return <Navigate to="/" />
   }
 
+  // Not auth.signinRedirect(): that one answers null when it fails, so nothing was ever said
   const signIn = () => {
     setProblem('')
-    auth.signinRedirect().catch(() => {
-      setProblem('The sign-in provider did not answer. Try again in a moment.')
-    })
+    userManager().signinRedirect().catch(() => setProblem(NO_ANSWER))
+  }
+
+  if (leaving) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-background">
+        <div className="text-primary text-xl font-bold animate-pulse">Loading...</div>
+      </div>
+    )
   }
 
   return (

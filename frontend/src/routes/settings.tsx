@@ -1,4 +1,5 @@
 import { clearLocalData } from '@/offline/query-client'
+import { signedOut } from '@/auth/straight'
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useAuth } from 'react-oidc-context'
 import { useCurrentUser, useIntegrations, useUpdateUser } from '@/api/user'
@@ -71,6 +72,13 @@ function SettingsPage() {
   if (!auth.user) return <Navigate to="/login" />
 
   const household = households?.[0]
+
+  // Out of Nesto only: the sign-in at the provider is shared with the other apps
+  const signOut = async () => {
+    await clearLocalData().catch(() => {})
+    signedOut()
+    await auth.removeUser()
+  }
 
   return (
     <div className="pb-4">
@@ -146,7 +154,7 @@ function SettingsPage() {
       <ServerSettings />
 
       {/* Sign out */}
-      <Button variant="ghost" className="w-full" onClick={() => void clearLocalData().finally(() => auth.signoutRedirect())}>
+      <Button variant="ghost" className="w-full" onClick={() => void signOut()}>
         Sign out
       </Button>
     </div>

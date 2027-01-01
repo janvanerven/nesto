@@ -17,8 +17,12 @@ function CallbackPage() {
   }
 
   if (auth.isAuthenticated) {
-    return <Navigate to="/" />
+    // provider.tsx has already put the page that was asked for in the address; it may still be loading
+    return window.location.pathname === '/callback' ? <Navigate to="/" /> : null
   }
 
-  return <Navigate to="/login" />
+  // The sign-in page says so, and waits
+  const answer = new URLSearchParams(window.location.search)
+  if (!answer.has('error') && !answer.has('code')) return <Navigate to="/login" replace />
+  return <Navigate to="/login" search={{ error: answer.get('error') === 'access_denied' ? 'refused' : 'failed' }} replace />
 }

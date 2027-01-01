@@ -89,8 +89,14 @@ Create an **OAuth2/OpenID Provider** in Authentik:
 Then, at the bottom of Nesto's set-up page under **Single sign-on**, enter Nesto's own address, the
 provider's address (the issuer, typically `https://auth.example.com/application/o/your-app/`) and
 the client ID. Nesto asks the provider whether it answers there before it saves, so a typing
-mistake in the address is not saved. Saving ends set-up: the sign-in page now has a **Sign in**
-button, and the backup code no longer works.
+mistake in the address is not saved. Saving ends set-up: people now sign in through the provider,
+and the backup code no longer works.
+
+From then on, opening Nesto while the provider still knows you takes no button: you go there and
+come back to the page you asked for. **Sign out** in Nesto signs you out of Nesto on this device,
+not of the provider or your other apps, and Nesto's own sign-in page then stays until you sign in
+again. It also stays when signing in did not work, and at
+`https://your-nesto-domain.com/?signin=manual`.
 
 Sign in and make your household. The owner of the first household made in Nesto is the one who
 can change these settings from then on.
